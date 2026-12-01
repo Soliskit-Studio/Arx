@@ -49,8 +49,8 @@ static BOOL equal(id a, id b) {
     self.calls += 1;
     if (self.mutateItem) [self.mutateItem setList:self.replacementList];
     if (self.throws) [NSException raise:@"PRIVATE-SENSITIVE" format:@"hidden secret"];
-    if (self.returnsError) *error = [NSError errorWithDomain:@"PRIVATE-SENSITIVE" code:1 userInfo:nil];
-    if (self.returnsNoMembership) *error = [NSError errorWithDomain:@"com.apple.reminderkit" code:-3009 userInfo:nil];
+    if (self.returnsError && error) *error = [NSError errorWithDomain:@"PRIVATE-SENSITIVE" code:1 userInfo:nil];
+    if (self.returnsNoMembership && error) *error = [NSError errorWithDomain:@"com.apple.reminderkit" code:-3009 userInfo:nil];
     if (!identifier) return nil;
     return self.section;
 }
