@@ -37,13 +37,18 @@ jobs:
           STAMP_DIR="$RUNNER_TEMP/sections-stamp"
           mkdir -p "$STAMP_DIR"
           ARX_SECTIONS_ATTRIBUTION=YES SRCROOT="$GITHUB_WORKSPACE" TARGET_NAME=ArxSectionsWorker DERIVED_FILE_DIR="$STAMP_DIR" python3 -I -B scripts/sections-source-stamp.py
+          # --analyze writes a <basename>.plist report into the working
+          # directory by default, even with zero diagnostics; left in the
+          # checkout, those untracked files fail the attributed build's
+          # clean-source stamp below. Redirect reports to the temp dir.
+          REPORT="$RUNNER_TEMP/sections-analyzer.plist"
           for source in "$ROOT/ExactReader.m" "$ROOT/Worker.m" SectionsWorkerTool/main.m experiments/sections-local/ExactFixtures.m experiments/sections-local/WorkerFixtureMain.m; do
-            xcrun clang -ferror-limit=0 -Wno-poison-system-directories --analyze -Xclang -analyzer-werror -fobjc-arc -DARX_SECTION_READER_FIXTURES=1 -I "$ROOT" "$source"
+            xcrun clang -ferror-limit=0 -Wno-poison-system-directories --analyze -Xclang -analyzer-werror -fobjc-arc -DARX_SECTION_READER_FIXTURES=1 -I "$ROOT" -o "$REPORT" "$source"
           done
           for source in "$ROOT/ExactReader.m" "$ROOT/Worker.m"; do
-            xcrun clang -ferror-limit=0 -Wno-poison-system-directories --analyze -Xclang -analyzer-werror -fobjc-arc -I "$ROOT" -I "$STAMP_DIR" "$source"
+            xcrun clang -ferror-limit=0 -Wno-poison-system-directories --analyze -Xclang -analyzer-werror -fobjc-arc -I "$ROOT" -I "$STAMP_DIR" -o "$REPORT" "$source"
           done
-          xcrun clang -ferror-limit=0 -Wno-poison-system-directories --analyze -Xclang -analyzer-werror -std=c11 -I "$ROOT" experiments/sections-local/gates-test.c
+          xcrun clang -ferror-limit=0 -Wno-poison-system-directories --analyze -Xclang -analyzer-werror -std=c11 -I "$ROOT" -o "$REPORT" experiments/sections-local/gates-test.c
       - name: Run bounded fixture transport with all native paths compiled out
         run: |
           set -euo pipefail
