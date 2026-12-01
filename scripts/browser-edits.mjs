@@ -1,12 +1,21 @@
 // Synthetic browser regressions using the real fixture service. No native data.
 import assert from "node:assert/strict";
+import { evaluateRecord, evaluateText, isRecord } from "./browser-evaluate.mjs";
 
+/**
+ * @param {{
+ *   evaluate: import("./browser-evaluate.mjs").Evaluate,
+ *   until: import("./browser-evaluate.mjs").Until,
+ *   screenshot: import("./browser-evaluate.mjs").Screenshot,
+ * }} page
+ */
 export async function checkBrowserEdits({ evaluate, until, screenshot }) {
   await evaluate(`window.editFixture = { fetch: window.fetch.bind(window), commands: [] };
     window.fetch = (path, options) => {
       if (path === "/api/mutate") window.editFixture.commands.push(JSON.parse(options.body));
       return window.editFixture.fetch(path, options);
     };`);
+  /** @param {string} source */
   const submit = async (source) => {
     await evaluate(`${source};el("edit-form").requestSubmit()`);
     await until("!busy");
@@ -30,7 +39,8 @@ export async function checkBrowserEdits({ evaluate, until, screenshot }) {
       await load({}, "inbox"); openEditor(value.reminder);
     })()`);
     await submit('el("priority").value="5"');
-    const preserved = await evaluate(
+    const preserved = await evaluateRecord(
+      evaluate,
       "window.editFixture.commands.at(-1).fields",
     );
     assert.equal(preserved.title, "Line one\nLine two");
@@ -41,9 +51,11 @@ export async function checkBrowserEdits({ evaluate, until, screenshot }) {
     await evaluate(
       "openEditor(rows.find(row=>row.id===window.editFixture.original.id))",
     );
-    const before = await evaluate(
+    const before = await evaluateRecord(
+      evaluate,
       "({count:window.editFixture.commands.length,unknown:JSON.stringify(uncertainWrites)})",
     );
+    /** @type {[string, string][]} */
     const malformed = [
       ['[{"relativeOffset":"-900"}]', "[]"],
       ["[]", '[{"frequency":"daily"}]'],
@@ -54,12 +66,13 @@ export async function checkBrowserEdits({ evaluate, until, screenshot }) {
       ['[{"absoluteDate":"2030-01-01T24:00:00Z"}]', "[]"],
       ["[]", '[{"frequency":"daily","interval":1,"count":"3"}]'],
     ];
+    /** @param {[string, string]} fields */
     const checkMalformed = async ([alarms, repeats]) => {
       await submit(
         `el("alarms").value=${JSON.stringify(alarms)};el("repeats").value=${JSON.stringify(repeats)}`,
       );
       assert.match(
-        await evaluate('el("status").textContent'),
+        await evaluateText(evaluate, 'el("status").textContent'),
         /Nothing was sent or changed/,
       );
       assert.deepEqual(
@@ -82,7 +95,7 @@ export async function checkBrowserEdits({ evaluate, until, screenshot }) {
       'el("status").textContent="";el("due-date").value="";el("due-time").value="09:00"',
     );
     assert.match(
-      await evaluate('el("status").textContent'),
+      await evaluateText(evaluate, 'el("status").textContent'),
       /A time needs its date/,
     );
     assert.deepEqual(
@@ -102,7 +115,7 @@ export async function checkBrowserEdits({ evaluate, until, screenshot }) {
       'el("status").textContent="";el("start-date").value="";el("start-time").value="17:30"',
     );
     assert.match(
-      await evaluate('el("status").textContent'),
+      await evaluateText(evaluate, 'el("status").textContent'),
       /A time needs its date/,
     );
     assert.equal(
@@ -115,12 +128,22 @@ export async function checkBrowserEdits({ evaluate, until, screenshot }) {
     await submit(
       'el("alarms").value=\'[ {"relativeOffset":-900} ]\';el("repeats").value=\'[ {"frequency":"daily","interval":1} ]\';el("title").value="Changed text fixture";el("notes").value="";el("location").value=""',
     );
-    const changed = await evaluate("window.editFixture.commands.at(-1).fields");
+    const changed = await evaluateRecord(
+      evaluate,
+      "window.editFixture.commands.at(-1).fields",
+    );
     assert.equal(changed.title, "Changed text fixture");
     assert.equal(changed.notes, undefined);
     assert.equal(changed.location, undefined);
-    assert.equal(changed.alarms[0].relativeOffset, -900);
-    assert.equal(changed.repeats[0].interval, 1);
+    const { alarms, repeats } = changed;
+    assert.ok(Array.isArray(alarms) && Array.isArray(repeats));
+    /** @type {unknown} */
+    const firstAlarm = alarms[0];
+    /** @type {unknown} */
+    const firstRepeat = repeats[0];
+    assert.ok(isRecord(firstAlarm) && isRecord(firstRepeat));
+    assert.equal(firstAlarm.relativeOffset, -900);
+    assert.equal(firstRepeat.interval, 1);
     // Remove the final five rows between loading page one and following Next.
     await evaluate(`(async () => {
       await load({}, "pages");
@@ -132,7 +155,7 @@ export async function checkBrowserEdits({ evaluate, until, screenshot }) {
     })()`);
     await until("!busy && rows.length===100");
     assert.doesNotMatch(
-      await evaluate('el("reminders").textContent'),
+      await evaluateText(evaluate, 'el("reminders").textContent'),
       /This list has no reminders/,
     );
     await screenshot("05e-deleted-tail-recovers");

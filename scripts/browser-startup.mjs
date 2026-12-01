@@ -4,7 +4,25 @@ import { realpathSync, statfsSync, writeFileSync } from "node:fs";
 import { availableParallelism, freemem, platform, arch } from "node:os";
 import { performance } from "node:perf_hooks";
 
+/**
+ * @typedef {{
+ *   realpath: (path: string) => string,
+ *   version: (binary: string) => string,
+ *   disk: (path: string) => { bavail: number, bsize: number },
+ *   cpu: () => number,
+ *   memory: () => number,
+ *   now: () => number,
+ *   write: (path: string, value: string) => void,
+ * }} StartupIO
+ * @typedef {{ stage: string, milliseconds: number } & Record<string, unknown>} StartupEvent
+ */
+/**
+ * @param {string} chrome
+ * @param {string} directory
+ * @param {Partial<StartupIO>} [overrides]
+ */
 export function startupDiagnostics(chrome, directory, overrides = {}) {
+  /** @type {StartupIO} */
   const io = {
     realpath: realpathSync,
     version: (binary) =>
@@ -21,6 +39,7 @@ export function startupDiagnostics(chrome, directory, overrides = {}) {
     write: writeFileSync,
     ...overrides,
   };
+  /** @type {Record<string, unknown> & { events: StartupEvent[] }} */
   const data = {
     node: process.version,
     os: platform(),
@@ -28,6 +47,10 @@ export function startupDiagnostics(chrome, directory, overrides = {}) {
     chrome,
     events: [],
   };
+  /**
+   * @param {string} key
+   * @param {() => unknown} read
+   */
   const sample = (key, read) => {
     try {
       data[key] = read();
@@ -43,7 +66,12 @@ export function startupDiagnostics(chrome, directory, overrides = {}) {
     const disk = io.disk(directory);
     return disk.bavail * disk.bsize;
   });
+  /** @type {number | undefined} */
   let started;
+  /**
+   * @param {string} stage
+   * @param {Record<string, unknown>} [details]
+   */
   const mark = (stage, details = {}) => {
     if (data.events.length >= 16) {
       return;
@@ -59,6 +87,7 @@ export function startupDiagnostics(chrome, directory, overrides = {}) {
   };
   return {
     mark,
+    /** @param {string} path */
     write(path) {
       try {
         const json = JSON.stringify(data, null, 2);

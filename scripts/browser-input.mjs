@@ -1,6 +1,15 @@
 // Real browser input during a held fixture heartbeat, with the real fixture server.
 import assert from "node:assert/strict";
+import { evaluateRecord } from "./browser-evaluate.mjs";
 
+/**
+ * @param {{
+ *   evaluate: import("./browser-evaluate.mjs").Evaluate,
+ *   until: import("./browser-evaluate.mjs").Until,
+ *   send: import("./browser-evaluate.mjs").Send,
+ *   screenshot: import("./browser-evaluate.mjs").Screenshot,
+ * }} page
+ */
 export async function checkBrowserInput({ evaluate, until, send, screenshot }) {
   await evaluate(`window.inputFixture = { originalFetch: window.fetch.bind(window), commands: [] };
     window.fetch = async (path, options) => {
@@ -12,6 +21,7 @@ export async function checkBrowserInput({ evaluate, until, send, screenshot }) {
       return fixture.originalFetch(path, options);
     };`);
   try {
+    /** @param {string} method */
     const submitDuringHeartbeat = async (method) => {
       const title = `Heartbeat ${method} fixture`;
       await evaluate(
@@ -36,7 +46,8 @@ export async function checkBrowserInput({ evaluate, until, send, screenshot }) {
         });
       } else {
         await evaluate('el("save").scrollIntoView({block:"center"})');
-        const point = await evaluate(
+        const point = await evaluateRecord(
+          evaluate,
           '(()=>{const r=el("save").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()',
         );
         await send("Input.dispatchMouseEvent", {
@@ -69,6 +80,9 @@ export async function checkBrowserInput({ evaluate, until, send, screenshot }) {
     await submitDuringHeartbeat("pointer");
     await screenshot("05b-heartbeat-real-input");
   } catch (error) {
+    if (!(error instanceof Error)) {
+      throw error;
+    }
     error.message += ` Input fixture state: ${JSON.stringify(await evaluate('({busy,status:el("status").textContent,active:document.activeElement.id,valid:el("edit-form").checkValidity(),commands:window.inputFixture.commands,rows:rows.map(row=>row.fields.title)})'))}`;
     await screenshot("05b-input-failure");
     throw error;

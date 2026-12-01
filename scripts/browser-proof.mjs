@@ -13,6 +13,7 @@ import { join, resolve } from "node:path";
 import https from "node:https";
 import http from "node:http";
 import assert from "node:assert/strict";
+import { evaluateRecord, evaluateText, isRecord } from "./browser-evaluate.mjs";
 import { checkBrowserOutcomes } from "./browser-outcomes.mjs";
 import { checkBrowserEdits } from "./browser-edits.mjs";
 import { checkBrowserInput } from "./browser-input.mjs";
@@ -25,13 +26,55 @@ const chrome =
   (process.platform === "darwin"
     ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
     : "/usr/bin/chromium");
-let proxy, browser, server, ws, send, primaryError, cleanupError;
+/** @typedef {import("node:child_process").ChildProcess} ChildProcess */
+/** @type {https.Server | undefined} */
+let proxy;
+/** @type {ChildProcess | undefined} */
+let browser;
+/** @type {ChildProcess | undefined} */
+let server;
+/** @type {WebSocket | undefined} */
+let ws;
+/** @type {import("./browser-evaluate.mjs").Send | undefined} */
+let send;
+/** @type {unknown} */
+let primaryError;
+/** @type {unknown} */
+let cleanupError;
 let logs = "";
 // Browser-side errors surface in failure.txt; the fixture server logs only at
 // critical level, so a page error is otherwise invisible in the evidence.
 let browserLog = "";
+/** @type {ReturnType<typeof startupDiagnostics> | undefined} */
 let startup;
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** @param {number} ms */
+const wait = (ms) =>
+  new Promise((done) => {
+    setTimeout(done, ms);
+  });
+/**
+ * Parses one DevTools protocol message.
+ * @param {unknown} data
+ * @returns {Record<string, unknown>}
+ */
+const parseMessage = (data) => {
+  assert.equal(typeof data, "string");
+  /** @type {unknown} */
+  const parsed = JSON.parse(String(data));
+  assert.ok(isRecord(parsed));
+  return parsed;
+};
+/**
+ * @param {unknown} value
+ * @param {string} key
+ * @returns {unknown}
+ */
+const read = (value, key) => (isRecord(value) ? value[key] : undefined);
+/**
+ * @param {() => unknown} check
+ * @param {number} [attempts]
+ * @returns {Promise<boolean>}
+ */
 const poll = async (check, attempts = 100) => {
   if (await check()) {
     return true;
@@ -42,24 +85,42 @@ const poll = async (check, attempts = 100) => {
   await wait(100);
   return poll(check, attempts - 1);
 };
+/** @param {ChildProcess} child */
 const exited = (child) => child.exitCode !== null || child.signalCode !== null;
+/**
+ * @param {ChildProcess} child
+ * @param {number} milliseconds
+ * @returns {Promise<boolean>}
+ */
 const waitForExit = (child, milliseconds) =>
   new Promise((resolveExit) => {
     if (exited(child)) {
       resolveExit(true);
       return;
     }
-    let timer = null;
-    let onExit = null;
+    const pendingTimer = {
+      id: /** @type {NodeJS.Timeout | undefined} */ (undefined),
+    };
+    /** @type {() => void} */
+    let onExit = () => undefined;
+    /** @param {boolean} didExit */
     const finish = (didExit) => {
-      clearTimeout(timer);
+      clearTimeout(pendingTimer.id);
       child.removeListener("exit", onExit);
       resolveExit(didExit);
     };
-    onExit = () => finish(true);
-    timer = setTimeout(() => finish(false), milliseconds);
+    onExit = () => {
+      finish(true);
+    };
+    pendingTimer.id = setTimeout(() => {
+      finish(false);
+    }, milliseconds);
     child.once("exit", onExit);
   });
+/**
+ * @param {ChildProcess | undefined} child
+ * @param {boolean} [allowGracefulExit]
+ */
 const stopChild = async (child, allowGracefulExit = false) => {
   if (!child || child.pid === undefined || exited(child)) {
     return;
@@ -76,17 +137,18 @@ const stopChild = async (child, allowGracefulExit = false) => {
     throw Error("Fixture child did not exit after SIGKILL");
   }
 };
-const requestBrowserClose = () =>
+/** @param {import("./browser-evaluate.mjs").Send} sendCommand */
+const requestBrowserClose = (sendCommand) =>
   new Promise((resolveClose) => {
     const timer = setTimeout(resolveClose, 3000);
-    send("Browser.close").then(
+    sendCommand("Browser.close", {}).then(
       () => {
         clearTimeout(timer);
-        resolveClose();
+        resolveClose(undefined);
       },
       () => {
         clearTimeout(timer);
-        resolveClose();
+        resolveClose(undefined);
       },
     );
   });
@@ -113,25 +175,26 @@ try {
     { stdio: "ignore" },
   );
   const binary = resolve(process.argv[2]);
-  server = spawn(
+  const fixtureServer = spawn(
     binary,
     ["https://bridge.example.test:19443", temporary, "18766"],
     { stdio: ["ignore", "pipe", "pipe"] },
   );
-  server.stdout.on("data", (x) => {
-    logs += x;
+  server = fixtureServer;
+  fixtureServer.stdout.on("data", (/** @type {Buffer} */ x) => {
+    logs += x.toString();
   });
-  server.stderr.on("data", (x) => {
-    logs += x;
+  fixtureServer.stderr.on("data", (/** @type {Buffer} */ x) => {
+    logs += x.toString();
   });
   await poll(() => {
-    if (server.exitCode !== null) {
+    if (fixtureServer.exitCode !== null) {
       throw Error(`Fixture process exited: ${logs}`);
     }
     return existsSync(join(temporary, "ready"));
   });
   const secret = readFileSync(join(temporary, "pairing"), "utf8");
-  proxy = https.createServer(
+  const fixtureProxy = https.createServer(
     {
       key: readFileSync(join(temporary, "key.pem")),
       cert: readFileSync(join(temporary, "cert.pem")),
@@ -151,7 +214,7 @@ try {
           headers,
         },
         (r) => {
-          res.writeHead(r.statusCode, r.headers);
+          res.writeHead(r.statusCode ?? 502, r.headers);
           r.pipe(res);
         },
       );
@@ -162,10 +225,16 @@ try {
       req.pipe(upstream);
     },
   );
-  await new Promise((r) => proxy.listen(19443, "127.0.0.1", r));
-  startup = startupDiagnostics(chrome, temporary);
-  startup.mark("spawn-request");
-  browser = spawn(
+  proxy = fixtureProxy;
+  await new Promise((listening) => {
+    fixtureProxy.listen(19443, "127.0.0.1", () => {
+      listening(undefined);
+    });
+  });
+  const diagnostics = startupDiagnostics(chrome, temporary);
+  startup = diagnostics;
+  diagnostics.mark("spawn-request");
+  const chromeProcess = spawn(
     chrome,
     [
       "--headless=new",
@@ -179,97 +248,143 @@ try {
     ],
     { stdio: ["ignore", "ignore", "pipe"] },
   );
-  let launchError, exitStatus;
+  browser = chromeProcess;
+  /** @type {{ launchError: Error | undefined, exitStatus: { code: number | null, signal: NodeJS.Signals | null } | undefined }} */
+  const outcome = { launchError: undefined, exitStatus: undefined };
+  // Read through a function so the checks below see updates made by the
+  // process listeners instead of the values at the time of the first check.
+  const current = () => ({ ...outcome });
   let chromeStderr = Buffer.alloc(0);
-  browser.on("spawn", () => startup.mark("spawn"));
-  browser.on("error", (error) => {
-    startup.mark("launch-error");
-    launchError = error;
+  chromeProcess.on("spawn", () => {
+    diagnostics.mark("spawn");
   });
-  browser.on("exit", (code, signal) => {
-    startup.mark("exit", { code, signal });
-    exitStatus = { code, signal };
+  chromeProcess.on("error", (error) => {
+    diagnostics.mark("launch-error");
+    outcome.launchError = error;
   });
-  browser.stderr.on("data", (chunk) => {
+  chromeProcess.on("exit", (code, signal) => {
+    diagnostics.mark("exit", { code, signal });
+    outcome.exitStatus = { code, signal };
+  });
+  chromeProcess.stderr.on("data", (/** @type {Buffer} */ chunk) => {
     chromeStderr = Buffer.concat([chromeStderr, chunk]).subarray(-8192);
   });
+  /** @param {string} reason */
   const startupFailure = (reason) =>
     Error(
-      `Fixture Chrome ${reason}; launch error: ${launchError?.message || "none"}; exit: ${JSON.stringify(exitStatus || null)}; stderr (latest 8 KiB):\n${chromeStderr.toString("utf8")}`,
+      `Fixture Chrome ${reason}; launch error: ${current().launchError?.message || "none"}; exit: ${JSON.stringify(current().exitStatus ?? null)}; stderr (latest 8 KiB):\n${chromeStderr.toString("utf8")}`,
     );
   const active = join(temporary, "chrome", "DevToolsActivePort");
   // Chrome cold starts on hosted runners have been observed between ~4s and
   // past the original 10s window with identical code and runner images, so
   // the readiness window is 30s. Every assertion after startup is unchanged.
   await poll(() => {
-    if (launchError) {
+    if (current().launchError) {
       throw startupFailure("launch failed");
     }
-    if (exitStatus) {
+    if (current().exitStatus) {
       throw startupFailure("exited before readiness");
     }
     return existsSync(active);
   }, 300);
-  if (launchError) {
+  if (current().launchError) {
     throw startupFailure("launch failed");
   }
-  if (exitStatus) {
+  if (current().exitStatus) {
     throw startupFailure("exited before readiness");
   }
   if (!existsSync(active)) {
-    startup.mark("readiness-timeout", {
+    diagnostics.mark("readiness-timeout", {
       debuggingFile: false,
       connectionAnswered: false,
     });
     throw startupFailure("readiness timed out");
   }
-  startup.mark("debugging-file", { debuggingFile: true });
+  diagnostics.mark("debugging-file", { debuggingFile: true });
   const port = readFileSync(active, "utf8").split("\n")[0];
-  const targets = await (
-    await fetch(`http://127.0.0.1:${port}/json/list`)
-  ).json();
-  startup.mark("debugging-connection", { connectionAnswered: true });
-  ws = new WebSocket(
-    targets.find((t) => t.type === "page").webSocketDebuggerUrl,
-  );
-  await new Promise((r, j) => {
-    ws.addEventListener("open", r, { once: true });
-    ws.addEventListener("error", j, { once: true });
+  const targetResponse = await fetch(`http://127.0.0.1:${port}/json/list`);
+  /** @type {unknown} */
+  const targets = await targetResponse.json();
+  diagnostics.mark("debugging-connection", { connectionAnswered: true });
+  assert.ok(Array.isArray(targets));
+  const pageTarget = targets
+    .filter((/** @type {unknown} */ t) => isRecord(t))
+    .find((/** @type {Record<string, unknown>} */ t) => t.type === "page");
+  assert.ok(pageTarget);
+  const socketUrl = pageTarget.webSocketDebuggerUrl;
+  assert.equal(typeof socketUrl, "string");
+  const socket = new WebSocket(String(socketUrl));
+  ws = socket;
+  await new Promise((opened, reject) => {
+    socket.addEventListener(
+      "open",
+      () => {
+        opened(undefined);
+      },
+      { once: true },
+    );
+    socket.addEventListener(
+      "error",
+      () => {
+        reject(new Error("The browser debugging connection failed to open."));
+      },
+      { once: true },
+    );
   });
   let serial = 0;
+  /** @type {Map<number, { r: (value: unknown) => void, j: (error: Error) => void }>} */
   const pending = new Map();
-  ws.addEventListener("message", (event) => {
-    const m = JSON.parse(event.data);
-    if (m.id && pending.has(m.id)) {
-      const { r, j } = pending.get(m.id);
-      pending.delete(m.id);
-      m.error ? j(Error(JSON.stringify(m.error))) : r(m.result);
+  socket.addEventListener("message", (event) => {
+    const m = parseMessage(event.data);
+    const id = m.id;
+    if (typeof id === "number" && id !== 0 && pending.has(id)) {
+      const waiting = pending.get(id);
+      pending.delete(id);
+      if (m.error) {
+        waiting?.j(Error(JSON.stringify(m.error)));
+      } else {
+        waiting?.r(m.result);
+      }
     } else if (m.method === "Runtime.exceptionThrown") {
-      browserLog += `exception: ${m.params.exceptionDetails?.exception?.description || m.params.exceptionDetails?.text}\n`;
+      const details = read(m.params, "exceptionDetails");
+      browserLog += `exception: ${String(read(read(details, "exception"), "description") || read(details, "text"))}\n`;
     } else if (
       m.method === "Runtime.consoleAPICalled" &&
-      m.params.type === "error"
+      read(m.params, "type") === "error"
     ) {
-      browserLog += `console.error: ${m.params.args.map((a) => a.value ?? a.description ?? a.type).join(" ")}\n`;
+      const logged = read(m.params, "args");
+      const parts = Array.isArray(logged)
+        ? logged.map((/** @type {unknown} */ a) =>
+            String(
+              read(a, "value") ?? read(a, "description") ?? read(a, "type"),
+            ),
+          )
+        : [];
+      browserLog += `console.error: ${parts.join(" ")}\n`;
     }
   });
-  send = (method, params = {}) =>
+  /** @type {import("./browser-evaluate.mjs").Send} */
+  const sendCommand = (method, params = {}) =>
     new Promise((r, j) => {
       const id = ++serial;
       pending.set(id, { r, j });
-      ws.send(JSON.stringify({ id, method, params }));
+      socket.send(JSON.stringify({ id, method, params }));
     });
+  send = sendCommand;
+  /** @type {import("./browser-evaluate.mjs").Evaluate} */
   const evaluate = async (expression) => {
-    const result = await send("Runtime.evaluate", {
+    const result = await sendCommand("Runtime.evaluate", {
       expression,
       awaitPromise: true,
       returnByValue: true,
     });
+    assert.ok(isRecord(result));
     if (result.exceptionDetails) {
       throw Error(JSON.stringify(result.exceptionDetails));
     }
-    return result.result.value;
+    return read(result.result, "value");
   };
+  /** @param {string} expression */
   const until = async (expression) => {
     if (!(await poll(() => evaluate(expression)))) {
       throw Error(`Browser condition timed out: ${expression}`);
@@ -284,15 +399,21 @@ try {
       false,
     );
   };
+  /** @param {string} name */
   const screenshot = async (name) => {
-    const { data } = await send("Page.captureScreenshot", {
+    const shot = await sendCommand("Page.captureScreenshot", {
       format: "png",
       captureBeyondViewport: true,
     });
-    writeFileSync(join(evidence, `${name}.png`), Buffer.from(data, "base64"));
+    const data = read(shot, "data");
+    assert.equal(typeof data, "string");
+    writeFileSync(
+      join(evidence, `${name}.png`),
+      Buffer.from(String(data), "base64"),
+    );
   };
-  await send("Page.enable");
-  await send("Runtime.enable");
+  await sendCommand("Page.enable");
+  await sendCommand("Runtime.enable");
   await send("Page.addScriptToEvaluateOnNewDocument", {
     source: `const originalInterval = window.setInterval.bind(window);
       window.setInterval = (callback, delay, ...args) => {
@@ -316,12 +437,14 @@ try {
     `document.getElementById("secret").value=${JSON.stringify(secret)};document.getElementById("pair-form").requestSubmit()`,
   );
   await until('!document.getElementById("workspace").hidden');
-  const cookie = await send("Network.getCookies", {
+  const cookie = await sendCommand("Network.getCookies", {
     urls: ["https://bridge.example.test:19443/"],
   });
+  const cookies = read(cookie, "cookies");
+  assert.ok(Array.isArray(cookies));
   assert.ok(
-    cookie.cookies.some(
-      (c) =>
+    cookies.some(
+      (/** @type {Record<string, unknown>} */ c) =>
         c.name === "__Host-arx" &&
         c.httpOnly &&
         c.secure &&
@@ -419,6 +542,7 @@ try {
     await evaluate("document.activeElement?.dataset?.action"),
     "edit",
   );
+  /** @param {string} label */
   const clickAction = async (label) => {
     await enabled();
     return evaluate(
@@ -458,7 +582,10 @@ try {
     "<img src=x onerror=alert(1)>",
   );
   assert.match(
-    await evaluate('document.getElementById("editor-error").textContent'),
+    await evaluateText(
+      evaluate,
+      'document.getElementById("editor-error").textContent',
+    ),
     /Nothing was changed/,
   );
   await screenshot("06-refused-keeps-editor");
@@ -468,25 +595,29 @@ try {
     await evaluate("document.activeElement?.dataset?.action"),
     "edit",
   );
+  /** @type {unknown[]} */
   const dialogs = [];
-  ws.addEventListener("message", (event) => {
-    const m = JSON.parse(event.data);
+  socket.addEventListener("message", (event) => {
+    const m = parseMessage(event.data);
     if (m.method === "Page.javascriptDialogOpening") {
-      dialogs.push(m.params.type);
-      send("Page.handleJavaScriptDialog", { accept: false });
+      dialogs.push(read(m.params, "type"));
+      sendCommand("Page.handleJavaScriptDialog", { accept: false }).catch(
+        () => undefined,
+      );
     }
   });
   await clickAction("Delete");
   await until('document.querySelector(".dialog-backdrop")');
   // The backdrop covers the live viewport (full-page captures clip fixed layers).
-  const cover = await evaluate(
+  const cover = await evaluateRecord(
+    evaluate,
     '(()=>{const r=document.querySelector(".dialog-backdrop").getBoundingClientRect();return {top:r.top,left:r.left,w:r.width,h:r.height,iw:innerWidth,ih:innerHeight};})()',
   );
   assert.equal(cover.top, 0);
   assert.equal(cover.left, 0);
-  assert.ok(cover.h >= cover.ih, JSON.stringify(cover));
+  assert.ok(Number(cover.h) >= Number(cover.ih), JSON.stringify(cover));
   // A fixed layer stops at the classic scrollbar track; the strip is browser chrome.
-  assert.ok(cover.w >= cover.iw - 20, JSON.stringify(cover));
+  assert.ok(Number(cover.w) >= Number(cover.iw) - 20, JSON.stringify(cover));
   await screenshot("07-delete-confirmation");
   // A mistyped confirmation explains itself and deletes nothing (#26).
   await evaluate(
@@ -543,7 +674,7 @@ try {
   );
   assert.equal(await evaluate("document.activeElement?.id"), "new");
   assert.deepEqual(dialogs, []);
-  await checkBrowserInput({ evaluate, until, send, screenshot });
+  await checkBrowserInput({ evaluate, until, send: sendCommand, screenshot });
   await checkBrowserEdits({ evaluate, until, screenshot });
   await checkBrowserOutcomes({ evaluate, until, screenshot });
   const csrfDenied = await evaluate(
@@ -558,7 +689,7 @@ try {
   await evaluate(
     `openEditor(null);el("title").value="Private denied title";el("notes").value="Private denied notes";el("advanced-warning").textContent="Private warning";`,
   );
-  await send("Network.clearBrowserCookies");
+  await sendCommand("Network.clearBrowserCookies");
   await evaluate('api("/api/session").catch(()=>{})');
   await until('document.getElementById("pairing").hidden===false');
   assert.deepEqual(
@@ -585,19 +716,19 @@ try {
     "No lists shared",
   );
   assert.match(
-    await evaluate('el("status").textContent'),
+    await evaluateText(evaluate, 'el("status").textContent'),
     /No lists or actions/,
   );
-  await send("Page.reload");
+  await sendCommand("Page.reload");
   await until('document.getElementById("workspace")?.hidden===false');
   assert.equal(await evaluate('el("pairing").hidden'), true);
   assert.match(
-    await evaluate('el("status").textContent'),
+    await evaluateText(evaluate, 'el("status").textContent'),
     /No lists or actions/,
   );
   assert.equal(await evaluate("lists.length"), 0);
   await screenshot("07-paired-no-access");
-  await send("Network.clearBrowserCookies");
+  await sendCommand("Network.clearBrowserCookies");
   await evaluate('api("/api/session").catch(()=>{})');
   await until('el("pairing").hidden===false');
   writeFileSync(
@@ -638,7 +769,7 @@ try {
   const cleanupFailures = [];
   try {
     if (send && ws?.readyState === WebSocket.OPEN) {
-      await requestBrowserClose();
+      await requestBrowserClose(send);
     }
     await stopChild(browser, true);
   } catch (error) {
@@ -652,10 +783,18 @@ try {
   }
   try {
     if (proxy) {
-      const closed = new Promise((resolveClose, rejectClose) =>
-        proxy.close((error) => (error ? rejectClose(error) : resolveClose())),
-      );
-      proxy.closeAllConnections();
+      const closing = proxy;
+      /** @type {Promise<void>} */
+      const closed = new Promise((resolveClose, rejectClose) => {
+        closing.close((error) => {
+          if (error) {
+            rejectClose(error);
+          } else {
+            resolveClose();
+          }
+        });
+      });
+      closing.closeAllConnections();
       await closed;
     }
   } catch (error) {
@@ -691,10 +830,16 @@ if (primaryError && cleanupError) {
     "Fixture assertion and cleanup both failed",
   );
 }
+/**
+ * @param {unknown} failure
+ * @returns {Error}
+ */
+const asError = (failure) =>
+  failure instanceof Error ? failure : new Error(String(failure));
 if (cleanupError) {
-  throw cleanupError;
+  throw asError(cleanupError);
 }
 
 if (primaryError) {
-  throw primaryError;
+  throw asError(primaryError);
 }

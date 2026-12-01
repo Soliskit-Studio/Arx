@@ -1,19 +1,110 @@
 "use strict";
-let csrf = "",
-  rights = null,
-  lists = [],
-  listID = "",
-  rows = [],
-  editing = null,
-  busy = false,
-  nextPage = null,
-  previousPage = null,
-  sections = {},
-  sectionFilter = { kind: "all" },
-  groupSections = false;
+/**
+ * @typedef {DateParts & { hour?: number, minute?: number, timeZone?: string }} DateFields
+ * @typedef {{
+ *   title: string,
+ *   notes?: string,
+ *   url?: string,
+ *   location?: string,
+ *   priority: number,
+ *   completed: boolean,
+ *   due?: DateFields,
+ *   start?: DateFields,
+ *   alarms: unknown[],
+ *   repeats: unknown[],
+ * }} Fields
+ * @typedef {{ id: string, fields: Fields, unsupportedAlarms?: boolean }} Item
+ * @typedef {{ id: string, title: string, writable: boolean }} ListInfo
+ * @typedef {{ read: boolean, manage: boolean, delete: boolean, lists: string[] }} Rights
+ * @typedef {{ itemId?: string, action?: string }} ReturnFocus
+ * @typedef {"title" | "notes" | "url" | "location"} TextField
+ */
+/** @type {readonly TextField[]} */
+const TEXT_FIELDS = ["title", "notes", "url", "location"];
+/** A request failure that carries what the server reported about the write. */
+class RequestFailure extends Error {
+  /** @type {number | undefined} */
+  status = undefined;
+  /** @type {unknown} */
+  code = undefined;
+  /** @type {unknown} */
+  writeOutcome = undefined;
+  reported = false;
+}
+/**
+ * @param {unknown} error
+ * @returns {RequestFailure}
+ */
+const asFailure = (error) => {
+  if (error instanceof RequestFailure) {
+    return error;
+  }
+  return new RequestFailure(
+    error instanceof Error ? error.message : String(error),
+  );
+};
+let csrf = "";
+/** @type {Rights | null} */
+let rights = null;
+/** @type {ListInfo[]} */
+let lists = [];
+let listID = "";
+/** @type {Item[]} */
+let rows = [];
+/** @type {Item | null} */
+let editing = null;
+let busy = false;
+/** @type {unknown} */
+let nextPage = null;
+/** @type {unknown} */
+let previousPage = null;
+/** @type {unknown} */
+let sections = {};
+/** @type {SectionFilter} */
+let sectionFilter = { kind: "all" };
+let groupSections = false;
+/** @type {{ at: string, action: string, message: string }[]} */
 const uncertainWrites = [];
+/** @type {Partial<Record<TextField, string>>} */
 let editorText = {};
-const el = (id) => document.getElementById(id);
+/**
+ * @param {string} id
+ * @returns {HTMLElement}
+ */
+const el = (id) => {
+  const node = document.getElementById(id);
+  if (node === null) {
+    throw Error(`The page is missing its ${id} control.`);
+  }
+  return node;
+};
+/**
+ * @template {HTMLElement} T
+ * @param {string} id
+ * @param {new () => T} kind
+ * @returns {T}
+ */
+const typedEl = (id, kind) => {
+  const node = el(id);
+  if (!(node instanceof kind)) {
+    throw Error(`The page's ${id} control has an unexpected type.`);
+  }
+  return node;
+};
+/** @param {string} id */
+const inputEl = (id) => typedEl(id, HTMLInputElement);
+/** @param {string} id */
+const areaEl = (id) => typedEl(id, HTMLTextAreaElement);
+/** @param {string} id */
+const selectEl = (id) => typedEl(id, HTMLSelectElement);
+/** @param {string} id */
+const formEl = (id) => typedEl(id, HTMLFormElement);
+/**
+ * @template {keyof HTMLElementTagNameMap} K
+ * @param {K} tag
+ * @param {string} value
+ * @returns {HTMLElementTagNameMap[K]}
+ */
 const text = (tag, value) => {
   const node = document.createElement(tag);
   node.textContent = value;
@@ -30,8 +121,99 @@ const {
   sectionText,
   sectionChoices,
   arrangeBySection,
-} = globalThis.ArxLogic;
-function setStatus(value) {
+} = ArxLogic;
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+const isRecord = (value) =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+/**
+ * @param {unknown} value
+ * @returns {value is DateFields}
+ */
+const isDateFields = (value) =>
+  isRecord(value) &&
+  typeof value.year === "number" &&
+  typeof value.month === "number" &&
+  typeof value.day === "number" &&
+  (value.hour === undefined || typeof value.hour === "number") &&
+  (value.minute === undefined || typeof value.minute === "number") &&
+  (value.timeZone === undefined || typeof value.timeZone === "string");
+/**
+ * @param {unknown} value
+ * @returns {value is Item}
+ */
+const isItem = (value) => {
+  if (!isRecord(value) || typeof value.id !== "string") {
+    return false;
+  }
+  const fields = value.fields;
+  return (
+    isRecord(fields) &&
+    typeof fields.title === "string" &&
+    typeof fields.priority === "number" &&
+    typeof fields.completed === "boolean" &&
+    Array.isArray(fields.alarms) &&
+    Array.isArray(fields.repeats) &&
+    ["notes", "url", "location"].every(
+      (key) => fields[key] === undefined || typeof fields[key] === "string",
+    ) &&
+    (fields.due === undefined || isDateFields(fields.due)) &&
+    (fields.start === undefined || isDateFields(fields.start))
+  );
+};
+/**
+ * @param {unknown} value
+ * @returns {value is ListInfo}
+ */
+const isListInfo = (value) =>
+  isRecord(value) &&
+  typeof value.id === "string" &&
+  typeof value.title === "string" &&
+  typeof value.writable === "boolean";
+/**
+ * @param {unknown} state
+ * @returns {{ csrf: string, rights: Rights } | null}
+ */
+const readSession = (state) => {
+  if (!validSession(state) || !isRecord(state)) {
+    return null;
+  }
+  const granted = state.rights;
+  if (
+    !isRecord(granted) ||
+    typeof state.csrf !== "string" ||
+    !Array.isArray(granted.lists)
+  ) {
+    return null;
+  }
+  return {
+    csrf: state.csrf,
+    rights: {
+      read: granted.read === true,
+      manage: granted.manage === true,
+      delete: granted.delete === true,
+      lists: granted.lists.filter((id) => typeof id === "string"),
+    },
+  };
+};
+/**
+ * @param {TextField} name
+ * @returns {HTMLInputElement | HTMLTextAreaElement}
+ */
+const textControl = (name) => {
+  const node = el(name);
+  if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) {
+    return node;
+  }
+  throw Error(`The page's ${name} control has an unexpected type.`);
+};
+/** @param {DateFields} due */
+const dueLine = (due) =>
+  `Due: ${formatDate(due)}${due.hour === undefined ? "" : ` ${formatTime(due)}`}`;
+
+function setStatus(/** @type {string} */ value) {
   const warnings = uncertainWrites
     .map(
       (failure) =>
@@ -58,14 +240,15 @@ function clear() {
   editorText = {};
   el("workspace").hidden = true;
   el("editor").hidden = true;
-  el("edit-form").reset();
+  formEl("edit-form").reset();
   el("list-title").textContent = "Choose a list";
   el("advanced-warning").textContent = "";
   el("pairing").hidden = false;
-  el("secret").value = "";
+  inputEl("secret").value = "";
   el("lists").replaceChildren();
   el("reminders").replaceChildren();
 }
+/** @returns {Promise<"active" | "denied" | "unknown">} */
 async function sessionAlive() {
   try {
     const probe = await fetch("/api/session", {
@@ -73,31 +256,40 @@ async function sessionAlive() {
       cache: "no-store",
     });
     if (probe.ok) {
-      return validSession(await probe.json()) ? "active" : "unknown";
+      /** @type {unknown} */
+      const state = await probe.json();
+      return validSession(state) ? "active" : "unknown";
     }
     return probe.status === 403 ? "denied" : "unknown";
   } catch {
     return "unknown";
   }
 }
+/**
+ * @param {string} path
+ * @param {unknown} [body]
+ * @returns {Promise<unknown>}
+ */
 async function api(path, body) {
+  /** @type {RequestInit} */
   const options = {
     credentials: "same-origin",
     cache: "no-store",
     headers: {},
   };
   if (body !== undefined) {
+    const encoded = JSON.stringify(body);
     options.method = "POST";
     options.headers = {
       "Content-Type": "application/json",
       "X-CSRF-Token": csrf,
     };
-    options.body = JSON.stringify(body);
+    options.body = encoded;
     if (
       path === "/api/mutate" &&
-      new TextEncoder().encode(options.body).byteLength > 1_048_576
+      new TextEncoder().encode(encoded).byteLength > 1_048_576
     ) {
-      const failure = Error(
+      const failure = new RequestFailure(
         "This reminder request exceeds 1 MiB, including its original copy. Shorten the notes.",
       );
       failure.writeOutcome = "refused"; // Nothing was sent for this new operation ID.
@@ -105,6 +297,7 @@ async function api(path, body) {
     }
   }
   const response = await fetch(path, options);
+  /** @type {unknown} */
   let result;
   try {
     result = await response.json();
@@ -120,7 +313,11 @@ async function api(path, body) {
     result = { error: "Unexpected server response. Check the connector." };
   }
   if (!response.ok) {
-    let message = result?.error || "Request failed.";
+    const reported = isRecord(result) ? result : {};
+    let message =
+      typeof reported.error === "string" && reported.error
+        ? reported.error
+        : "Request failed.";
     if (response.status === 403) {
       const session =
         path === "/api/session" || path === "/api/pair"
@@ -137,10 +334,10 @@ async function api(path, body) {
           "That list or reminder is no longer available to this client. Refresh to review.";
       }
     }
-    const failure = Error(message);
+    const failure = new RequestFailure(message);
     failure.status = response.status;
-    failure.code = result?.code;
-    failure.writeOutcome = result?.writeOutcome;
+    failure.code = reported.code;
+    failure.writeOutcome = reported.writeOutcome;
     throw failure;
   }
   if (path === "/api/session" && !validSession(result)) {
@@ -152,15 +349,17 @@ async function api(path, body) {
   return result;
 }
 function pageControls() {
-  el("next").disabled = busy || !nextPage;
-  el("previous").disabled = busy || !previousPage;
+  typedEl("next", HTMLButtonElement).disabled = busy || !nextPage;
+  typedEl("previous", HTMLButtonElement).disabled = busy || !previousPage;
 }
+/** @param {boolean} value */
 function controlsBusy(value) {
   for (const button of document.querySelectorAll("button")) {
     button.disabled = value;
   }
   pageControls();
 }
+/** @param {() => unknown} action */
 async function run(action) {
   if (busy) {
     setStatus(
@@ -173,17 +372,23 @@ async function run(action) {
   try {
     await action();
   } catch (error) {
-    if (!error.reported) {
-      setStatus(error.message);
+    const failure = asFailure(error);
+    if (!failure.reported) {
+      setStatus(failure.message);
     }
   } finally {
     busy = false;
     controlsBusy(false);
   }
 }
+/**
+ * @param {"start" | "due"} name
+ * @param {DateFields | undefined} original
+ * @returns {DateFields | undefined}
+ */
 function dateValue(name, original) {
-  const date = el(`${name}-date`).value,
-    time = el(`${name}-time`).value;
+  const date = inputEl(`${name}-date`).value,
+    time = inputEl(`${name}-time`).value;
   if (!date) {
     if (time) {
       throw Error("A time needs its date.");
@@ -195,26 +400,34 @@ function dateValue(name, original) {
     original &&
     date === formatDate(original) &&
     time === formatTime(original) &&
-    el("timezone").value ===
+    inputEl("timezone").value ===
       (editing?.fields.due?.timeZone ||
         editing?.fields.start?.timeZone ||
         Intl.DateTimeFormat().resolvedOptions().timeZone)
   ) {
     return original;
   }
-  const [year, month, day] = date.split("-").map(Number),
-    value = { year, month, day };
+  const [year = NaN, month = NaN, day = NaN] = date.split("-").map(Number);
+  /** @type {DateFields} */
+  const value = { year, month, day };
   if (time) {
-    const [hour, minute] = time.split(":").map(Number);
-    Object.assign(value, { hour, minute, timeZone: el("timezone").value });
+    const [hour = NaN, minute = NaN] = time.split(":").map(Number);
+    Object.assign(value, {
+      hour,
+      minute,
+      timeZone: inputEl("timezone").value,
+    });
   }
   return value;
 }
-let editorReturnFocus = null;
+/** @type {ReturnFocus} */
+let editorReturnFocus = {};
+/** @type {HTMLElement | null} */
 let lastInvoker = null;
 let focusAfterRerender = false;
+/** @param {string} message */
 function editorError(message) {
-  let line = el("editor-error");
+  let line = document.getElementById("editor-error");
   if (!line) {
     line = document.createElement("p");
     line.id = "editor-error";
@@ -222,29 +435,36 @@ function editorError(message) {
     line.setAttribute("role", "alert");
     el("save").insertAdjacentElement("beforebegin", line);
   }
-  line.textContent = message || "";
+  line.textContent = message;
   line.hidden = !message;
 }
 function restoreEditorFocus() {
-  const target = editorReturnFocus?.itemId
+  const target = editorReturnFocus.itemId
     ? document.querySelector(
-        `button[data-item-id="${CSS.escape(editorReturnFocus.itemId)}"][data-action="${editorReturnFocus.action}"]`,
+        `button[data-item-id="${CSS.escape(editorReturnFocus.itemId)}"][data-action="${editorReturnFocus.action ?? ""}"]`,
       )
     : null;
-  const button = target || el("new");
+  const button =
+    target instanceof HTMLButtonElement
+      ? target
+      : typedEl("new", HTMLButtonElement);
   // The click's busy pass disabled every button; this one is moments from re-enabling.
   button.disabled = false;
   button.focus();
 }
+/** @returns {ReturnFocus} */
+function invokerFocus() {
+  const itemId = lastInvoker?.dataset.itemId;
+  return itemId ? { itemId, action: lastInvoker?.dataset.action } : {};
+}
+/**
+ * @param {Item} item
+ * @returns {Promise<string | null>}
+ */
 function confirmDelete(item) {
   return new Promise((resolve) => {
     const title = item.fields.title;
-    editorReturnFocus = lastInvoker?.dataset?.itemId
-      ? {
-          itemId: lastInvoker.dataset.itemId,
-          action: lastInvoker.dataset.action,
-        }
-      : {};
+    editorReturnFocus = invokerFocus();
     const overlay = document.createElement("div");
     overlay.className = "dialog-backdrop";
     const dialog = document.createElement("div");
@@ -258,12 +478,7 @@ function confirmDelete(item) {
     context.className = "delete-context";
     context.append(text("h3", title));
     if (item.fields.due) {
-      context.append(
-        text(
-          "p",
-          `Due: ${formatDate(item.fields.due)}${item.fields.due.hour === undefined ? "" : ` ${formatTime(item.fields.due)}`}`,
-        ),
-      );
+      context.append(text("p", dueLine(item.fields.due)));
     }
     if (item.fields.notes) {
       context.append(text("p", item.fields.notes));
@@ -303,9 +518,12 @@ function confirmDelete(item) {
     buttons.append(cancel, confirm);
     dialog.append(buttons);
     overlay.append(dialog);
+    /** @param {string | null} value */
     const close = (value) => {
       for (const sibling of document.body.children) {
-        sibling.inert = false;
+        if (sibling instanceof HTMLElement) {
+          sibling.inert = false;
+        }
       }
       overlay.remove();
       restoreEditorFocus();
@@ -313,7 +531,9 @@ function confirmDelete(item) {
       focusAfterRerender = value !== null;
       resolve(value);
     };
-    cancel.addEventListener("click", () => close(null));
+    cancel.addEventListener("click", () => {
+      close(null);
+    });
     overlay.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         close(null);
@@ -323,10 +543,18 @@ function confirmDelete(item) {
         const focusable = [...dialog.querySelectorAll("textarea, button")];
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
+        if (
+          event.shiftKey &&
+          document.activeElement === first &&
+          last instanceof HTMLElement
+        ) {
           event.preventDefault();
           last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
+        } else if (
+          !event.shiftKey &&
+          document.activeElement === last &&
+          first instanceof HTMLElement
+        ) {
           event.preventDefault();
           first.focus();
         }
@@ -342,46 +570,55 @@ function confirmDelete(item) {
       }
     });
     for (const sibling of document.body.children) {
-      sibling.inert = true;
+      if (sibling instanceof HTMLElement) {
+        sibling.inert = true;
+      }
     }
     document.body.append(overlay);
     input.focus();
   });
 }
+/** @param {Item | null} item */
 function openEditor(item) {
-  const invoker = lastInvoker;
-  editorReturnFocus = invoker?.dataset?.itemId
-    ? { itemId: invoker.dataset.itemId, action: invoker.dataset.action }
-    : {};
+  editorReturnFocus = invokerFocus();
   editing = item;
   editorError("");
-  const f = item?.fields || { title: "", priority: 0, alarms: [], repeats: [] };
-  for (const name of ["title", "notes", "url", "location"]) {
-    el(name).value = f[name] || "";
-    editorText[name] = el(name).value;
+  /** @type {Fields} */
+  const f = item?.fields ?? {
+    title: "",
+    priority: 0,
+    completed: false,
+    alarms: [],
+    repeats: [],
+  };
+  for (const name of TEXT_FIELDS) {
+    const field = textControl(name);
+    field.value = f[name] ?? "";
+    editorText[name] = field.value;
   }
-  el("priority").value = String(f.priority);
-  el("timezone").value =
+  selectEl("priority").value = String(f.priority);
+  inputEl("timezone").value =
     f.due?.timeZone ||
     f.start?.timeZone ||
     Intl.DateTimeFormat().resolvedOptions().timeZone;
-  for (const name of ["start", "due"]) {
-    const date = f[name] ? formatDate(f[name]) : "";
-    const time = f[name] ? formatTime(f[name]) : "";
-    el(`${name}-date`).value = date;
-    el(`${name}-time`).value = time;
+  for (const name of /** @type {const} */ (["start", "due"])) {
+    const value = f[name];
+    const date = value ? formatDate(value) : "";
+    const time = value ? formatTime(value) : "";
+    inputEl(`${name}-date`).value = date;
+    inputEl(`${name}-time`).value = time;
     // Observed in WebKit: after one programmatic clear of a real date/time
     // value the form's validity stays stale and blocks the submit event;
     // clearing again makes validity consistent and lets the submit dispatch.
     if (!date) {
-      el(`${name}-date`).value = "";
+      inputEl(`${name}-date`).value = "";
     }
     if (!time) {
-      el(`${name}-time`).value = "";
+      inputEl(`${name}-time`).value = "";
     }
   }
-  el("alarms").value = JSON.stringify(f.alarms, null, 2);
-  el("repeats").value = JSON.stringify(f.repeats, null, 2);
+  areaEl("alarms").value = JSON.stringify(f.alarms, null, 2);
+  areaEl("repeats").value = JSON.stringify(f.repeats, null, 2);
   el("advanced-warning").textContent = item?.unsupportedAlarms
     ? "This reminder has unsupported alarm actions. Leave alarms unchanged."
     : "";
@@ -390,6 +627,12 @@ function openEditor(item) {
   el("editor").hidden = false;
   el("title").focus();
 }
+/**
+ * @param {string} action
+ * @param {Item | null} item
+ * @param {Record<string, unknown>} extra
+ * @param {() => Promise<void>} reload
+ */
 async function mutate(action, item, extra, reload) {
   const command = {
     operationID: crypto.randomUUID(),
@@ -399,10 +642,12 @@ async function mutate(action, item, extra, reload) {
     base: item,
     ...extra,
   };
+  /** @type {unknown} */
   let result;
   try {
     result = await api("/api/mutate", command);
-  } catch (error) {
+  } catch (caught) {
+    const error = asFailure(caught);
     const refused = error.writeOutcome === "refused";
     const committed = error.writeOutcome === "committed";
     if (!refused) {
@@ -435,53 +680,63 @@ async function mutate(action, item, extra, reload) {
   }
   try {
     await reload();
-  } catch (error) {
+  } catch (caught) {
+    const error = asFailure(caught);
     setStatus(
       `Change saved, but the list could not be reloaded: ${error.message}`,
     );
     error.reported = true;
     throw error;
   }
-  const saved = result.reminder;
+  /** @type {unknown} */
+  const saved = isRecord(result) ? result.reminder : undefined;
   setStatus(
-    saved && saved.listID === listID && !rows.some((row) => row.id === saved.id)
+    isRecord(saved) &&
+      saved.listID === listID &&
+      !rows.some((row) => row.id === saved.id)
       ? "Change saved. The reminder is in this list but not on the page shown."
       : "Change saved. Review the refreshed result.",
   );
 }
 // Section controls and cards. Re-rendering after a filter change does not
 // fetch again, so the page position stays where it is.
+/** @param {SectionFilter} c */
+const filterKey = (c) => (c.kind === "named" ? `n:${c.name}` : "unknown");
 function syncSectionControls() {
   const choices = sectionChoices(rows, sections);
-  const key = (c) => (c.kind === "named" ? `n:${c.name}` : "unknown");
   if (
     sectionFilter.kind !== "all" &&
-    !choices.some((c) => key(c) === key(sectionFilter))
+    !choices.some((c) => filterKey(c) === filterKey(sectionFilter))
   ) {
     sectionFilter = { kind: "all" };
   }
-  const select = el("section-filter");
+  const select = selectEl("section-filter");
   select.replaceChildren();
   const all = text("option", "All sections");
   all.value = "all";
   select.append(all);
   for (const c of choices) {
     const option = text("option", c.kind === "named" ? c.name : "Unknown");
-    option.value = key(c);
+    option.value = filterKey(c);
     select.append(option);
   }
-  select.value = sectionFilter.kind === "all" ? "all" : key(sectionFilter);
-  el("group-sections").checked = groupSections;
+  select.value =
+    sectionFilter.kind === "all" ? "all" : filterKey(sectionFilter);
+  inputEl("group-sections").checked = groupSections;
   el("section-tools").hidden = rows.length === 0;
 }
+/** @param {() => Promise<void>} reload */
 function renderRows(reload) {
+  if (rights === null) {
+    throw Error("Pair this browser from the Mac app to begin.");
+  }
+  const granted = rights;
   syncSectionControls();
   const editorWasOpen = !el("editor").hidden;
   el("editor").hidden = true;
-  el("list-title").textContent =
-    lists.find((l) => l.id === listID)?.title || "Selected list";
-  el("new").hidden =
-    !rights.manage || !lists.find((l) => l.id === listID)?.writable;
+  const current = lists.find((l) => l.id === listID);
+  el("list-title").textContent = current?.title || "Selected list";
+  el("new").hidden = !granted.manage || !current?.writable;
   const container = el("reminders");
   container.replaceChildren();
   if (!rows.length) {
@@ -504,6 +759,7 @@ function renderRows(reload) {
     container.append(text("p", "No reminders on this page match the filter."));
   }
   for (const group of arranged) {
+    /** @type {HTMLElement} */
     let parent = container;
     if (groupSections) {
       parent = document.createElement("section");
@@ -528,15 +784,16 @@ function renderRows(reload) {
         card.append(text("p", item.fields.notes));
       }
       if (item.fields.due) {
-        card.append(
-          text(
-            "p",
-            `Due: ${formatDate(item.fields.due)}${item.fields.due.hour === undefined ? "" : ` ${formatTime(item.fields.due)}`}`,
-          ),
-        );
+        card.append(text("p", dueLine(item.fields.due)));
       }
       const actions = document.createElement("div");
       actions.className = "actions";
+      /**
+       * @param {string} label
+       * @param {() => unknown} action
+       * @param {boolean} [danger]
+       * @param {string} [name]
+       */
       const button = (
         label,
         action,
@@ -552,13 +809,15 @@ function renderRows(reload) {
         b.dataset.action = name;
         b.addEventListener("click", () => {
           lastInvoker = b;
-          run(action);
+          void run(action);
         });
         actions.append(b);
       };
-      const writable = lists.find((l) => l.id === listID)?.writable;
-      if (rights.manage && writable) {
-        button("Edit", () => openEditor(item));
+      const writable = current?.writable;
+      if (granted.manage && writable) {
+        button("Edit", () => {
+          openEditor(item);
+        });
         button(
           item.fields.completed ? "Reopen" : "Complete",
           () =>
@@ -587,7 +846,7 @@ function renderRows(reload) {
           );
         }
       }
-      if (rights.delete && writable) {
+      if (granted.delete && writable) {
         button(
           "Delete",
           async () => {
@@ -609,14 +868,29 @@ function renderRows(reload) {
   }
   focusAfterRerender = false;
 }
+const BAD_RESPONSE = "Unexpected server response. Check the connector.";
+/**
+ * @param {Record<string, unknown>} [cursor]
+ * @param {string} [target]
+ * @returns {Promise<void>}
+ */
 async function load(cursor = {}, target = listID) {
   const page = await api("/api/read", { listID: target, ...cursor });
+  if (!isRecord(page) || !Array.isArray(page.items)) {
+    throw Error(BAD_RESPONSE);
+  }
+  const items = page.items.filter(isItem);
+  if (items.length !== page.items.length) {
+    throw Error(BAD_RESPONSE);
+  }
   // Switch lists only once the new list has actually loaded.
   listID = target;
   for (const button of el("lists").children) {
-    button.classList.toggle("selected", button.dataset.listId === listID);
+    if (button instanceof HTMLElement) {
+      button.classList.toggle("selected", button.dataset.listId === listID);
+    }
   }
-  rows = page.items;
+  rows = items;
   sections = page.sections;
   nextPage = page.next;
   previousPage = page.previous;
@@ -625,10 +899,22 @@ async function load(cursor = {}, target = listID) {
   renderRows(load);
 }
 async function refresh() {
-  const state = await api("/api/session");
+  const state = readSession(await api("/api/session"));
+  if (state === null) {
+    throw Error(BAD_RESPONSE);
+  }
   csrf = state.csrf;
-  rights = state.rights;
-  lists = rights.read ? await api("/api/lists") : [];
+  const granted = state.rights;
+  rights = granted;
+  /** @type {unknown} */
+  const listed = granted.read ? await api("/api/lists") : [];
+  if (!Array.isArray(listed)) {
+    throw Error(BAD_RESPONSE);
+  }
+  lists = listed.filter(isListInfo);
+  if (lists.length !== listed.length) {
+    throw Error(BAD_RESPONSE);
+  }
   el("workspace").hidden = false;
   el("pairing").hidden = true;
   el("editor").hidden = true;
@@ -641,7 +927,9 @@ async function refresh() {
     b.type = "button";
     b.dataset.listId = list.id;
     b.className = list.id === listID ? "selected" : "";
-    b.addEventListener("click", () => run(() => load({}, list.id)));
+    b.addEventListener("click", () => {
+      void run(() => load({}, list.id));
+    });
     el("lists").append(b);
   }
   if (!lists.some((l) => l.id === listID)) {
@@ -657,27 +945,33 @@ async function refresh() {
     await load();
   }
   setStatus(
-    rights.read
+    granted.read
       ? "Connected. Only your granted lists and actions are shown."
       : "Connected. No lists or actions have been shared with this browser.",
   );
 }
-el("next").addEventListener("click", () =>
-  run(() => load({ after: nextPage })),
-);
-el("previous").addEventListener("click", () =>
-  run(() => load({ before: previousPage })),
-);
+el("next").addEventListener("click", () => {
+  void run(() => load({ after: nextPage }));
+});
+el("previous").addEventListener("click", () => {
+  void run(() => load({ before: previousPage }));
+});
 el("pair-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  run(async () => {
-    const secret = el("secret").value;
-    el("secret").value = "";
+  void run(async () => {
+    const secret = inputEl("secret").value;
+    inputEl("secret").value = "";
     await api("/api/pair", { secret });
     await refresh();
   });
 });
-el("refresh").addEventListener("click", () => run(refresh));
+el("refresh").addEventListener("click", () => {
+  void run(refresh);
+});
+/**
+ * @param {string} value
+ * @returns {SectionFilter}
+ */
 function parseFilter(value) {
   if (value === "all") {
     return { kind: "all" };
@@ -688,12 +982,12 @@ function parseFilter(value) {
   return { kind: "named", name: value.slice(2) };
 }
 el("section-filter").addEventListener("change", () => {
-  const value = el("section-filter").value;
+  const value = selectEl("section-filter").value;
   sectionFilter = parseFilter(value);
   renderRows(load);
 });
 el("group-sections").addEventListener("change", () => {
-  groupSections = el("group-sections").checked;
+  groupSections = inputEl("group-sections").checked;
   renderRows(load);
 });
 el("forget").addEventListener("click", () => {
@@ -704,7 +998,9 @@ el("forget").addEventListener("click", () => {
 });
 el("new").addEventListener("click", () => {
   lastInvoker = el("new");
-  run(() => openEditor(null));
+  void run(() => {
+    openEditor(null);
+  });
 });
 el("cancel-edit").addEventListener("click", () => {
   editing = null;
@@ -713,28 +1009,38 @@ el("cancel-edit").addEventListener("click", () => {
 });
 el("edit-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  run(async () => {
-    const f = structuredClone(editing?.fields || { completed: false });
-    for (const name of ["title", "notes", "url", "location"]) {
-      if (!editing || el(name).value !== editorText[name]) {
-        f[name] = el(name).value || undefined;
+  void run(async () => {
+    /** @type {Partial<Fields>} */
+    const f = structuredClone(editing?.fields ?? { completed: false });
+    for (const name of TEXT_FIELDS) {
+      if (!editing || textControl(name).value !== editorText[name]) {
+        f[name] = textControl(name).value || undefined;
       }
     }
-    f.priority = Number(el("priority").value);
+    f.priority = Number(selectEl("priority").value);
     f.start = dateValue("start", editing?.fields.start);
     f.due = dateValue("due", editing?.fields.due);
-    f.alarms = JSON.parse(el("alarms").value);
-    f.repeats = JSON.parse(el("repeats").value);
-    validateAdvancedJSON(f.alarms, f.repeats);
-    await mutate(editing ? "edit" : "create", editing, { fields: f }, load);
+    /** @type {unknown} */
+    const alarms = JSON.parse(areaEl("alarms").value);
+    /** @type {unknown} */
+    const repeats = JSON.parse(areaEl("repeats").value);
+    validateAdvancedJSON(alarms, repeats);
+    await mutate(
+      editing ? "edit" : "create",
+      editing,
+      { fields: { ...f, alarms, repeats } },
+      load,
+    );
   });
 });
 setInterval(() => {
   if (rights && !busy) {
-    api("/api/session").catch(() => {});
+    api("/api/session").catch(() => {
+      // A failed background check is not shown; the next action re-checks.
+    });
   }
 }, 30000);
-run(async () => {
+void run(async () => {
   try {
     await refresh();
   } catch {

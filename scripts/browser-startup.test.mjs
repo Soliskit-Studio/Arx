@@ -3,7 +3,36 @@ import test from "node:test";
 import { EventEmitter } from "node:events";
 import { startupDiagnostics } from "./browser-startup.mjs";
 
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+const isRecord = (value) => typeof value === "object" && value !== null;
+/**
+ * Parses the written diagnostics and checks the fields the tests read.
+ * @param {string | undefined} written
+ */
+const parseResult = (written) => {
+  /** @type {unknown} */
+  const result = JSON.parse(written ?? "");
+  assert.ok(isRecord(result));
+  const { chromeVersion, temporaryFreeBytes, events } = result;
+  assert.ok(Array.isArray(events));
+  /** @type {{ stage: unknown, milliseconds: number }[]} */
+  const marks = [];
+  for (const event of events) {
+    assert.ok(isRecord(event));
+    assert.equal(typeof event.milliseconds, "number");
+    marks.push({
+      stage: event.stage,
+      milliseconds: Number(event.milliseconds),
+    });
+  }
+  return { raw: result, chromeVersion, temporaryFreeBytes, events: marks };
+};
+/** @param {Parameters<typeof startupDiagnostics>[2]} [changes] */
 const fixture = (changes = {}) => {
+  /** @type {string | undefined} */
   let written;
   let time = 100;
   const recorder = startupDiagnostics("/fixture/chrome", "/fixture/temp", {
@@ -18,7 +47,7 @@ const fixture = (changes = {}) => {
     },
     ...changes,
   });
-  return { recorder, read: () => JSON.parse(written) };
+  return { recorder, read: () => parseResult(written) };
 };
 for (const ending of [
   "ready",
@@ -26,12 +55,18 @@ for (const ending of [
   "early-exit",
   "readiness-timeout",
 ]) {
-  test(`fake child startup ${ending}`, () => {
+  void test(`fake child startup ${ending}`, () => {
     const { recorder, read } = fixture();
     const child = new EventEmitter();
-    child.on("spawn", () => recorder.mark("spawn"));
-    child.on("error", () => recorder.mark("launch-error"));
-    child.on("exit", (code, signal) => recorder.mark("exit", { code, signal }));
+    child.on("spawn", () => {
+      recorder.mark("spawn");
+    });
+    child.on("error", () => {
+      recorder.mark("launch-error");
+    });
+    child.on("exit", (code, signal) => {
+      recorder.mark("exit", { code, signal });
+    });
     recorder.mark("spawn-request");
     child.emit("spawn");
     if (ending === "launch-error") {
@@ -48,12 +83,17 @@ for (const ending of [
     const result = read();
     assert.equal(result.chromeVersion, "Chrome fixture 1");
     assert.equal(result.temporaryFreeBytes, 2048);
-    assert.equal(result.events.at(-1).stage, ending);
-    assert.ok(result.events.at(-1).milliseconds >= 0);
-    assert.equal(JSON.stringify(result).includes("must not disclose"), false);
+    const last = result.events.at(-1);
+    assert.ok(last);
+    assert.equal(last.stage, ending);
+    assert.ok(last.milliseconds >= 0);
+    assert.equal(
+      JSON.stringify(result.raw).includes("must not disclose"),
+      false,
+    );
   });
 }
-test("diagnostic failures and size caps never mask original failure", () => {
+void test("diagnostic failures and size caps never mask original failure", () => {
   const { recorder, read } = fixture({
     version: () => {
       throw Error("private detail");

@@ -1,6 +1,19 @@
 // Controlled browser failures against fixture data only. No native account access.
 import assert from "node:assert/strict";
+import {
+  evaluateNumber,
+  evaluateRecord,
+  evaluateText,
+  isRecord,
+} from "./browser-evaluate.mjs";
 
+/**
+ * @param {{
+ *   evaluate: import("./browser-evaluate.mjs").Evaluate,
+ *   until: import("./browser-evaluate.mjs").Until,
+ *   screenshot: import("./browser-evaluate.mjs").Screenshot,
+ * }} page
+ */
 export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
   await evaluate(`window.outcomeFixture = { originalFetch: window.fetch.bind(window), mode: "normal", commands: [] };
     window.fetch = async (path, options) => {
@@ -30,12 +43,16 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
       if (path === "/api/read" && (fixture.mode === "reload-failure" || (fixture.mode === "failed-switch" && body.listID === fixture.target))) return reply(503, "Fixture read unavailable");
       return fixture.originalFetch(path, options);
     };`);
+  /** @param {string} value */
   const mode = (value) =>
     evaluate(`window.outcomeFixture.mode=${JSON.stringify(value)}`);
   const status = () =>
-    evaluate('document.getElementById("status").textContent');
+    evaluateText(evaluate, 'document.getElementById("status").textContent');
   const editorError = () =>
-    evaluate('document.getElementById("editor-error")?.textContent ?? ""');
+    evaluateText(
+      evaluate,
+      'document.getElementById("editor-error")?.textContent ?? ""',
+    );
   const submit = async () => {
     await evaluate('document.getElementById("new").click()');
     await until('!busy && !document.getElementById("editor").hidden');
@@ -46,7 +63,9 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
   };
   try {
     // Call the actual API helper with oversized UTF-8 JSON and prove fetch was never reached.
-    const sizeResult = await evaluate(`(async () => {
+    const sizeResult = await evaluateRecord(
+      evaluate,
+      `(async () => {
       const before = window.outcomeFixture.commands.length;
       const sessionBefore = { csrf, rights: JSON.stringify(rights) };
       let error;
@@ -54,12 +73,17 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
       catch (failure) { error = { message: failure.message, outcome: failure.writeOutcome }; }
       return { before, after: window.outcomeFixture.commands.length, error,
         sameSession: csrf === sessionBefore.csrf && JSON.stringify(rights) === sessionBefore.rights };
-    })()`);
+    })()`,
+    );
     assert.equal(sizeResult.after, sizeResult.before);
     assert.equal(sizeResult.sameSession, true);
-    assert.equal(sizeResult.error.outcome, "refused");
-    assert.match(sizeResult.error.message, /1 MiB/);
-    const initial = await evaluate(
+    const sizeError = sizeResult.error;
+    assert.ok(isRecord(sizeError));
+    assert.equal(sizeError.outcome, "refused");
+    assert.equal(typeof sizeError.message, "string");
+    assert.match(String(sizeError.message), /1 MiB/);
+    const initial = await evaluateRecord(
+      evaluate,
       '({id:listID, heading:document.getElementById("list-title").textContent})',
     );
     await mode("failed-switch");
@@ -104,9 +128,10 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
     );
     assert.equal(await evaluate("JSON.stringify(uncertainWrites)"), unresolved);
     await screenshot("06h-committed-unreadable");
-    const addsUnknown = async (unknown) => {
-      await mode(unknown);
-      const before = await evaluate("uncertainWrites.length");
+    /** @param {string} failure */
+    const addsUnknown = async (failure) => {
+      await mode(failure);
+      const before = await evaluateNumber(evaluate, "uncertainWrites.length");
       await submit();
       assert.match(await status(), /may or may not have been saved/);
       assert.equal(await evaluate("uncertainWrites.length"), before + 1);
@@ -114,6 +139,7 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
     await addsUnknown("unknown-400");
     await addsUnknown("unknown-429");
     const currentUnresolved = await evaluate("JSON.stringify(uncertainWrites)");
+    /** @param {string} next */
     const retainsUnresolved = async (next) => {
       await mode(next);
       await submit();
@@ -133,7 +159,10 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
     await retainsUnresolved("off-page");
     await retainsUnresolved("refused-400");
     await retainsUnresolved("refused-429");
-    const beforeNextLost = await evaluate("uncertainWrites.length");
+    const beforeNextLost = await evaluateNumber(
+      evaluate,
+      "uncertainWrites.length",
+    );
     await mode("lost");
     await submit();
     assert.equal(await evaluate("uncertainWrites.length"), beforeNextLost + 1);
@@ -158,6 +187,7 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
     );
     assert.match(await status(), /no longer available to this client/);
 
+    /** @param {string} failure */
     const clearsUnverified = async (failure) => {
       await mode(failure);
       await submit();

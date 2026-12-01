@@ -15,6 +15,7 @@ import { join, resolve } from "node:path";
 import https from "node:https";
 import http from "node:http";
 import assert from "node:assert/strict";
+import { evaluateText, isRecord } from "./browser-evaluate.mjs";
 import { checkBrowserOutcomes } from "./browser-outcomes.mjs";
 import { checkBrowserEdits } from "./browser-edits.mjs";
 
@@ -22,9 +23,28 @@ const temporary = mkdtempSync(join(tmpdir(), "arx-safari-fixture-"));
 const evidence = resolve(process.argv[3] || "safari-evidence");
 mkdirSync(evidence, { recursive: true });
 const driverPort = 4444;
-let proxy, server, driver, sessionID, primaryError;
+/** @typedef {import("node:child_process").ChildProcess} ChildProcess */
+/** @type {https.Server | undefined} */
+let proxy;
+/** @type {ChildProcess | undefined} */
+let server;
+/** @type {ChildProcess | undefined} */
+let driver;
+/** @type {string | undefined} */
+let sessionID;
+/** @type {unknown} */
+let primaryError;
 let logs = "";
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** @param {number} ms */
+const wait = (ms) =>
+  new Promise((done) => {
+    setTimeout(done, ms);
+  });
+/**
+ * @param {() => unknown} check
+ * @param {number} [attempts]
+ * @returns {Promise<boolean>}
+ */
 const poll = async (check, attempts = 150) => {
   if (await check()) {
     return true;
@@ -35,24 +55,39 @@ const poll = async (check, attempts = 150) => {
   await wait(100);
   return poll(check, attempts - 1);
 };
+/** @param {ChildProcess} child */
 const exited = (child) => child.exitCode !== null || child.signalCode !== null;
+/**
+ * @param {ChildProcess} child
+ * @param {number} milliseconds
+ * @returns {Promise<boolean>}
+ */
 const waitForExit = (child, milliseconds) =>
   new Promise((resolveExit) => {
     if (exited(child)) {
       resolveExit(true);
       return;
     }
-    let timer = null;
-    let onExit = null;
+    const pendingTimer = {
+      id: /** @type {NodeJS.Timeout | undefined} */ (undefined),
+    };
+    /** @type {() => void} */
+    let onExit = () => undefined;
+    /** @param {boolean} didExit */
     const finish = (didExit) => {
-      clearTimeout(timer);
+      clearTimeout(pendingTimer.id);
       child.removeListener("exit", onExit);
       resolveExit(didExit);
     };
-    onExit = () => finish(true);
-    timer = setTimeout(() => finish(false), milliseconds);
+    onExit = () => {
+      finish(true);
+    };
+    pendingTimer.id = setTimeout(() => {
+      finish(false);
+    }, milliseconds);
     child.once("exit", onExit);
   });
+/** @param {ChildProcess | undefined} child */
 const stopChild = async (child) => {
   if (!child || child.pid === undefined || exited(child)) {
     return;
@@ -64,18 +99,35 @@ const stopChild = async (child) => {
   child.kill("SIGKILL");
   await waitForExit(child, 3000);
 };
+/**
+ * @param {string} method
+ * @param {string} path
+ * @param {unknown} [body]
+ * @returns {Promise<unknown>}
+ */
 const command = async (method, path, body) => {
-  const response = await fetch(`http://127.0.0.1:${driverPort}${path}`, {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  const response = await fetch(
+    `http://127.0.0.1:${String(driverPort)}${path}`,
+    {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+  );
   const text = await response.text();
+  /** @type {unknown} */
   let result;
   try {
     result = JSON.parse(text);
   } catch {
-    throw Error(`WebDriver HTTP ${response.status}: ${text.slice(0, 200)}`);
+    throw Error(
+      `WebDriver HTTP ${String(response.status)}: ${text.slice(0, 200)}`,
+    );
+  }
+  if (!isRecord(result)) {
+    throw Error(
+      `WebDriver HTTP ${String(response.status)}: ${text.slice(0, 200)}`,
+    );
   }
   // The protocol boundary is the HTTP status: errors are non-2xx, and a
   // 200 value is script data even when the page returns an object with its
@@ -87,13 +139,16 @@ const command = async (method, path, body) => {
 };
 // execute/async so promise-returning expressions (api/load/run) settle before
 // returning, and multi-statement programs fall back from expression form.
+/** @param {string} wrapped */
 const executeAsync = (wrapped) =>
-  command("POST", `/session/${sessionID}/execute/async`, {
+  command("POST", `/session/${String(sessionID)}/execute/async`, {
     script: `const done = arguments[arguments.length - 1];
 Promise.resolve(${wrapped}).then(done, (error) => done({ __arxError: String((error && error.stack) || error) }));`,
     args: [],
   });
+/** @param {string} expression */
 const evaluate = async (expression) => {
+  /** @type {unknown} */
   let value;
   try {
     value = await executeAsync(`(async () => { return (${expression}\n); })()`);
@@ -106,19 +161,29 @@ const evaluate = async (expression) => {
     }
     value = await executeAsync(`(async () => { ${expression}\n; })()`);
   }
-  if (value && typeof value === "object" && value.__arxError) {
-    throw Error(value.__arxError);
+  if (isRecord(value) && value.__arxError) {
+    throw Error(
+      typeof value.__arxError === "string"
+        ? value.__arxError
+        : JSON.stringify(value.__arxError),
+    );
   }
   return value;
 };
+/** @param {string} expression */
 const until = async (expression) => {
   if (!(await poll(() => evaluate(expression).catch(() => false)))) {
     throw Error(`Safari condition timed out: ${expression}`);
   }
 };
+/** @param {string} name */
 const screenshot = async (name) => {
-  const data = await command("GET", `/session/${sessionID}/screenshot`);
-  writeFileSync(join(evidence, `${name}.png`), Buffer.from(data, "base64"));
+  const data = await command("GET", `/session/${String(sessionID)}/screenshot`);
+  assert.equal(typeof data, "string");
+  writeFileSync(
+    join(evidence, `${name}.png`),
+    Buffer.from(String(data), "base64"),
+  );
 };
 try {
   execFileSync(
@@ -143,25 +208,26 @@ try {
     { stdio: "ignore" },
   );
   const binary = resolve(process.argv[2]);
-  server = spawn(
+  const fixtureServer = spawn(
     binary,
     ["https://bridge.example.test:19443", temporary, "18767"],
     { stdio: ["ignore", "pipe", "pipe"] },
   );
-  server.stdout.on("data", (x) => {
-    logs += x;
+  server = fixtureServer;
+  fixtureServer.stdout.on("data", (/** @type {Buffer} */ x) => {
+    logs += x.toString();
   });
-  server.stderr.on("data", (x) => {
-    logs += x;
+  fixtureServer.stderr.on("data", (/** @type {Buffer} */ x) => {
+    logs += x.toString();
   });
   await poll(() => {
-    if (server.exitCode !== null) {
+    if (fixtureServer.exitCode !== null) {
       throw Error(`Fixture process exited: ${logs}`);
     }
     return existsSync(join(temporary, "ready"));
   });
   const secret = readFileSync(join(temporary, "pairing"), "utf8");
-  proxy = https.createServer(
+  const fixtureProxy = https.createServer(
     {
       key: readFileSync(join(temporary, "key.pem")),
       cert: readFileSync(join(temporary, "cert.pem")),
@@ -181,7 +247,7 @@ try {
           headers,
         },
         (r) => {
-          res.writeHead(r.statusCode, r.headers);
+          res.writeHead(r.statusCode ?? 502, r.headers);
           r.pipe(res);
         },
       );
@@ -192,31 +258,38 @@ try {
       req.pipe(upstream);
     },
   );
-  await new Promise((r) => proxy.listen(19443, "127.0.0.1", r));
-  driver = spawn("safaridriver", ["-p", String(driverPort)], {
+  proxy = fixtureProxy;
+  await new Promise((listening) => {
+    fixtureProxy.listen(19443, "127.0.0.1", () => {
+      listening(undefined);
+    });
+  });
+  const safariDriver = spawn("safaridriver", ["-p", String(driverPort)], {
     stdio: ["ignore", "pipe", "pipe"],
   });
-  driver.stdout.on("data", (x) => {
-    logs += x;
+  driver = safariDriver;
+  safariDriver.stdout.on("data", (/** @type {Buffer} */ x) => {
+    logs += x.toString();
   });
-  driver.stderr.on("data", (x) => {
-    logs += x;
+  safariDriver.stderr.on("data", (/** @type {Buffer} */ x) => {
+    logs += x.toString();
   });
   await poll(() => {
-    if (driver.exitCode !== null) {
+    if (safariDriver.exitCode !== null) {
       throw Error(`safaridriver exited: ${logs}`);
     }
-    return fetch(`http://127.0.0.1:${driverPort}/status`)
+    return fetch(`http://127.0.0.1:${String(driverPort)}/status`)
       .then((r) => r.ok)
       .catch(() => false);
   });
-  sessionID = (
-    await command("POST", "/session", {
-      capabilities: {
-        alwaysMatch: { browserName: "safari", acceptInsecureCerts: true },
-      },
-    })
-  ).sessionId;
+  const created = await command("POST", "/session", {
+    capabilities: {
+      alwaysMatch: { browserName: "safari", acceptInsecureCerts: true },
+    },
+  });
+  assert.ok(isRecord(created));
+  assert.equal(typeof created.sessionId, "string");
+  sessionID = String(created.sessionId);
   await command("POST", `/session/${sessionID}/url`, {
     url: "https://bridge.example.test:19443/",
   });
@@ -289,7 +362,10 @@ try {
     false,
   );
   assert.match(
-    await evaluate('document.getElementById("editor-error").textContent'),
+    await evaluateText(
+      evaluate,
+      'document.getElementById("editor-error").textContent',
+    ),
     /Nothing was changed/,
   );
   await screenshot("safari-04-refused-keeps-editor");
@@ -432,7 +508,7 @@ try {
         out.submitsAfter = window.__arxSubmitCount ?? null;
         return JSON.stringify(out);
       })()`);
-      pageState += `remedyExperiment: ${remedy}
+      pageState += `remedyExperiment: ${String(remedy)}
 `;
     } catch (remedyError) {
       pageState += `remedyExperiment: <failed: ${String(remedyError).slice(0, 300)}>
