@@ -45,7 +45,7 @@ static BOOL equal(id a, id b) {
     self.backingReads += 1;
     return self.staleBacking && self.backingReads > 1 ? nil : _fixturePrivateObject;
 }
-- (id)fetchListSectionWithReminderID:(id)identifier error:(NSError **)error {
+- (id)fetchListSectionWithReminderID:(id)identifier error:(NSError * __autoreleasing *)error {
     self.calls += 1;
     if (self.mutateItem) [self.mutateItem setList:self.replacementList];
     if (self.throws) [NSException raise:@"PRIVATE-SENSITIVE" format:@"hidden secret"];
@@ -58,7 +58,7 @@ static BOOL equal(id a, id b) {
 @interface WrongABI : NSObject
 @end
 @implementation WrongABI
-- (NSInteger)fetchListSectionWithReminderID:(id)identifier error:(NSError **)error {
+- (NSInteger)fetchListSectionWithReminderID:(id)identifier error:(NSError * __autoreleasing *)error {
     (void)identifier; (void)error;
     [NSException raise:@"ShouldNotCall" format:@"bad ABI was invoked"];
     return 0;
@@ -69,7 +69,7 @@ static Node *identity(NSString *entity, NSString *uuid) {
     Node *remID = [Node new];
     n.remObjectID = remID;
     remID.urlRepresentation = [NSURL URLWithString:[NSString stringWithFormat:
-        @"x-apple-reminderkit://%@/%@", entity, uuid]]];
+        @"x-apple-reminderkit://%@/%@", entity, uuid]];
     return n;
 }
 static NSUInteger assertions = 0;

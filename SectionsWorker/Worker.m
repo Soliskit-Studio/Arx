@@ -27,11 +27,17 @@ static BOOL equal(id a, id b) {
 
 static void deadline(int number) __attribute__((noreturn));
 static void deadline(int number) { (void)number; _exit(124); }
-static BOOL text(id value) {
+// Returns the value when it is a non-empty bounded string, else nil. The
+// byte bound matches what the parent accepts, so a value this returns is one
+// the parent would take.
+static NSString *textValue(id value) {
     NSString *string;
-    if (!isKind(value, NSString.class)) return NO;
+    if (!isKind(value, NSString.class)) return nil;
     string = (NSString *)value;
-    return [string length] > 0 && [string length] <= 256;
+    return [string length] > 0 && [string length] <= 256 ? string : nil;
+}
+static BOOL text(id value) {
+    return textValue(value) != nil;
 }
 // Fixed before/after operation markers: each is one raw write of a complete
 // newline-terminated line, emitted in program order, always before the result
@@ -127,6 +133,8 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
         case EKAuthorizationStatusNotDetermined: return @"status_not_determined";
         case EKAuthorizationStatusRestricted: return @"status_restricted";
         case EKAuthorizationStatusDenied: return @"status_denied";
+        case EKAuthorizationStatusFullAccess:
+        case EKAuthorizationStatusWriteOnly:
         default: return @"status_other";
     }
 }
@@ -147,6 +155,11 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
             id candidate;
             NSUUID *nonce;
             NSString *action;
+            NSString *nonceCandidate;
+            NSString *sourceID;
+            NSString *listID;
+            NSString *reminderID;
+            NSString *expectedSection;
 #if !defined(ARX_SECTION_READER_FIXTURES)
             EKAuthorizationStatus statusValue;
             EKEventStore *store;
@@ -174,34 +187,40 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
             while (count < sizeof(bytes) && (n = read(STDIN_FILENO, bytes + count, sizeof(bytes) - count)) > 0)
                 count += (size_t)n;
             if (n < 0 || count == 0 || count > 4096) return 64;
-            input = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:bytes length:count] options:0 error:NULL];
+            input = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:bytes length:count] options:(NSJSONReadingOptions)0 error:NULL];
             if (!isKind(input, NSDictionary.class) || !text(input[@"action"])) return 64;
             if (input[@"requestNonce"]) {
                 candidate = input[@"requestNonce"];
                 if (!isKind(candidate, NSString.class)) return 64;
                 nonce = [[NSUUID alloc] initWithUUIDString:candidate];
                 if (!nonce || ![nonce.UUIDString isEqual:candidate]) return 64;
-                requestNonce = [candidate copy];
+                nonceCandidate = (NSString *)candidate;
+                requestNonce = [nonceCandidate copy];
             }
             action = input[@"action"];
             if (![@[@"labels", @"locate", @"read", @"sections"] containsObject:action]) return 64;
+            // Validated once here; the dictionary literals and EventKit calls
+            // below use these proven values, never a fresh unverified lookup.
+            sourceID = textValue(input[@"sourceID"]);
+            listID = textValue(input[@"listID"]);
             if ([action isEqual:@"sections"]) {
                 // Batch read of one list: server-resolved list identity only.
                 // Not a scratch action: no scratch confirmation and no fixed
                 // title gate. The app supplies the IDs of a list the client
                 // already has read access to; the helper has no listener.
-                if (!text(input[@"sourceID"]) || !text(input[@"listID"])) return 64;
+                if (!sourceID || !listID) return 64;
                 // Batch reads can outlast the single-read deadline: the 8s
                 // enumeration bound plus per-reminder membership calls.
                 // Technical bound: the app waits 35 seconds in total.
                 alarm(30);
             } else if (![action isEqual:@"labels"]) {
-                if (!text(input[@"sourceID"]) || !text(input[@"listID"]) ||
+                if (!sourceID || !listID ||
                     !equal(input[@"scratchConfirmed"], @"yes")) return 64;
             }
             if ([action isEqual:@"read"]) {
-                for (NSString *key in @[@"sourceID", @"listID", @"reminderID", @"expectedSection"])
-                    if (!text(input[key])) return 64;
+                reminderID = textValue(input[@"reminderID"]);
+                expectedSection = textValue(input[@"expectedSection"]);
+                if (!sourceID || !listID || !reminderID || !expectedSection) return 64;
             }
             marker(@"input.read", YES);
 #if defined(ARX_SECTION_READER_FIXTURES)
@@ -239,7 +258,7 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
             }
             if ([action isEqual:@"sections"]) {
                 marker(@"calendar.bind", NO);
-                calendar = [store calendarWithIdentifier:input[@"listID"]];
+                calendar = [store calendarWithIdentifier:listID];
                 marker(@"calendar.bind", YES);
                 if (!calendar || !text(calendar.calendarIdentifier) ||
                     ![calendar.calendarIdentifier isEqual:input[@"listID"]])
@@ -278,10 +297,10 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
                         [results addObject:@{ @"state": @"unknown", @"reason": @"identity_unverified" }];
                         continue;
                     }
-                    request = @{ @"sourceID": input[@"sourceID"],
-                        @"listID": input[@"listID"], @"reminderID": rid };
-                    grant = @{ @"read": @YES, @"sourceID": input[@"sourceID"],
-                        @"listID": input[@"listID"], @"reminderID": rid };
+                    request = @{ @"sourceID": sourceID,
+                        @"listID": listID, @"reminderID": rid };
+                    grant = @{ @"read": @YES, @"sourceID": sourceID,
+                        @"listID": listID, @"reminderID": rid };
                     result = [reader readRequest:request grant:grant
                         calendar:calendar reminder:reminder];
                     entry = [ARXSectionDiagnostic(result) mutableCopy];
@@ -293,7 +312,7 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
                     @"results": results }, 0);
             }
             marker(@"calendar.bind", NO);
-            calendar = [store calendarWithIdentifier:input[@"listID"]];
+            calendar = [store calendarWithIdentifier:listID];
             marker(@"calendar.bind", YES);
             // The failed identity check names its own fixed sub-reason.
             if (!calendar || !text(calendar.calendarIdentifier) ||
@@ -329,7 +348,7 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
                 return output(@{ @"state": @"item", @"reason": @"local_selection_only",
                     @"item": @{ @"id": only.calendarItemIdentifier, @"title": only.title } }, 0);
             }
-            item = [store calendarItemWithIdentifier:input[@"reminderID"]];
+            item = [store calendarItemWithIdentifier:reminderID];
             if (![item isKindOfClass:EKReminder.class]) return refused(@"identity_unverified");
             marker(@"framework.load", NO);
             kit = [NSBundle bundleWithPath:@"/System/Library/PrivateFrameworks/ReminderKit.framework"];
@@ -338,8 +357,8 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
             if (!loaded) return refused(@"private_framework_unavailable");
             // This scope is generated by the local selection UI, not network input
             // or an Arx client grant. The worker cannot listen or start sharing.
-            grant = @{ @"read": @YES, @"sourceID": input[@"sourceID"],
-                @"listID": input[@"listID"], @"reminderID": input[@"reminderID"] };
+            grant = @{ @"read": @YES, @"sourceID": sourceID,
+                @"listID": listID, @"reminderID": reminderID };
             result = [[ARXExactSectionReader new] readRequest:input grant:grant calendar:calendar reminder:item];
             diagnostic = ARXSectionDiagnostic(result);
             return output(diagnostic, equal(diagnostic[@"sectionMatched"], @YES) ? 0 : 69);

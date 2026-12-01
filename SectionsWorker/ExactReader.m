@@ -25,7 +25,7 @@ static BOOL equal(id a, id b) {
 // function types; the call itself is unchanged.
 typedef id (*ARXMessage0)(id, SEL);
 typedef id (*ARXMessage2)(id, SEL, id, id);
-typedef id (*ARXMessageError)(id, SEL, id, NSError **);
+typedef id (*ARXMessageError)(id, SEL, id, NSError * __autoreleasing *);
 
 // Same fixed-marker discipline as Worker.m: raw complete lines, in program
 // order, before the result; reached-only semantics; lost writes are ignored.
