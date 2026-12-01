@@ -4,16 +4,16 @@ import Foundation
 
 // The file hash identifies
 // bytes observed at the embedded-helper path, not the image the kernel ran.
-nonisolated struct SectionsBuildAttribution: Sendable {
+nonisolated internal struct SectionsBuildAttribution: Sendable {
 
-  static func lowercaseHex(_ value: String, count: Int) -> Bool {
+  internal static func lowercaseHex(_ value: String, count: Int) -> Bool {
     value.utf8.count == count
       && value.utf8.allSatisfy {
         ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102)
       }
   }
 
-  static func helperDigest(_ helper: URL, deadline: UInt64) throws -> String {
+  internal static func helperDigest(_ helper: URL, deadline: UInt64) throws -> String {
     let bytes = try boundedFile(helper, maximum: 16 * 1024 * 1024, deadline: deadline)
     guard DispatchTime.now().uptimeNanoseconds < deadline else {
       throw AttributionFailure.unverified
@@ -61,5 +61,5 @@ nonisolated struct SectionsBuildAttribution: Sendable {
     return result
   }
 
-  enum AttributionFailure: Error { case unverified }
+  internal enum AttributionFailure: Error { case unverified }
 }

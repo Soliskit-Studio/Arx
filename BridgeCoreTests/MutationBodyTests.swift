@@ -6,8 +6,8 @@ import Testing
 
 @testable import BridgeCore
 
-@MainActor struct MutationBodyTests {
-  @Test func largeNotesAndEditBaseFitAndOversizeKeepsSession() async throws {
+@MainActor internal struct MutationBodyTests {
+  @Test internal func largeNotesAndEditBaseFitAndOversizeKeepsSession() async throws {
     let store = FixtureStore()
     let sharing = SharingController(store: store)
     try sharing.start()

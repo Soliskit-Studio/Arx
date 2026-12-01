@@ -11,7 +11,7 @@ import Testing
   var ready = false
   var result: String?
 }
-@MainActor struct ListenerQualificationTests {
+@MainActor internal struct ListenerQualificationTests {
   private func launch(_ port: Int) throws -> (Task<Void, Never>, ListenerState, SharingController) {
     let sharing = SharingController(store: FixtureStore())
     try sharing.start()
@@ -37,7 +37,7 @@ import Testing
     return fields
   }
   @Test(arguments: ["no-client", "closed-client", "open-client"])
-  func restartSucceedsAndLivePortStaysExclusive(connection: String) async throws {
+  internal func restartSucceedsAndLivePortStaysExclusive(connection: String) async throws {
     let port = Int.random(in: 20000...60000)
     let (first, firstState, firstSharing) = try launch(port)
     var client: TestClient?

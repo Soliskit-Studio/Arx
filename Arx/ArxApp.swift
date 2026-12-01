@@ -8,10 +8,10 @@
 import SwiftUI
 
 @main
-struct ArxApp: App {
+internal struct ArxApp: App {
   @State private var model: BridgeViewModel?
 
-  init() {
+  internal init() {
     // The embedded helper and its fixture probe run before any UI exists.
     if ProcessInfo.processInfo.arguments.contains("--sections-local-worker") {
       exit(ARXSectionWorker.run())
@@ -22,7 +22,7 @@ struct ArxApp: App {
     _model = State(initialValue: BridgeViewModel())
   }
 
-  var body: some Scene {
+  internal var body: some Scene {
     Window("Arx", id: "main") {
       if let model {
         #if os(macOS)

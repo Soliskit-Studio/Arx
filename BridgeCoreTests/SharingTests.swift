@@ -10,8 +10,8 @@ import Testing
 
 @testable import BridgeCore
 
-@MainActor struct SharingTests {
-  func setup(
+@MainActor internal struct SharingTests {
+  internal func setup(
     read: Bool = true, manage: Bool = true, delete: Bool = true,
     lists: Set<String> = ["inbox", "weekend"]
   ) throws -> (FixtureStore, SharingController, String, String) {
@@ -30,7 +30,7 @@ import Testing
     let session = try controller.exchange(secret)
     return (store, controller, session.token, session.csrf)
   }
-  @Test func defaultNone() throws {
+  @Test internal func defaultNone() throws {
     let store = FixtureStore()
     let sharing = SharingController(store: FixtureStore())
     #expect(store.authorized)
@@ -39,18 +39,18 @@ import Testing
     let s = try sharing.exchange(secret)
     #expect(throws: BridgeFailure.denied) { try sharing.sharedLists(s.token) }
   }
-  @Test func selectedListsAndSourcePrivacy() throws {
+  @Test internal func selectedListsAndSourcePrivacy() throws {
     let (_, c, token, _) = try setup(lists: ["inbox"])
     let lists = try c.sharedLists(token)
     #expect(lists.map(\.id) == ["inbox"])
     #expect(lists[0].source.isEmpty)
   }
-  @Test func unsharedAndMissingFailSame() async throws {
+  @Test internal func unsharedAndMissingFailSame() async throws {
     let (_, c, token, _) = try setup(lists: ["inbox"])
     await #expect(throws: BridgeFailure.denied) { try await c.read(token, list: "weekend") }
     await #expect(throws: BridgeFailure.denied) { try await c.read(token, list: "missing") }
   }
-  @Test func independentClients() throws {
+  @Test internal func independentClients() throws {
     let (_, c, token, _) = try setup(lists: ["inbox"])
     var rights = ClientRights()
     rights.read = true
@@ -60,7 +60,7 @@ import Testing
     #expect(try c.sharedLists(other.token).map(\.id) == ["weekend"])
     #expect(try c.sharedLists(token).map(\.id) == ["inbox"])
   }
-  @Test func pairingSingleUseAndThrottle() throws {
+  @Test internal func pairingSingleUseAndThrottle() throws {
     let c = SharingController(store: FixtureStore())
     try c.start()
     let (_, secret) = try c.pairClient(label: "Client", rights: ClientRights())
@@ -69,7 +69,7 @@ import Testing
     for _ in 0..<9 { #expect(throws: BridgeFailure.denied) { try c.exchange("wrong") } }
     #expect(throws: BridgeFailure.rateLimited) { try c.exchange("wrong") }
   }
-  @Test func revocationAndRestart() throws {
+  @Test internal func revocationAndRestart() throws {
     let (_, c, token, _) = try setup()
     c.revoke(c.clientInfo[0].id)
     #expect(throws: BridgeFailure.denied) { try c.sharedLists(token) }
@@ -77,34 +77,34 @@ import Testing
     try c.start()
     #expect(throws: BridgeFailure.denied) { try c.sharedLists(token) }
   }
-  @Test func noReadWithoutReadGrant() async throws {
+  @Test internal func noReadWithoutReadGrant() async throws {
     let (_, c, token, _) = try setup(read: false, manage: false, delete: false)
     await #expect(throws: BridgeFailure.denied) { try await c.read(token, list: "inbox") }
   }
-  @Test func revokeDuringFetch() async throws {
+  @Test internal func revokeDuringFetch() async throws {
     let (store, c, token, _) = try setup()
     store.beforeFetch = { c.revoke(c.clientInfo[0].id) }
     await #expect(throws: BridgeFailure.denied) { try await c.read(token, list: "inbox") }
   }
-  @Test func permissionLossDuringFetch() async throws {
+  @Test internal func permissionLossDuringFetch() async throws {
     let (store, c, token, _) = try setup()
     store.beforeFetch = { store.authorized = false }
     await #expect(throws: BridgeFailure.denied) { try await c.read(token, list: "inbox") }
     #expect(c.clientInfo.isEmpty)
   }
-  @Test func moveOutDuringFetch() async throws {
+  @Test internal func moveOutDuringFetch() async throws {
     let (store, c, token, _) = try setup(lists: ["inbox"])
     store.beforeFetch = { store.rows["book"]!.listID = "weekend" }
     #expect(try await c.read(token, list: "inbox").items.isEmpty)
   }
-  @Test func removedListFailsClosed() async throws {
+  @Test internal func removedListFailsClosed() async throws {
     let (store, c, token, _) = try setup()
     store.collections.removeAll { $0.id == "inbox" }
     store.collections.append(.init(id: "replacement", title: "Inbox"))
     await #expect(throws: BridgeFailure.denied) { try await c.read(token, list: "inbox") }
     await #expect(throws: BridgeFailure.denied) { try await c.read(token, list: "replacement") }
   }
-  @Test func pagesTraverseMoreThan5000WithoutLossOrDuplicates() async throws {
+  @Test internal func pagesTraverseMoreThan5000WithoutLossOrDuplicates() async throws {
     let (store, c, token, _) = try setup(lists: ["inbox"])
     store.rows.removeAll()
     for index in 0..<5107 {
@@ -141,7 +141,7 @@ import Testing
       try await c.read(token, list: "inbox", after: first.next)
     }
   }
-  @Test func movedBoundaryDoesNotLeakThroughCursor() async throws {
+  @Test internal func movedBoundaryDoesNotLeakThroughCursor() async throws {
     let (store, c, token, _) = try setup(lists: ["inbox"])
     store.rows.removeAll()
     for index in 0..<105 {
@@ -174,7 +174,7 @@ import Testing
       try await c.read(other.token, list: "inbox", after: first.next)
     }
   }
-  @Test func overlappingReadsAreBounded() async throws {
+  @Test internal func overlappingReadsAreBounded() async throws {
     let (store, c, token, _) = try setup()
     store.beforeFetch = {
       await #expect(throws: BridgeFailure.rateLimited) {
@@ -185,7 +185,7 @@ import Testing
     store.beforeFetch = nil
     #expect(try await c.read(token, list: "inbox").items.count == 1)
   }
-  @Test func createAndReplayNoDuplicate() throws {
+  @Test internal func createAndReplayNoDuplicate() throws {
     let (store, c, token, csrf) = try setup()
     let command = Mutation(action: .create, listID: "inbox", fields: .init(title: "New"))
     let first = try c.mutate(token, csrf: csrf, command: command)
@@ -197,7 +197,7 @@ import Testing
       try c.mutate(token, csrf: csrf, command: changed)
     }
   }
-  @Test func allBasicMutations() throws {
+  @Test internal func allBasicMutations() throws {
     let (store, c, token, csrf) = try setup()
     var item = try store.current("book")
     var fields = item.fields
@@ -251,7 +251,7 @@ import Testing
     #expect(try c.mutate(token, csrf: csrf, command: command) == nil)
     #expect(store.rows["book"] == nil)
   }
-  @Test func unchangedUnsupportedRecurrenceIsPreserved() throws {
+  @Test internal func unchangedUnsupportedRecurrenceIsPreserved() throws {
     let (store, c, token, csrf) = try setup()
     store.rows["book"]!.fields.repeats = [
       .init(frequency: "monthly", interval: 1, calendarIdentifier: "hebrew", firstDayOfWeek: 2)
@@ -272,7 +272,7 @@ import Testing
       )
     }
   }
-  @Test func csrfAndDeleteSeparate() throws {
+  @Test internal func csrfAndDeleteSeparate() throws {
     let (store, c, token, csrf) = try setup(delete: false)
     let item = try store.current("book")
     let command = Mutation(
@@ -287,7 +287,7 @@ import Testing
     }
     #expect(store.rows.count == 2)
   }
-  @Test func deleteConfirmationRequired() throws {
+  @Test internal func deleteConfirmationRequired() throws {
     let (store, c, token, csrf) = try setup()
     let item = try store.current("book")
     #expect(throws: WriteFailure(.invalid, outcome: .refused)) {
@@ -298,7 +298,7 @@ import Testing
     }
     #expect(store.rows.count == 2)
   }
-  @Test func writableBothEndsAndNoManage() throws {
+  @Test internal func writableBothEndsAndNoManage() throws {
     let (store, c, token, csrf) = try setup(lists: ["inbox", "readonly"])
     let item = try store.current("book")
     #expect(throws: WriteFailure(.denied, outcome: .refused)) {
@@ -313,7 +313,7 @@ import Testing
         t, csrf: s, command: .init(action: .create, listID: "inbox", fields: .init(title: "No")))
     }
   }
-  @Test func staleEditsAndIDsFailClosed() throws {
+  @Test internal func staleEditsAndIDsFailClosed() throws {
     let (store, c, token, csrf) = try setup()
     let base = try store.current("book")
     store.rows["book"]!.fields.notes = "External edit"
@@ -334,13 +334,13 @@ import Testing
           confirmation: base.fields.title))
     }
   }
-  @Test func emptyAndStoreDeniedAreDifferent() async throws {
+  @Test internal func emptyAndStoreDeniedAreDifferent() async throws {
     let (store, c, token, _) = try setup(lists: ["later"])
     #expect(try await c.read(token, list: "later").items.isEmpty)
     store.authorized = false
     await #expect(throws: BridgeFailure.denied) { try await c.read(token, list: "later") }
   }
-  @Test func originValidation() throws {
+  @Test internal func originValidation() throws {
     _ = try BridgeConfiguration(origin: "https://bridge.example.com")
     for origin in [
       "http://example.com", "https://example.com/path", "https://a:b@example.com",
@@ -349,7 +349,7 @@ import Testing
       #expect(throws: BridgeFailure.invalid) { try BridgeConfiguration(origin: origin) }
     }
   }
-  @Test func replayAfterExternalMoveDoesNotDiscloseUnsharedContent() throws {
+  @Test internal func replayAfterExternalMoveDoesNotDiscloseUnsharedContent() throws {
     let (store, c, token, csrf) = try setup(lists: ["inbox"])
     let command = Mutation(action: .create, listID: "inbox", fields: .init(title: "Replay fixture"))
     let created = try #require(try c.mutate(token, csrf: csrf, command: command))
@@ -358,7 +358,7 @@ import Testing
       try c.mutate(token, csrf: csrf, command: command)
     }
   }
-  @Test func rejectedCommandsDoNotConsumeUncertainStorage() throws {
+  @Test internal func rejectedCommandsDoNotConsumeUncertainStorage() throws {
     let (_, c, token, csrf) = try setup()
     for _ in 0..<600 {
       #expect(throws: WriteFailure(.denied, outcome: .refused)) {

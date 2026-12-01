@@ -6,8 +6,8 @@ import Testing
 
 @testable import BridgeCore
 
-@MainActor struct GrantEnvelopeTests {
-  @Test func writeGrantsRequireReadButNoAccessStaysValid() throws {
+@MainActor internal struct GrantEnvelopeTests {
+  @Test internal func writeGrantsRequireReadButNoAccessStaysValid() throws {
     let sharing = SharingController(store: FixtureStore())
     try sharing.start()
     defer { sharing.stop() }
@@ -33,7 +33,7 @@ import Testing
     let none = try sharing.exchange(sharing.pairClient(label: "None", rights: ClientRights()).1)
     #expect(try sharing.sessionState(none.token).rights == ClientRights())
   }
-  @Test func fallbackGuardsAndReadBodyBoundaries() async throws {
+  @Test internal func fallbackGuardsAndReadBodyBoundaries() async throws {
     let sharing = SharingController(store: FixtureStore())
     try sharing.start()
     defer { sharing.stop() }

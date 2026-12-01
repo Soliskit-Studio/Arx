@@ -14,16 +14,16 @@
 
 import Foundation
 
-actor SectionsReadQueue {
-  nonisolated struct Key: Hashable, Sendable {
-    let sourceID: String
-    let listID: String
+internal actor SectionsReadQueue {
+  nonisolated internal struct Key: Hashable, Sendable {
+    internal let sourceID: String
+    internal let listID: String
   }
 
   /// Seconds a read may wait for its turn before it is dropped.
-  nonisolated static let startDeadlineSeconds: UInt64 = 10
+  nonisolated internal static let startDeadlineSeconds: UInt64 = 10
 
-  static let shared = SectionsReadQueue()
+  internal static let shared = SectionsReadQueue()
 
   private struct Waiter {
     let id: UInt64
@@ -40,7 +40,7 @@ actor SectionsReadQueue {
   private let startDeadlineNanoseconds: UInt64
   private let perform: @Sendable (Key) async -> SectionsReply
 
-  init(
+  internal init(
     startDeadlineSeconds: UInt64 = SectionsReadQueue.startDeadlineSeconds,
     perform: @escaping @Sendable (Key) async -> SectionsReply = { key in
       // 35 seconds covers the helper's own 30-second self-terminating alarm.
@@ -56,14 +56,14 @@ actor SectionsReadQueue {
   }
 
   /// Test seam with a finer deadline than whole seconds.
-  init(
+  internal init(
     startDeadlineNanoseconds: UInt64, perform: @escaping @Sendable (Key) async -> SectionsReply
   ) {
     self.startDeadlineNanoseconds = startDeadlineNanoseconds
     self.perform = perform
   }
 
-  func read(sourceID: String, listID: String) async -> SectionsReply {
+  internal func read(sourceID: String, listID: String) async -> SectionsReply {
     let key = Key(sourceID: sourceID, listID: listID)
     nextID += 1
     let id = nextID
@@ -86,7 +86,7 @@ actor SectionsReadQueue {
 
   /// For tests: resumes once the predicate holds for (running, waiting lists,
   /// waiting callers). Event driven, no polling.
-  func waitUntil(_ check: @escaping @Sendable (Bool, Int, Int) -> Bool) async {
+  internal func waitUntil(_ check: @escaping @Sendable (Bool, Int, Int) -> Bool) async {
     if check(running, order.count, waitingCallers) { return }
     await withCheckedContinuation { done in observers.append((check, done)) }
   }

@@ -14,7 +14,7 @@ import Testing
 // worker mode. No EventKit store, permission state or private provider is
 // reachable from any child these tests launch.
 @Suite(.serialized)
-struct SectionsWorkerTransportTests {
+internal struct SectionsWorkerTransportTests {
   private static let readFields: [String: String] = [
     "sourceID": "fixture-source",
     "listID": "fixture-list",
@@ -53,7 +53,7 @@ struct SectionsWorkerTransportTests {
     }.value
   }
 
-  @Test func launchWritesInputAndDecodesReply() async throws {
+  @Test internal func launchWritesInputAndDecodesReply() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -71,7 +71,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.lists?.isEmpty == true)
   }
 
-  @Test func acceptedWorkerStatusesReturnReply() async throws {
+  @Test internal func acceptedWorkerStatusesReturnReply() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     for status in [69, 77] {
@@ -87,7 +87,7 @@ struct SectionsWorkerTransportTests {
     }
   }
 
-  @Test func unlistedExitStatusNamesTheCode() async throws {
+  @Test internal func unlistedExitStatusNamesTheCode() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -101,7 +101,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.reason == "child_exit_1")
   }
 
-  @Test func workerExitStatusesAreNamed() async throws {
+  @Test internal func workerExitStatusesAreNamed() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     for status in [64, 70, 74] {
@@ -116,7 +116,7 @@ struct SectionsWorkerTransportTests {
     }
   }
 
-  @Test func labelsTooLargeRefusalPassesThrough() async throws {
+  @Test internal func labelsTooLargeRefusalPassesThrough() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -130,7 +130,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.reason == "labels_too_large")
   }
 
-  @Test func workerDeadlineExitIsReportedAsTimeout() async throws {
+  @Test internal func workerDeadlineExitIsReportedAsTimeout() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -143,7 +143,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.reason == "timeout")
   }
 
-  @Test func signalDeathNamesTheSignalNotTimeout() async throws {
+  @Test internal func signalDeathNamesTheSignalNotTimeout() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -156,7 +156,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.reason == "child_signaled_9")
   }
 
-  @Test func malformedOutputIsUndecodable() async throws {
+  @Test internal func malformedOutputIsUndecodable() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -170,7 +170,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.reason == "output_undecodable")
   }
 
-  @Test func oversizedOutputIsUnavailableWithoutReachingTheDeadline() async throws {
+  @Test internal func oversizedOutputIsUnavailableWithoutReachingTheDeadline() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -189,7 +189,7 @@ struct SectionsWorkerTransportTests {
     #expect(elapsed < 8)
   }
 
-  @Test func largeValidReplyDecodesAcrossPipeCapacity() async throws {
+  @Test internal func largeValidReplyDecodesAcrossPipeCapacity() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -204,7 +204,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.reason == String(repeating: "x", count: 15000))
   }
 
-  @Test func nonexistentExecutableIsSpawnFailed() async throws {
+  @Test internal func nonexistentExecutableIsSpawnFailed() async throws {
     let missing = FileManager.default.temporaryDirectory
       .appendingPathComponent("sections-transport-missing-" + UUID().uuidString)
     let reply = await call(missing)
@@ -212,7 +212,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.reason == "spawn_failed")
   }
 
-  @Test func childClosingStdinEarlyIsUnavailable() async throws {
+  @Test internal func childClosingStdinEarlyIsUnavailable() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -226,7 +226,7 @@ struct SectionsWorkerTransportTests {
     #expect(["write_failed", "output_undecodable"].contains(reply.reason))
   }
 
-  @Test func descendantHoldingStdoutEndsAtTheDeadline() async throws {
+  @Test internal func descendantHoldingStdoutEndsAtTheDeadline() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -262,7 +262,7 @@ struct SectionsWorkerTransportTests {
     #expect(gone)
   }
 
-  @Test func parentDeadlineStopsRunawayChild() async throws {
+  @Test internal func parentDeadlineStopsRunawayChild() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -277,7 +277,7 @@ struct SectionsWorkerTransportTests {
     #expect(elapsed >= 8 && elapsed < 20)
   }
 
-  @Test func refusalDoesNotRetryTheChild() async throws {
+  @Test internal func refusalDoesNotRetryTheChild() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let countFile = FileManager.default.temporaryDirectory
@@ -297,7 +297,7 @@ struct SectionsWorkerTransportTests {
     #expect(launches == 1)
   }
 
-  @MainActor @Test func fixedReasonPhrasesCoverTheNewTokens() {
+  @MainActor @Test internal func fixedReasonPhrasesCoverTheNewTokens() {
     #expect(
       SectionsDiagnostics.diagnosticReason("labels_too_large")
         == "label names too large; read unknown")
@@ -324,7 +324,7 @@ struct SectionsWorkerTransportTests {
         == "worker result unavailable; read unknown")
   }
 
-  @Test func sameAppFixtureWorkerRefusesBeforeAnyProvider() async throws {
+  @Test internal func sameAppFixtureWorkerRefusesBeforeAnyProvider() async throws {
     let app = try #require(Bundle.main.executableURL)
     let reply = await Task.detached {
       SectionsWorkerTransport.call(
@@ -343,13 +343,13 @@ struct SectionsWorkerTransportTests {
   // expected interval phrase below is hardcoded so the wording itself is
   // tested, not rederived. The type is file-internal (not private) because it
   // appears in the signature of the parametrized test below.
-  struct CrashPoint: Sendable, CustomTestStringConvertible {
-    var action: String
-    var markerCount: Int
-    var expectedStage: String
-    var testDescription: String { "\(action) death after \(markerCount) markers" }
+  internal struct CrashPoint: Sendable, CustomTestStringConvertible {
+    internal var action: String
+    internal var markerCount: Int
+    internal var expectedStage: String
+    internal var testDescription: String { "\(action) death after \(markerCount) markers" }
 
-    static let phrases: [String: [String]] = [
+    internal static let phrases: [String: [String]] = [
       "labels": [
         "during input read",
         "after input read, before permission checking",
@@ -402,7 +402,7 @@ struct SectionsWorkerTransportTests {
       ],
     ]
 
-    static let all: [CrashPoint] = phrases.flatMap { action, expected in
+    internal static let all: [CrashPoint] = phrases.flatMap { action, expected in
       let sequence = (SectionsWorkerTransport.expectedStages[action] ?? []).flatMap {
         [$0 + ".before", $0 + ".after"]
       }
@@ -419,7 +419,7 @@ struct SectionsWorkerTransportTests {
         }
     }
 
-    var script: String {
+    internal var script: String {
       guard markerCount > 0 else { return "cat > /dev/null\nkill -TRAP $$" }
       let sequence = (SectionsWorkerTransport.expectedStages[action] ?? []).flatMap {
         [$0 + ".before", $0 + ".after"]
@@ -429,7 +429,7 @@ struct SectionsWorkerTransportTests {
     }
   }
 
-  @Test(arguments: CrashPoint.all) func deathAfterEveryMarkerPointNamesTheInterval(
+  @Test(arguments: CrashPoint.all) internal func deathAfterEveryMarkerPointNamesTheInterval(
     point: CrashPoint
   ) async throws {
     let artifacts = TempArtifacts()
@@ -441,7 +441,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.stage == point.expectedStage)
   }
 
-  @Test func decodedStageFromTheStreamIsAlwaysCleared() async throws {
+  @Test internal func decodedStageFromTheStreamIsAlwaysCleared() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -457,7 +457,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.stage == nil)
   }
 
-  @Test func outOfOrderMarkersAreMalformed() async throws {
+  @Test internal func outOfOrderMarkersAreMalformed() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -472,7 +472,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.reason == "output_undecodable")
   }
 
-  @Test func duplicateMarkersAreMalformed() async throws {
+  @Test internal func duplicateMarkersAreMalformed() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -486,7 +486,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.reason == "output_undecodable")
   }
 
-  @Test func unknownMarkerLineStaysInTheResultAndFailsDecode() async throws {
+  @Test internal func unknownMarkerLineStaysInTheResultAndFailsDecode() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     // A line naming an operation the action never expects is not a marker: it
@@ -502,7 +502,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.reason == "output_undecodable")
   }
 
-  @Test func undecodableJSONReportsClosedTransportFacts() async throws {
+  @Test internal func undecodableJSONReportsClosedTransportFacts() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -520,7 +520,7 @@ struct SectionsWorkerTransportTests {
     #expect(!transport.contains("PRIVATE"))
   }
 
-  @Test func malformedMarkersReportClosedTransportFacts() async throws {
+  @Test internal func malformedMarkersReportClosedTransportFacts() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -537,7 +537,7 @@ struct SectionsWorkerTransportTests {
     #expect(!transport.contains("fixture_no_provider"))
   }
 
-  @Test func markerByteOverflowIsOutputTooLarge() async throws {
+  @Test internal func markerByteOverflowIsOutputTooLarge() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -555,7 +555,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.reason == "output_too_large")
   }
 
-  @Test func partialMarkerLineAtSignalIsAbsent() async throws {
+  @Test internal func partialMarkerLineAtSignalIsAbsent() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -570,7 +570,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.stage == "after input read, before permission checking")
   }
 
-  @Test func markersWithValidReplyStillDecode() async throws {
+  @Test internal func markersWithValidReplyStillDecode() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -585,7 +585,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.lists?.isEmpty == true)
   }
 
-  @Test func nearMaxReplyWithMarkersDecodes() async throws {
+  @Test internal func nearMaxReplyWithMarkersDecodes() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -601,7 +601,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.reason == String(repeating: "x", count: 16000))
   }
 
-  @Test func nonMarkerBytesOverBoundAreOutputTooLarge() async throws {
+  @Test internal func nonMarkerBytesOverBoundAreOutputTooLarge() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     // Under the aggregate bound but over the non-marker bound: still refuse.
@@ -618,7 +618,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.reason == "output_too_large")
   }
 
-  @MainActor @Test func markerPhrasesAndIdentitySubReasons() {
+  @MainActor @Test internal func markerPhrasesAndIdentitySubReasons() {
     #expect(
       SectionsDiagnostics.diagnosticReason("identity_list_unverified")
         == "list identity unverified")
@@ -651,7 +651,7 @@ struct SectionsWorkerTransportTests {
     )
   }
 
-  @Test func nonceEchoBindsOnlyTheExpectedRequest() async throws {
+  @Test internal func nonceEchoBindsOnlyTheExpectedRequest() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let nonce = "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE"
@@ -669,7 +669,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.requestNonce == nil)
   }
 
-  @Test func missingOrDifferentNonceCannotClaimBinding() async throws {
+  @Test internal func missingOrDifferentNonceCannotClaimBinding() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let nonce = "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE"
@@ -691,7 +691,7 @@ struct SectionsWorkerTransportTests {
     }
   }
 
-  @Test func compiledStampEchoMustMatchBothParentFields() async throws {
+  @Test internal func compiledStampEchoMustMatchBothParentFields() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let nonce = "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE"
@@ -723,7 +723,7 @@ struct SectionsWorkerTransportTests {
     }
   }
 
-  @Test func helperDigestRefusesExpiredBudgetAndSymlink() throws {
+  @Test internal func helperDigestRefusesExpiredBudgetAndSymlink() throws {
     let directory = FileManager.default.temporaryDirectory
       .appendingPathComponent("sections-hash-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -751,7 +751,7 @@ struct SectionsWorkerTransportTests {
     }
   }
 
-  @Test func ordinaryAndUnstampedContextsUseTheRealNonceOnlyAssembly() async throws {
+  @Test internal func ordinaryAndUnstampedContextsUseTheRealNonceOnlyAssembly() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child = try makeChild(
@@ -778,7 +778,7 @@ struct SectionsWorkerTransportTests {
     }
   }
 
-  @Test func attributedAssemblyDetectsChangedHelperFile() async throws {
+  @Test internal func attributedAssemblyDetectsChangedHelperFile() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let revision = String(repeating: "a", count: 40)
@@ -837,12 +837,12 @@ struct SectionsWorkerTransportTests {
     return Data((text + body).utf8)
   }
 
-  @Test func sectionsMarkerPrefixMatchesTheRealFailureShape() {
+  @Test internal func sectionsMarkerPrefixMatchesTheRealFailureShape() {
     #expect(Self.sectionsOuterPrefix.joined().utf8.count == 355)
     #expect(Self.sectionsInner.joined().utf8.count == 108)
   }
 
-  @Test func sectionsInnerMarkersAreAcceptedForOneTwoAndTwoHundredReminders() {
+  @Test internal func sectionsInnerMarkersAreAcceptedForOneTwoAndTwoHundredReminders() {
     for count in [0, 1, 2, 3, 200] {
       let split = SectionsWorkerTransport.splitMarkers(
         Self.sectionsOutput(reminders: count), action: "sections")
@@ -852,7 +852,7 @@ struct SectionsWorkerTransportTests {
     }
   }
 
-  @Test func sectionsInnerMarkersStayWithinTheirWindowAndBound() {
+  @Test internal func sectionsInnerMarkersStayWithinTheirWindowAndBound() {
     // Two hundred and one reminders exceed the worker's own bound.
     #expect(
       SectionsWorkerTransport.splitMarkers(
@@ -870,7 +870,7 @@ struct SectionsWorkerTransportTests {
     #expect(SectionsWorkerTransport.splitMarkers(late, action: "sections").malformed)
   }
 
-  @Test func innerSectionsMarkersAreNotAcceptedForOtherActions() {
+  @Test internal func innerSectionsMarkersAreNotAcceptedForOtherActions() {
     for action in ["labels", "locate"] {
       let split = SectionsWorkerTransport.splitMarkers(
         Data("stage=input.read.before\nstage=objects.bind.before\n{}".utf8), action: action)
@@ -878,7 +878,7 @@ struct SectionsWorkerTransportTests {
     }
   }
 
-  @Test func otherActionsKeepTheOriginalMarkerCap() {
+  @Test internal func otherActionsKeepTheOriginalMarkerCap() {
     #expect(SectionsWorkerTransport.markerCap(for: "labels") == 512)
     #expect(SectionsWorkerTransport.markerCap(for: "read") == 512)
     #expect(SectionsWorkerTransport.markerCap(for: "sections") == 24_576)
@@ -886,7 +886,7 @@ struct SectionsWorkerTransportTests {
     #expect(SectionsWorkerTransport.splitMarkers(overflow, action: "labels").overflow)
   }
 
-  @Test func batchReplyWithInnerReaderMarkersDecodesEndToEnd() async throws {
+  @Test internal func batchReplyWithInnerReaderMarkersDecodesEndToEnd() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let directory = FileManager.default.temporaryDirectory
@@ -907,7 +907,7 @@ struct SectionsWorkerTransportTests {
     #expect(reply.reason != "output_undecodable")
   }
 
-  @Test func innerMarkersAfterTheReplyAreUndecodable() async throws {
+  @Test internal func innerMarkersAfterTheReplyAreUndecodable() async throws {
     let artifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let directory = FileManager.default.temporaryDirectory
@@ -947,7 +947,7 @@ struct SectionsWorkerTransportTests {
     SectionsWorkerTransport.splitMarkers(data, action: "sections").malformed
   }
 
-  @Test func partialReaderCyclesRestartAndMixWithFullAndEmptyRows() {
+  @Test internal func partialReaderCyclesRestartAndMixWithFullAndEmptyRows() {
     let bind = Self.sectionsInner
     let full = bind
     let cases: [[String]] = [
@@ -966,7 +966,7 @@ struct SectionsWorkerTransportTests {
     #expect(!isMalformed(Self.sectionsLines(inner: full + full)))
   }
 
-  @Test func duplicateAndBackwardReaderMarkersAreCountedAsCyclesAndBounded() {
+  @Test internal func duplicateAndBackwardReaderMarkersAreCountedAsCyclesAndBounded() {
     // A stream cannot tell a duplicate or backward line from the next reminder's
     // cycle with lost lines, so each is the minimum cycle reading, bounded at 200.
     let bind = Self.sectionsInner
@@ -978,7 +978,7 @@ struct SectionsWorkerTransportTests {
     #expect(isMalformed(Self.sectionsLines(inner: duplicates(201))))
   }
 
-  @Test func readerMarkersAfterReplyEncodeAreMalformedEvenWithoutReadAfter() {
+  @Test internal func readerMarkersAfterReplyEncodeAreMalformedEvenWithoutReadAfter() {
     // sections.read.after lost: the later outer reply.encode lines close the window.
     #expect(
       isMalformed(
@@ -991,7 +991,7 @@ struct SectionsWorkerTransportTests {
         Self.sectionsLines(inner: [], afterEncode: [Self.sectionsInner[0]], body: "")))
   }
 
-  @Test func lostOuterMarkersStillAcceptReaderMarkersBeforeLaterOuterProgress() {
+  @Test internal func lostOuterMarkersStillAcceptReaderMarkersBeforeLaterOuterProgress() {
     #expect(!isMalformed(Self.sectionsLines(readBefore: false, inner: Self.sectionsInner)))
     #expect(
       !isMalformed(
@@ -1005,7 +1005,7 @@ struct SectionsWorkerTransportTests {
     #expect(!SectionsWorkerTransport.splitMarkers(bare, action: "sections").malformed)
   }
 
-  @Test func readerLinesAdvanceTheOuterCursor() {
+  @Test internal func readerLinesAdvanceTheOuterCursor() {
     let outer = Self.sectionsOuterPrefix.dropLast().joined()
     let inner = Self.sectionsInner[0]
     // Reader line, then an earlier outer marker: malformed.
@@ -1027,7 +1027,7 @@ struct SectionsWorkerTransportTests {
         Data((inner + "stage=reply.encode.before\nstage=reply.encode.after\n{}").utf8)))
   }
 
-  @Test func exactTwoHundredAreAcceptedAndMarkerCapOverflowsFirst() {
+  @Test internal func exactTwoHundredAreAcceptedAndMarkerCapOverflowsFirst() {
     #expect(!isMalformed(Self.sectionsOutput(reminders: 200)))
     #expect(isMalformed(Self.sectionsOutput(reminders: 201)))
     let capped = SectionsWorkerTransport.splitMarkers(
@@ -1035,7 +1035,7 @@ struct SectionsWorkerTransportTests {
     #expect(capped.overflow)
   }
 
-  @Test func transportBodyBoundaryAtTwoHundredReminders() async throws {
+  @Test internal func transportBodyBoundaryAtTwoHundredReminders() async throws {
     for (size, tooLarge) in [(65_536, false), (65_537, true)] {
       let artifacts = TempArtifacts()
       defer { artifacts.removeAll() }

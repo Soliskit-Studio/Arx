@@ -9,66 +9,68 @@
 import Darwin
 import Foundation
 
-nonisolated struct SectionsList: Codable, Identifiable, Sendable {
-  let id: String
-  let sourceID: String
-  let title: String
-  let sourceTitle: String
+nonisolated internal struct SectionsList: Codable, Identifiable, Sendable {
+  internal let id: String
+  internal let sourceID: String
+  internal let title: String
+  internal let sourceTitle: String
 }
 
-nonisolated struct SectionsItem: Codable, Sendable {
-  let id: String
-  let title: String
+nonisolated internal struct SectionsItem: Codable, Sendable {
+  internal let id: String
+  internal let title: String
 }
 
 // One batch name-reporting row: fixed fields only. The worker attaches
 // reminderID to every row it returns, including rows whose identity check
 // failed; actualSection is present only on a verified name read. Every display
 // use passes the same bounded re-allowlist as the single-read fields.
-nonisolated struct SectionsEntry: Codable, Sendable {
-  let state: String
-  let reason: String
-  let reminderID: String?
-  let actualSection: String?
-  var errorDomain: String? = nil
-  var errorCode: Int? = nil
-  var exceptionName: String? = nil
+nonisolated internal struct SectionsEntry: Codable, Sendable {
+  internal let state: String
+  internal let reason: String
+  internal let reminderID: String?
+  internal let actualSection: String?
+  internal var errorDomain: String? = nil
+  internal var errorCode: Int? = nil
+  internal var exceptionName: String? = nil
 }
 
-nonisolated struct SectionsReply: Codable, Sendable {
-  var state: String
-  var reason: String
-  var lists: [SectionsList]?
-  var item: SectionsItem?
-  var sectionMatched: Bool?
+nonisolated internal struct SectionsReply: Codable, Sendable {
+  internal var state: String
+  internal var reason: String
+  internal var lists: [SectionsList]?
+  internal var item: SectionsItem?
+  internal var sectionMatched: Bool?
   // Bounded capture fields and structured error detail. The worker
   // may send these; stage is only ever composed by the parent from validated
   // marker lines, never accepted from the stream.
-  var expectedSection: String?
-  var actualSection: String?
+  internal var expectedSection: String?
+  internal var actualSection: String?
   // Batch rows for action "sections"; nil on single-read and labels replies.
-  var results: [SectionsEntry]?
-  var detail: String?
+  internal var results: [SectionsEntry]?
+  internal var detail: String?
   // Parent-composed, closed-format transport facts for an unreadable reply.
   // Never accepted from the worker stream.
-  var transport: String?
-  var errorDomain: String?
-  var errorCode: Int?
-  var exceptionName: String?
-  var stage: String?
-  var requestNonce: String?
-  var requestBound: Bool?
-  var sourceRevision: String?
-  var sourceManifest: String?
-  var buildBound: Bool?
-  var helperFileSHA256: String?
+  internal var transport: String?
+  internal var errorDomain: String?
+  internal var errorCode: Int?
+  internal var exceptionName: String?
+  internal var stage: String?
+  internal var requestNonce: String?
+  internal var requestBound: Bool?
+  internal var sourceRevision: String?
+  internal var sourceManifest: String?
+  internal var buildBound: Bool?
+  internal var helperFileSHA256: String?
 }
 
 // Closed vocabulary for every reason shown or mapped at the display boundary.
-nonisolated enum SectionsDiagnostics {
+nonisolated internal enum SectionsDiagnostics {
 
   // Closed vocabulary at the final display/copy boundary. Never echo worker text.
-  nonisolated static func diagnosticReason(_ reason: String, stage: String? = nil) -> String {
+  nonisolated internal static func diagnosticReason(_ reason: String, stage: String? = nil)
+    -> String
+  {
     // The interval phrase is parent-composed from validated marker lines only.
     let interval = stage.map { " " + $0 } ?? ""
     // Numbered child fates are fixed tokens too: ASCII digits only, and the
@@ -136,7 +138,7 @@ nonisolated enum SectionsDiagnostics {
 
 // The child is the ArxSectionsWorker helper tool embedded in this app bundle.
 // It has no GUI, listener or permission request. Missing inherited access refuses.
-enum SectionsWorkerTransport {
+internal enum SectionsWorkerTransport {
   // Fixed marker protocol: the worker emits complete lines "stage=<op>.<before|after>"
   // in program order, all before the result JSON. The parent validates them as
   // an in-order subsequence of the expected per-action sequence and composes a
@@ -144,37 +146,39 @@ enum SectionsWorkerTransport {
   // closed: non-marker bytes <= 16384, complete marker lines <= 512, and the
   // aggregate buffer <= 16896 at all times, so no partial or unknown line can
   // accumulate without bound.
-  nonisolated static let markerByteCap = 512
-  nonisolated static let nonMarkerByteCap = 16384
-  nonisolated static let aggregateByteCap = 16896
+  nonisolated internal static let markerByteCap = 512
+  nonisolated internal static let nonMarkerByteCap = 16384
+  nonisolated internal static let aggregateByteCap = 16896
   // The batch action also carries the per-reminder reader markers: four fixed
   // lines (108 bytes) for each of at most 200 reminders, plus the outer lines.
   // Only the batch action gets this larger marker bound.
-  nonisolated static let sectionsMarkerByteCap = 24_576
-  nonisolated static func markerCap(for action: String) -> Int {
+  nonisolated internal static let sectionsMarkerByteCap = 24_576
+  nonisolated internal static func markerCap(for action: String) -> Int {
     action == "sections" ? sectionsMarkerByteCap : markerByteCap
   }
   // Reader markers the batch worker's reader emits for each reminder, inside
   // the sections.read window. Within one reminder they come in this order, but
   // a stream may lose lines or repeat a cycle, so the parser counts cycles
   // rather than demanding one exact sequence.
-  nonisolated static let sectionsInnerStages = [
+  nonisolated internal static let sectionsInnerStages = [
     "objects.bind.before", "objects.bind.after",
     "membership.call.before", "membership.call.after",
   ]
-  nonisolated static let sectionsReminderBound = 200
+  nonisolated internal static let sectionsReminderBound = 200
   // The batch reply carries up to 64KB of fixed-shape rows plus its marker
   // prefix; every other action keeps the original bounds.
-  nonisolated static func outputCaps(for action: String) -> (nonMarker: Int, aggregate: Int) {
+  nonisolated internal static func outputCaps(for action: String) -> (
+    nonMarker: Int, aggregate: Int
+  ) {
     action == "sections"
       ? (65_536, 65_536 + sectionsMarkerByteCap + 64) : (nonMarkerByteCap, aggregateByteCap)
   }
   // Zero validated markers is its own closed wording, stated as-is: the child
   // died before the first marker, or the marker output was lost. It is never
   // silently folded into the plain no-stage phrases.
-  nonisolated static let noMarkerStage =
+  nonisolated internal static let noMarkerStage =
     "no stage marker received (checkpoint not reached or output lost)"
-  nonisolated static let expectedStages: [String: [String]] = [
+  nonisolated internal static let expectedStages: [String: [String]] = [
     "labels": [
       "input.read", "permission.check", "store.create", "lists.enumerate",
       "labels.validate", "reply.encode",
@@ -192,7 +196,7 @@ enum SectionsWorkerTransport {
       "sections.enumerate", "framework.load", "sections.read", "reply.encode",
     ],
   ]
-  nonisolated static let stagePhrases: [String: String] = [
+  nonisolated internal static let stagePhrases: [String: String] = [
     "input.read": "input read",
     "permission.check": "permission checking",
     "store.create": "EventKit setup",
@@ -210,14 +214,14 @@ enum SectionsWorkerTransport {
     "sections.read": "section reads",
   ]
 
-  nonisolated struct MarkerSplit: Sendable {
-    var stage: String?
-    var rest: Data
-    var overflow: Bool
-    var malformed: Bool
+  nonisolated internal struct MarkerSplit: Sendable {
+    internal var stage: String?
+    internal var rest: Data
+    internal var overflow: Bool
+    internal var malformed: Bool
   }
 
-  nonisolated static func splitMarkers(_ output: Data, action: String) -> MarkerSplit {
+  nonisolated internal static func splitMarkers(_ output: Data, action: String) -> MarkerSplit {
     let operations = expectedStages[action] ?? []
     let expected = operations.flatMap { [$0 + ".before", $0 + ".after"] }
     var markers: [String] = []
@@ -304,7 +308,7 @@ enum SectionsWorkerTransport {
 
   // Closed format only: fixed tokens and decimal counts computed by the parent.
   // No byte of the worker's output is copied into the summary.
-  nonisolated static func transportSummary(
+  nonisolated internal static func transportSummary(
     path: String, total: Int, body: Int, exitStatus: Int32? = nil,
     startsWithBrace: Bool? = nil, stage: String? = nil
   ) -> String {
@@ -315,7 +319,7 @@ enum SectionsWorkerTransport {
     return parts.joined(separator: "; ")
   }
 
-  nonisolated static func call(
+  nonisolated internal static func call(
     action: String, fields: [String: String], budgetSeconds: UInt64 = 10
   ) -> SectionsReply {
     guard let executable = Bundle.main.url(forAuxiliaryExecutable: "ArxSectionsWorker") else {
@@ -330,7 +334,7 @@ enum SectionsWorkerTransport {
 
   // Exact production orchestration, separately callable with disposable child
   // fixtures. No fixture uses the real app helper or a provider.
-  nonisolated static func callWithBuildContext(
+  nonisolated internal static func callWithBuildContext(
     executable: URL, action: String, fields: [String: String],
     attributionEnabled: Bool, revision: String, manifest: String,
     budgetSeconds: UInt64 = 10
@@ -377,7 +381,7 @@ enum SectionsWorkerTransport {
 
   // Synthetic tests substitute the child executable and arguments. The protocol,
   // 10-second deadline, output bound and exit-status rules below stay identical.
-  nonisolated static func call(
+  nonisolated internal static func call(
     executable: URL, arguments: [String], action: String, fields: [String: String],
     expectedNonce: String? = nil, expectedRevision: String? = nil,
     expectedManifest: String? = nil, deadline: UInt64? = nil

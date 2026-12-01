@@ -14,17 +14,17 @@ import Foundation
 #endif
 
 @MainActor public final class SharingController {
-  struct Client {
-    var info: ClientInfo
-    var pairingHash: String?
-    var pairingExpiry: Date
-    var sessionHash: String?
-    var csrf: String?
-    var issued: Date?
-    var lastSeen: Date?
-    var revision: UInt64 = 0
-    var operations: [UUID: (Data, SharedReminder?)] = [:]
-    var uncertain: Set<UUID> = []
+  internal struct Client {
+    internal var info: ClientInfo
+    internal var pairingHash: String?
+    internal var pairingExpiry: Date
+    internal var sessionHash: String?
+    internal var csrf: String?
+    internal var issued: Date?
+    internal var lastSeen: Date?
+    internal var revision: UInt64 = 0
+    internal var operations: [UUID: (Data, SharedReminder?)] = [:]
+    internal var uncertain: Set<UUID> = []
   }
   public let store: any ReminderStore
   public private(set) var running = false
@@ -37,7 +37,7 @@ import Foundation
   ) {
     self.init(store: store, clock: clock, credentialDigest: Self.digest)
   }
-  init(
+  internal init(
     store: any ReminderStore, clock: @escaping @Sendable () -> Date = { Date() },
     credentialDigest: @escaping (String) -> String
   ) {
@@ -367,7 +367,7 @@ import Foundation
       String(format: "%02x", UInt8.random(in: .min ... .max, using: &random))
     }.joined()
   }
-  static func digest(_ value: String) -> String {
+  internal static func digest(_ value: String) -> String {
     SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
   }
 }

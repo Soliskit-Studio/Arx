@@ -13,25 +13,25 @@ import Testing
 @testable import Arx
 
 // Records starts and the highest number of reads in flight at once.
-nonisolated final class QueueProbe: @unchecked Sendable {
+nonisolated internal final class QueueProbe: @unchecked Sendable {
   private let lock = NSLock()
   private var starts: [String] = []
   private var inFlight = 0
   private var peak = 0
 
-  func begin(_ key: SectionsReadQueue.Key) {
+  internal func begin(_ key: SectionsReadQueue.Key) {
     lock.lock()
     starts.append(key.listID)
     inFlight += 1
     peak = max(peak, inFlight)
     lock.unlock()
   }
-  func end() {
+  internal func end() {
     lock.lock()
     inFlight -= 1
     lock.unlock()
   }
-  var snapshot: (starts: [String], peak: Int) {
+  internal var snapshot: (starts: [String], peak: Int) {
     lock.lock()
     defer { lock.unlock() }
     return (starts, peak)
@@ -39,22 +39,22 @@ nonisolated final class QueueProbe: @unchecked Sendable {
 }
 
 // Holds reads open until the test opens it.
-actor QueueGate {
+internal actor QueueGate {
   private var isOpen = false
   private var waiters: [CheckedContinuation<Void, Never>] = []
 
-  func wait() async {
+  internal func wait() async {
     if isOpen { return }
     await withCheckedContinuation { waiters.append($0) }
   }
-  func open() {
+  internal func open() {
     isOpen = true
     for waiter in waiters { waiter.resume() }
     waiters = []
   }
 }
 
-struct SectionsReadQueueTests {
+internal struct SectionsReadQueueTests {
   private func makeQueue(
     _ probe: QueueProbe, gate: QueueGate? = nil, deadline: UInt64 = 10_000_000_000
   ) -> SectionsReadQueue {
@@ -70,7 +70,7 @@ struct SectionsReadQueueTests {
     }
   }
 
-  @Test func readsNeverOverlap() async {
+  @Test internal func readsNeverOverlap() async {
     let probe = QueueProbe()
     let queue = makeQueue(probe)
     await withTaskGroup(of: Void.self) { group in
@@ -82,7 +82,7 @@ struct SectionsReadQueueTests {
     #expect(probe.snapshot.peak == 1)
   }
 
-  @Test func aCallerNeverJoinsAReadThatAlreadyStarted() async {
+  @Test internal func aCallerNeverJoinsAReadThatAlreadyStarted() async {
     let probe = QueueProbe()
     let gate = QueueGate()
     let queue = makeQueue(probe, gate: gate)
@@ -98,7 +98,7 @@ struct SectionsReadQueueTests {
     #expect(probe.snapshot.peak == 1)
   }
 
-  @Test func callersForOneWaitingListShareOneRead() async {
+  @Test internal func callersForOneWaitingListShareOneRead() async {
     let probe = QueueProbe()
     let gate = QueueGate()
     let queue = makeQueue(probe, gate: gate)
@@ -113,7 +113,7 @@ struct SectionsReadQueueTests {
     #expect(probe.snapshot.starts == ["a", "b"])
   }
 
-  @Test func aReadThatDoesNotStartBeforeItsDeadlineIsDroppedAsBusy() async {
+  @Test internal func aReadThatDoesNotStartBeforeItsDeadlineIsDroppedAsBusy() async {
     let probe = QueueProbe()
     let gate = QueueGate()
     let queue = makeQueue(probe, gate: gate, deadline: 20_000_000)

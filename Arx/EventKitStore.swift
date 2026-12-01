@@ -10,13 +10,13 @@ import CoreLocation
 @preconcurrency import EventKit
 import Foundation
 
-@MainActor final class EventKitStore: ReminderStore {
+@MainActor internal final class EventKitStore: ReminderStore {
   private let store = EKEventStore()
-  var authorized: Bool { EKEventStore.authorizationStatus(for: .reminder) == .fullAccess }
-  func connect() async throws {
+  internal var authorized: Bool { EKEventStore.authorizationStatus(for: .reminder) == .fullAccess }
+  internal func connect() async throws {
     guard try await store.requestFullAccessToReminders() else { throw BridgeFailure.denied }
   }
-  func lists() throws -> [ReminderList] {
+  internal func lists() throws -> [ReminderList] {
     try access()
     return store.calendars(for: .reminder).map {
       ReminderList(
@@ -24,7 +24,7 @@ import Foundation
         writable: $0.allowsContentModifications)
     }
   }
-  func reminderIDs(in list: String) async throws -> [String] {
+  internal func reminderIDs(in list: String) async throws -> [String] {
     let calendar = try calendar(list)
     let predicate = store.predicateForReminders(in: [calendar])
     let identifiers: [String] = try await withCheckedThrowingContinuation { continuation in
@@ -40,7 +40,7 @@ import Foundation
     return identifiers
   }
   /// Read-only. The helper receives only the list this client may already read.
-  func sectionLabels(in list: String, ids: [String]) async -> [String: SectionLabel] {
+  internal func sectionLabels(in list: String, ids: [String]) async -> [String: SectionLabel] {
     guard let calendar = try? calendar(list), !calendar.source.sourceIdentifier.isEmpty else {
       return Dictionary(
         ids.map { ($0, SectionLabel.unavailable) }, uniquingKeysWith: { first, _ in first })
@@ -48,8 +48,8 @@ import Foundation
     return await SectionsReader.read(
       sourceID: calendar.source.sourceIdentifier, listID: calendar.calendarIdentifier, ids: ids)
   }
-  func current(_ id: String) throws -> SharedReminder { snapshot(try object(id)) }
-  func create(in list: String, fields: ReminderFields) throws -> SharedReminder {
+  internal func current(_ id: String) throws -> SharedReminder { snapshot(try object(id)) }
+  internal func create(in list: String, fields: ReminderFields) throws -> SharedReminder {
     let item = try Self.precommit {
       let destination = try writable(list)
       let item = EKReminder(eventStore: store)
@@ -65,7 +65,9 @@ import Foundation
     }
     return snapshot(item)
   }
-  func save(_ updated: SharedReminder, replacing base: SharedReminder) throws -> SharedReminder {
+  internal func save(_ updated: SharedReminder, replacing base: SharedReminder) throws
+    -> SharedReminder
+  {
     let (item, destination) = try Self.precommit {
       let item = try object(base.id)
       do {
@@ -88,7 +90,7 @@ import Foundation
     }
     return snapshot(item)
   }
-  func remove(_ reminder: SharedReminder) throws {
+  internal func remove(_ reminder: SharedReminder) throws {
     let item = try Self.precommit {
       let item = try object(reminder.id)
       guard snapshot(item) == reminder else { throw BridgeFailure.conflict }
@@ -101,7 +103,7 @@ import Foundation
     }
   }
   /// The supplied closure must contain preparation only, never save/remove/commit.
-  static func precommit<T>(_ prepare: () throws -> T) throws -> T {
+  internal static func precommit<T>(_ prepare: () throws -> T) throws -> T {
     do { return try prepare() } catch {
       throw PrecommitRefusal(error as? BridgeFailure ?? .unavailable)
     }
@@ -191,7 +193,9 @@ import Foundation
       id: r.calendarItemIdentifier, listID: r.calendar.calendarIdentifier, fields: f,
       unsupportedAlarms: unsupported)
   }
-  func apply(_ f: ReminderFields, to r: EKReminder, preserving base: SharedReminder?) throws {
+  internal func apply(_ f: ReminderFields, to r: EKReminder, preserving base: SharedReminder?)
+    throws
+  {
     // Unchanged advanced fields are not reconstructed, preserving unsupported patterns.
     var basic = f
     basic.repeats = []

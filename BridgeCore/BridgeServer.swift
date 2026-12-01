@@ -38,7 +38,7 @@ public struct BridgeServer: Sendable {
     "/logic.js": "text/javascript; charset=utf-8",
     "/style.css": "text/css; charset=utf-8",
   ]
-  let sharing: SharingController
+  internal let sharing: SharingController
   public let configuration: BridgeConfiguration
   public init(sharing: SharingController, configuration: BridgeConfiguration) {
     self.sharing = sharing

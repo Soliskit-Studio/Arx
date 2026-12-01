@@ -10,8 +10,10 @@ import Testing
 
 @testable import BridgeCore
 
-@MainActor struct SectionsReadTests {
-  func setup(lists: Set<String> = ["inbox"]) throws -> (FixtureStore, SharingController, String) {
+@MainActor internal struct SectionsReadTests {
+  internal func setup(lists: Set<String> = ["inbox"]) throws -> (
+    FixtureStore, SharingController, String
+  ) {
     let store = FixtureStore()
     let controller = SharingController(store: store)
     try controller.start()
@@ -23,7 +25,7 @@ import Testing
     return (store, controller, session.token)
   }
 
-  @Test func namedAndUnknownLabelsTravelWithThePage() async throws {
+  @Test internal func namedAndUnknownLabelsTravelWithThePage() async throws {
     let (store, controller, token) = try setup()
     store.rows["a"] = .init(id: "a", listID: "inbox", fields: .init(title: "A"))
     store.rows["b"] = .init(id: "b", listID: "inbox", fields: .init(title: "B"))
@@ -40,7 +42,7 @@ import Testing
     #expect(page.sections.count == page.items.count)
   }
 
-  @Test func aStoreWithoutSectionReadingAnswersUnknownForEveryReminder() async throws {
+  @Test internal func aStoreWithoutSectionReadingAnswersUnknownForEveryReminder() async throws {
     let (_, controller, token) = try setup()
     let page = try await controller.read(token, list: "inbox")
     #expect(!page.items.isEmpty)
@@ -49,7 +51,7 @@ import Testing
     #expect(SectionLabel.unavailable.unknownReason != nil)
   }
 
-  @Test func labelsOnlyDescribeRemindersOnTheReturnedPage() async throws {
+  @Test internal func labelsOnlyDescribeRemindersOnTheReturnedPage() async throws {
     let (store, controller, token) = try setup()
     store.sectionLabelsByID = ["book": .named("Alpha"), "walk": .named("Bravo")]
     let page = try await controller.read(token, list: "inbox")
@@ -57,7 +59,7 @@ import Testing
     #expect(page.sections.keys.sorted() == ["book"])
   }
 
-  @Test func listsOverTheReadLimitAreUnknownWithoutStartingARead() async throws {
+  @Test internal func listsOverTheReadLimitAreUnknownWithoutStartingARead() async throws {
     let (store, controller, token) = try setup()
     for index in 0..<ReminderPage.sectionReadLimit {
       let id = String(format: "r-%03d", index)
@@ -72,7 +74,7 @@ import Testing
     #expect(page.sections.values.allSatisfy { $0.name == nil && $0.unknownReason != nil })
   }
 
-  @Test func aListAtTheLimitIsStillRead() async throws {
+  @Test internal func aListAtTheLimitIsStillRead() async throws {
     let (store, controller, token) = try setup()
     for index in 0..<(ReminderPage.sectionReadLimit - 1) {
       let id = String(format: "r-%03d", index)
@@ -82,7 +84,7 @@ import Testing
     #expect(store.sectionReadCount == 1)
   }
 
-  @Test func wireShapeIsNameOrReasonAndPageDecodes() async throws {
+  @Test internal func wireShapeIsNameOrReasonAndPageDecodes() async throws {
     let (store, controller, token) = try setup()
     store.sectionLabelsByID = ["book": .named("Alpha")]
     let page = try await controller.read(token, list: "inbox")
@@ -97,7 +99,7 @@ import Testing
     #expect(decoded.sections["book"] == .named("Alpha"))
   }
 
-  @Test func sectionReadingAddsNoWritePath() throws {
+  @Test internal func sectionReadingAddsNoWritePath() throws {
     // Edit bases and mutation bodies carry no section data.
     let item = SharedReminder(id: "x", listID: "inbox", fields: .init(title: "X"))
     let itemJSON = String(decoding: try JSONEncoder().encode(item), as: UTF8.self)

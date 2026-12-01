@@ -26,7 +26,7 @@ import Testing
   func remove(_ item: SharedReminder) throws { try fixture.remove(item) }
 }
 
-@MainActor struct WriteOutcomeTests {
+@MainActor internal struct WriteOutcomeTests {
   private func setup() throws -> (OutcomeStore, SharingController, String, String) {
     let store = OutcomeStore()
     let c = SharingController(store: store)
@@ -38,7 +38,7 @@ import Testing
     let state = try c.exchange(c.pairClient(label: "Outcome fixture", rights: rights).1)
     return (store, c, state.token, state.csrf)
   }
-  @Test func provedStoreRefusalsDoNotConsumeUncertainAllowance() throws {
+  @Test internal func provedStoreRefusalsDoNotConsumeUncertainAllowance() throws {
     let (store, c, token, csrf) = try setup()
     store.mode = "refuse"
     for _ in 0..<600 {
@@ -55,7 +55,7 @@ import Testing
         token, csrf: csrf,
         command: .init(action: .create, listID: "inbox", fields: .init(title: "Allowed"))) != nil)
   }
-  @Test func unknownReplayStaysUnknownAfterPayloadAndRightsChangeAndAtCap() throws {
+  @Test internal func unknownReplayStaysUnknownAfterPayloadAndRightsChangeAndAtCap() throws {
     let (store, c, token, csrf) = try setup()
     store.mode = "throw-after-write"
     let command = Mutation(action: .create, listID: "inbox", fields: .init(title: "Uncertain"))
@@ -82,7 +82,7 @@ import Testing
     }
     #expect(store.writes == 500)
   }
-  @Test func committedReplayNeverBecomesRefusedOrDisclosesLostAccess() throws {
+  @Test internal func committedReplayNeverBecomesRefusedOrDisclosesLostAccess() throws {
     let (store, c, token, csrf) = try setup()
     let command = Mutation(action: .create, listID: "inbox", fields: .init(title: "Private"))
     let item = try #require(try c.mutate(token, csrf: csrf, command: command))
@@ -98,7 +98,7 @@ import Testing
     #expect(try store.fixture.current(item.id).fields.title == "Private")
     #expect(store.writes == 1)
   }
-  @Test func committedCertaintySurvivesProviderPermissionLossWithoutCachedData() throws {
+  @Test internal func committedCertaintySurvivesProviderPermissionLossWithoutCachedData() throws {
     let (store, c, token, csrf) = try setup()
     let command = Mutation(action: .create, listID: "inbox", fields: .init(title: "Private"))
     _ = try c.mutate(token, csrf: csrf, command: command)

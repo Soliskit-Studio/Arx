@@ -10,26 +10,26 @@ import EventKit
 import Foundation
 import Observation
 
-@MainActor @Observable final class BridgeViewModel {
-  let store: any ReminderStore
-  let sharing: SharingController
-  var lists: [ReminderList] = []
-  var clients: [ClientInfo] = []
-  var rights = ClientRights()
-  var label = "Browser client"
-  var origin = ""
-  var port = "8765"
-  var pairingSecret = ""
-  var message = "Connect Reminders to choose what you share."
-  var connected = false
-  var running = false
-  var starting = false
-  var stopping = false
-  let fixture: Bool
+@MainActor @Observable internal final class BridgeViewModel {
+  internal let store: any ReminderStore
+  internal let sharing: SharingController
+  internal var lists: [ReminderList] = []
+  internal var clients: [ClientInfo] = []
+  internal var rights = ClientRights()
+  internal var label = "Browser client"
+  internal var origin = ""
+  internal var port = "8765"
+  internal var pairingSecret = ""
+  internal var message = "Connect Reminders to choose what you share."
+  internal var connected = false
+  internal var running = false
+  internal var starting = false
+  internal var stopping = false
+  internal let fixture: Bool
   private var generation = UUID()
   private var serverTask: Task<Void, Never>?
   private var observer: NSObjectProtocol?
-  init(fixture: Bool = ProcessInfo.processInfo.arguments.contains("--bridge-fixtures")) {
+  internal init(fixture: Bool = ProcessInfo.processInfo.arguments.contains("--bridge-fixtures")) {
     self.fixture = fixture
     let store: any ReminderStore = fixture ? FixtureStore() : EventKitStore()
     self.store = store
@@ -48,7 +48,7 @@ import Observation
       Task { @MainActor in self?.refresh() }
     }
   }
-  func connect() async {
+  internal func connect() async {
     do {
       if let real = store as? EventKitStore { try await real.connect() }
       connected = true
@@ -57,7 +57,7 @@ import Observation
       message = "Reminders access was denied or could not be granted. Check System Settings."
     }
   }
-  func refresh() {
+  internal func refresh() {
     do {
       lists = try sharing.inventory()
       rights.lists.formIntersection(Set(lists.map(\.id)))
@@ -74,7 +74,7 @@ import Observation
       message = "Reminders access is unavailable. Connect again after checking System Settings."
     }
   }
-  func start() {
+  internal func start() {
     guard !running, !starting, !stopping, serverTask == nil else { return }
     do {
       let config = try BridgeConfiguration(origin: origin, port: Int(port) ?? 0)
@@ -117,7 +117,7 @@ import Observation
     starting = false
     message = "Listening on 127.0.0.1:\(port). Remote HTTPS connectivity is not yet verified."
   }
-  func stop() {
+  internal func stop() {
     sharing.stop()
     running = false
     starting = false
@@ -132,7 +132,7 @@ import Observation
     clients = []
     pairingSecret = ""
   }
-  func pair() {
+  internal func pair() {
     do {
       let (_, secret) = try sharing.pairClient(label: label, rights: rights)
       pairingSecret = secret
@@ -141,7 +141,7 @@ import Observation
         "Single-use pairing secret expires in two minutes. Enter it privately on the HTTPS browser page. Never put it in chat."
     } catch { message = "Could not prepare pairing. Start the service and check selected lists." }
   }
-  func revoke(_ client: ClientInfo) {
+  internal func revoke(_ client: ClientInfo) {
     sharing.revoke(client.id)
     pairingSecret = ""
     clients = sharing.clientInfo

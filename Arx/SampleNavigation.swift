@@ -7,18 +7,18 @@
 
 import Foundation
 
-struct SampleReminder: Identifiable, Equatable {
-  let id: String
-  let title: String
-  let notes: String
+internal struct SampleReminder: Identifiable, Equatable {
+  internal let id: String
+  internal let title: String
+  internal let notes: String
 }
 
-struct SampleList: Identifiable, Equatable {
-  let id: String
-  let title: String
-  let reminders: [SampleReminder]
+internal struct SampleList: Identifiable, Equatable {
+  internal let id: String
+  internal let title: String
+  internal let reminders: [SampleReminder]
 
-  static let examples = [
+  internal static let examples = [
     SampleList(
       id: "inbox", title: "Inbox",
       reminders: [
@@ -36,31 +36,31 @@ struct SampleList: Identifiable, Equatable {
   ]
 }
 
-struct SampleNavigation {
-  let lists: [SampleList]
-  private(set) var listID: String?
-  private(set) var reminderID: String?
+internal struct SampleNavigation {
+  internal let lists: [SampleList]
+  internal private(set) var listID: String?
+  internal private(set) var reminderID: String?
 
-  init(lists: [SampleList] = SampleList.examples) {
+  internal init(lists: [SampleList] = SampleList.examples) {
     self.lists = lists
     listID = lists.first?.id
   }
 
-  var selectedList: SampleList? {
+  internal var selectedList: SampleList? {
     lists.first { $0.id == listID }
   }
 
-  var selectedReminder: SampleReminder? {
+  internal var selectedReminder: SampleReminder? {
     selectedList?.reminders.first { $0.id == reminderID }
   }
 
-  mutating func selectList(_ id: String?) {
+  internal mutating func selectList(_ id: String?) {
     guard listID != id else { return }
     listID = lists.first { $0.id == id }?.id
     reminderID = nil
   }
 
-  mutating func selectReminder(_ id: String?) {
+  internal mutating func selectReminder(_ id: String?) {
     reminderID = selectedList?.reminders.first { $0.id == id }?.id
   }
 }

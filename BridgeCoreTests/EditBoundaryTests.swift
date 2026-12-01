@@ -5,7 +5,7 @@ import Testing
 
 @testable import BridgeCore
 
-@MainActor struct EditBoundaryTests {
+@MainActor internal struct EditBoundaryTests {
   private func setup() throws -> (FixtureStore, SharingController, String, String) {
     let store = FixtureStore()
     let c = SharingController(store: store)
@@ -17,7 +17,7 @@ import Testing
     let state = try c.exchange(c.pairClient(label: "Boundary fixture", rights: rights).1)
     return (store, c, state.token, state.csrf)
   }
-  @Test func changedAdvancedCountsAreRefusedBeforeStore() throws {
+  @Test internal func changedAdvancedCountsAreRefusedBeforeStore() throws {
     let (store, c, token, csrf) = try setup()
     for count in [11, 5000] {
       let base = try store.current("book")
@@ -43,7 +43,7 @@ import Testing
       }
     }
   }
-  @Test func unchangedLargeNativeArraysArePreservedButChangesAreBounded() throws {
+  @Test internal func unchangedLargeNativeArraysArePreservedButChangesAreBounded() throws {
     let (store, c, token, csrf) = try setup()
     store.rows["book"]!.fields.alarms = Array(repeating: .init(relativeOffset: -60), count: 11)
     store.rows["book"]!.fields.repeats = Array(
@@ -66,7 +66,7 @@ import Testing
     )
     #expect(bounded.fields.alarms.count == 10 && bounded.fields.repeats.count == 10)
   }
-  @Test func removedTailAndHeadRecoverCurrentPage() async throws {
+  @Test internal func removedTailAndHeadRecoverCurrentPage() async throws {
     for forward in [true, false] {
       let (store, c, token, _) = try setup()
       store.rows.removeAll()
@@ -86,7 +86,7 @@ import Testing
       #expect(recovered.next == nil && recovered.previous == nil)
     }
   }
-  @Test func defaultHTTPSPortNormalizesButOtherPortsStayExplicit() throws {
+  @Test internal func defaultHTTPSPortNormalizesButOtherPortsStayExplicit() throws {
     let plain = try BridgeConfiguration(origin: "https://bridge.example.com")
     let explicit = try BridgeConfiguration(origin: "https://BRIDGE.example.com:443/")
     #expect(explicit.host == plain.host)
@@ -95,7 +95,9 @@ import Testing
     #expect(other.host == "bridge.example.com:8443")
     #expect(other.origin == "https://bridge.example.com:8443")
   }
-  @Test func normalizedDefaultPortAcceptsBrowserAuthorityButRejectsOtherAuthority() async throws {
+  @Test internal func normalizedDefaultPortAcceptsBrowserAuthorityButRejectsOtherAuthority()
+    async throws
+  {
     let (_, sharing, _, _) = try setup()
     let server = BridgeServer(
       sharing: sharing,

@@ -13,8 +13,8 @@ import Testing
 
 @testable import BridgeCore
 
-struct HTTPTests {
-  @Test @MainActor func realListenerAndRoutes() async throws {
+internal struct HTTPTests {
+  @Test @MainActor internal func realListenerAndRoutes() async throws {
     let sharing = SharingController(store: FixtureStore())
     try sharing.start()
     var rights = ClientRights()

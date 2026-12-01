@@ -8,10 +8,10 @@
 import BridgeCore
 import SwiftUI
 
-struct ContentView: View {
-  let model: BridgeViewModel
+internal struct ContentView: View {
+  internal let model: BridgeViewModel
   @State private var highlighted: String?
-  var body: some View {
+  internal var body: some View {
     @Bindable var model = model
     NavigationSplitView {
       VStack(alignment: .leading, spacing: 12) {

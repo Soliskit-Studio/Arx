@@ -12,21 +12,21 @@ import Testing
 @testable import Arx
 
 @MainActor
-struct ArxTests {
-  @Test func startsWithFirstListAndNoReminder() {
+internal struct ArxTests {
+  @Test internal func startsWithFirstListAndNoReminder() {
     let navigation = SampleNavigation()
     #expect(navigation.selectedList?.id == "inbox")
     #expect(navigation.selectedReminder == nil)
   }
 
-  @Test func selectsReminderWithinItsList() {
+  @Test internal func selectsReminderWithinItsList() {
     var navigation = SampleNavigation()
     navigation.selectReminder("book")
     #expect(navigation.selectedReminder?.title == "Return the library book")
     #expect(navigation.selectedReminder?.notes == "Bring it on the next walk.")
   }
 
-  @Test func switchingListsClearsReminderSelection() {
+  @Test internal func switchingListsClearsReminderSelection() {
     var navigation = SampleNavigation()
     navigation.selectReminder("book")
     navigation.selectList("weekend")
@@ -36,13 +36,13 @@ struct ArxTests {
     #expect(navigation.selectedReminder?.id == "walk")
   }
 
-  @Test func cannotSelectReminderFromAnotherList() {
+  @Test internal func cannotSelectReminderFromAnotherList() {
     var navigation = SampleNavigation()
     navigation.selectReminder("walk")
     #expect(navigation.selectedReminder == nil)
   }
 
-  @Test func emptyListHasNoSelectedReminder() {
+  @Test internal func emptyListHasNoSelectedReminder() {
     var navigation = SampleNavigation()
     navigation.selectReminder("book")
     navigation.selectList("later")
@@ -50,7 +50,7 @@ struct ArxTests {
     #expect(navigation.selectedReminder == nil)
   }
 
-  @Test func invalidOrClearedSelectionsAreSafe() {
+  @Test internal func invalidOrClearedSelectionsAreSafe() {
     var navigation = SampleNavigation()
     navigation.selectReminder("book")
     navigation.selectList("missing")
@@ -63,7 +63,7 @@ struct ArxTests {
     #expect(navigation.selectedList == nil)
   }
 
-  @Test func reselectingCurrentListKeepsReminderSelection() {
+  @Test internal func reselectingCurrentListKeepsReminderSelection() {
     var navigation = SampleNavigation()
     navigation.selectReminder("book")
     navigation.selectList("inbox")
@@ -72,7 +72,7 @@ struct ArxTests {
     #expect(navigation.selectedReminder == nil)
   }
 
-  @Test func emptyCollectionHasSafeEmptySelections() {
+  @Test internal func emptyCollectionHasSafeEmptySelections() {
     var navigation = SampleNavigation(lists: [])
     #expect(navigation.lists.isEmpty)
     #expect(navigation.selectedList == nil)
@@ -83,8 +83,8 @@ struct ArxTests {
   }
 }
 
-@MainActor struct BridgePanelTests {
-  @Test func fixtureLaunchDoesNotRequestRealPermission() {
+@MainActor internal struct BridgePanelTests {
+  @Test internal func fixtureLaunchDoesNotRequestRealPermission() {
     let model = BridgeViewModel(fixture: true)
     #expect(model.fixture)
     #expect(model.connected)
@@ -95,7 +95,7 @@ struct ArxTests {
     #expect(model.rights.lists.isEmpty)
     #expect(!model.rights.read && !model.rights.manage && !model.rights.delete)
   }
-  @Test func invalidOriginDoesNotStartOrGrantAccess() {
+  @Test internal func invalidOriginDoesNotStartOrGrantAccess() {
     let model = BridgeViewModel(fixture: true)
     model.origin = "http://not-https.example"
     model.start()
@@ -103,7 +103,7 @@ struct ArxTests {
     #expect(!model.sharing.running)
     #expect(model.clients.isEmpty)
   }
-  @Test func stopClearsSecretsAndClients() throws {
+  @Test internal func stopClearsSecretsAndClients() throws {
     let model = BridgeViewModel(fixture: true)
     try model.sharing.start()
     model.pair()
@@ -116,7 +116,7 @@ struct ArxTests {
   }
 }
 
-@MainActor struct BridgeRestartTests {
+@MainActor internal struct BridgeRestartTests {
   private func waitUntil(_ condition: () -> Bool) async throws {
     for _ in 0..<100 {
       if condition() { return }
@@ -124,7 +124,7 @@ struct ArxTests {
     }
     try #require(condition(), "Fixture listener did not settle")
   }
-  @Test func stopWhileStartingBlocksReplacementUntilTaskFinishes() async throws {
+  @Test internal func stopWhileStartingBlocksReplacementUntilTaskFinishes() async throws {
     let model = BridgeViewModel(fixture: true)
     model.origin = "https://bridge.example.com"
     model.port = String(Int.random(in: 20000...60000))
@@ -150,7 +150,7 @@ struct ArxTests {
     model.stop()
     try await waitUntil { !model.stopping }
   }
-  @Test func repeatedRestartRevokesOldCredentialsAndClearsStopping() async throws {
+  @Test internal func repeatedRestartRevokesOldCredentialsAndClearsStopping() async throws {
     let model = BridgeViewModel(fixture: true)
     model.origin = "https://bridge.example.com"
     model.port = String(Int.random(in: 20000...60000))
@@ -188,8 +188,8 @@ struct ArxTests {
   }
 }
 
-@MainActor struct DraftGrantTests {
-  @Test func refreshDropsDeletedDraftIDsWithoutChangingExistingClientGrant() throws {
+@MainActor internal struct DraftGrantTests {
+  @Test internal func refreshDropsDeletedDraftIDsWithoutChangingExistingClientGrant() throws {
     let model = BridgeViewModel(fixture: true)
     let store = try #require(model.store as? FixtureStore)
     try model.sharing.start()

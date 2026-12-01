@@ -6,8 +6,8 @@ import Foundation
 // permission state or private provider is touched. The raw marker/JSON stream
 // and the exit status pass through unmodified. This mode is never reachable
 // from the production UI flow, and the app exits before any GUI.
-enum SectionsHelperFixtureProbe {
-  static func run() -> Int32 {
+internal enum SectionsHelperFixtureProbe {
+  internal static func run() -> Int32 {
     signal(SIGPIPE, SIG_IGN)
     guard let helper = Bundle.main.url(forAuxiliaryExecutable: "ArxSectionsWorker") else {
       return 65

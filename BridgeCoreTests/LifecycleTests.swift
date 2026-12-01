@@ -33,7 +33,7 @@ import Testing
   func remove(_ item: SharedReminder) throws { try fixture.remove(item) }
 }
 
-@MainActor struct LifecycleTests {
+@MainActor internal struct LifecycleTests {
   private func grant(_ controller: SharingController) throws -> String {
     var rights = ClientRights()
     rights.lists = ["inbox"]
@@ -41,7 +41,7 @@ import Testing
     rights.manage = true
     return try controller.pairClient(label: "Clock fixture", rights: rights).1
   }
-  @Test func pairingExpires() throws {
+  @Test internal func pairingExpires() throws {
     let clock = TestClock()
     let controller = SharingController(store: FixtureStore(), clock: clock.now)
     try controller.start()
@@ -49,7 +49,7 @@ import Testing
     clock.value.addTimeInterval(120)
     #expect(throws: BridgeFailure.denied) { try controller.exchange(secret) }
   }
-  @Test func idleSessionExpires() throws {
+  @Test internal func idleSessionExpires() throws {
     let clock = TestClock()
     let controller = SharingController(store: FixtureStore(), clock: clock.now)
     try controller.start()
@@ -57,7 +57,7 @@ import Testing
     clock.value.addTimeInterval(1800)
     #expect(throws: BridgeFailure.denied) { try controller.sessionState(token) }
   }
-  @Test func absoluteSessionExpiryDespiteActivity() throws {
+  @Test internal func absoluteSessionExpiryDespiteActivity() throws {
     let clock = TestClock()
     let controller = SharingController(store: FixtureStore(), clock: clock.now)
     try controller.start()
@@ -69,7 +69,7 @@ import Testing
     clock.value.addTimeInterval(400)
     #expect(throws: BridgeFailure.denied) { try controller.sessionState(token) }
   }
-  @Test func uncertainCreateNeverAutomaticallyRepeats() throws {
+  @Test internal func uncertainCreateNeverAutomaticallyRepeats() throws {
     let store = UncertainStore()
     let controller = SharingController(store: store)
     try controller.start()
@@ -86,7 +86,7 @@ import Testing
     }
     #expect(store.fixture.rows.count == before + 1)
   }
-  @Test func stopInvalidatesInFlightFetchAndAllClients() async throws {
+  @Test internal func stopInvalidatesInFlightFetchAndAllClients() async throws {
     let store = FixtureStore()
     let controller = SharingController(store: store)
     try controller.start()
@@ -98,7 +98,7 @@ import Testing
     try controller.start()
     #expect(throws: BridgeFailure.denied) { try controller.sessionState(token) }
   }
-  @Test func uncertainAndSuccessfulOperationsShareOneBound() throws {
+  @Test internal func uncertainAndSuccessfulOperationsShareOneBound() throws {
     let store = UncertainStore()
     let controller = SharingController(store: store)
     try controller.start()

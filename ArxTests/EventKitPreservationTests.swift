@@ -12,8 +12,8 @@ import Testing
 
 @testable import Arx
 
-@MainActor struct EventKitPreservationTests {
-  @Test func preparationRefusalIsExplicitAndDoesNotRunLaterWriteStep() throws {
+@MainActor internal struct EventKitPreservationTests {
+  @Test internal func preparationRefusalIsExplicitAndDoesNotRunLaterWriteStep() throws {
     var commits = 0
     do {
       let _: Int = try EventKitStore.precommit { throw BridgeFailure.conflict }
@@ -26,7 +26,7 @@ import Testing
     let prepared = try EventKitStore.precommit { 7 }
     #expect(prepared == 7)
   }
-  @Test func notesEditPreservesNativeDateComponents() throws {
+  @Test internal func notesEditPreservesNativeDateComponents() throws {
     let adapter = EventKitStore()
     // Detached, unsaved object only. No request for access or store fetch.
     let reminder = EKReminder(eventStore: EKEventStore())
@@ -55,7 +55,7 @@ import Testing
     #expect(reminder.dueDateComponents == savedDue)
   }
 
-  @Test func invalidRepeatDoesNotDirtyAnEarlierAlarmChange() throws {
+  @Test internal func invalidRepeatDoesNotDirtyAnEarlierAlarmChange() throws {
     let adapter = EventKitStore()
     let reminder = EKReminder(eventStore: EKEventStore())
     reminder.title = "Fixture"
@@ -75,7 +75,7 @@ import Testing
     #expect(reminder.alarms?.first?.relativeOffset == -900)
   }
 
-  @Test func notesEditPreservesExistingCompletionDate() throws {
+  @Test internal func notesEditPreservesExistingCompletionDate() throws {
     let adapter = EventKitStore()
     let reminder = EKReminder(eventStore: EKEventStore())
     reminder.title = "Completed fixture"
@@ -93,7 +93,7 @@ import Testing
     #expect(reminder.completionDate == completedAt)
   }
 
-  @Test func invalidStoredURLRejectsCompletionBeforeChangingObject() throws {
+  @Test internal func invalidStoredURLRejectsCompletionBeforeChangingObject() throws {
     let adapter = EventKitStore()
     let reminder = EKReminder(eventStore: EKEventStore())
     reminder.title = "URL fixture"
@@ -110,7 +110,7 @@ import Testing
     #expect(reminder.url?.absoluteString == "mailto:fixture@example.com")
   }
 
-  @Test func advancedCountRefusalDoesNotDirtyDetachedReminder() throws {
+  @Test internal func advancedCountRefusalDoesNotDirtyDetachedReminder() throws {
     let adapter = EventKitStore()
     for alarms in [true, false] {
       let reminder = EKReminder(eventStore: EKEventStore())
@@ -141,8 +141,8 @@ import Testing
 
 }
 
-@MainActor struct BasicFieldPreservationTests {
-  @Test func unchangedWireValuesDoNotAssignNativeBasicFields() throws {
+@MainActor internal struct BasicFieldPreservationTests {
+  @Test internal func unchangedWireValuesDoNotAssignNativeBasicFields() throws {
     let adapter = EventKitStore()
     let reminder = EKReminder(eventStore: EKEventStore())
     reminder.title = "Native title"
@@ -167,7 +167,7 @@ import Testing
     #expect(reminder.priority == 3)
     #expect(reminder.isCompleted)
   }
-  @Test func creationAndDeliberateBasicEditsStillAssignAndClear() throws {
+  @Test internal func creationAndDeliberateBasicEditsStillAssignAndClear() throws {
     let adapter = EventKitStore()
     let reminder = EKReminder(eventStore: EKEventStore())
     var fields = ReminderFields(title: "Created")

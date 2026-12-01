@@ -10,10 +10,10 @@
 import BridgeCore
 import Foundation
 
-nonisolated enum SectionsReader {
+nonisolated internal enum SectionsReader {
   /// Pure mapping, separately testable. `ids` are the reminders being served;
   /// rows for any other id are ignored, and an id answered twice is Unknown.
-  static func labels(from reply: SectionsReply, ids: [String]) -> [String: SectionLabel] {
+  internal static func labels(from reply: SectionsReply, ids: [String]) -> [String: SectionLabel] {
     // Both bindings must hold: the reply answers this request, and the app and
     // helper were built from the same attributed source snapshot.
     guard reply.state == "sections", reply.requestBound == true, reply.buildBound == true,
@@ -55,7 +55,7 @@ nonisolated enum SectionsReader {
     return result
   }
 
-  static func boundedName(_ value: String?) -> String? {
+  internal static func boundedName(_ value: String?) -> String? {
     guard let value, !value.isEmpty, value.utf8.count <= 256,
       !value.contains("\n"), !value.contains("\r")
     else { return nil }
@@ -64,20 +64,20 @@ nonisolated enum SectionsReader {
 
   /// True only for a build made from a clean tracked tree with attribution
   /// enabled. Any other build never starts the helper and serves Unknown.
-  static var buildAttributed: Bool {
+  internal static var buildAttributed: Bool {
     ARXSectionWorker.requiresAttribution()
       && SectionsBuildAttribution.lowercaseHex(ARXSectionWorker.sourceRevision(), count: 40)
       && SectionsBuildAttribution.lowercaseHex(ARXSectionWorker.sourceManifest(), count: 64)
   }
 
-  static let statusAttributed =
+  internal static let statusAttributed =
     "Sections: read-only. Names appear only for lists a client can read, or Unknown."
-  static let statusUnattributed =
+  internal static let statusUnattributed =
     "Sections: unavailable in this build (source not attributed). Clients see Unknown."
 
   /// One batch read of one list through the serial queue. Mapping runs on the caller's
   /// actor; only the wait is on the queue.
-  static func read(sourceID: String, listID: String, ids: [String]) async
+  internal static func read(sourceID: String, listID: String, ids: [String]) async
     -> [String: SectionLabel]
   {
     guard buildAttributed else {
