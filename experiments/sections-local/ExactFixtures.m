@@ -2,6 +2,13 @@
 #import "ExactReader.h"
 #include <stdio.h>
 
+// -Wobjc-messaging-id: an unqualified id is never messaged; NSObject protocol
+// checks go through id<NSObject>. A static type never changes which selector
+// runs or on which object.
+static BOOL equal(id a, id b) {
+    return [(id<NSObject>)a isEqual:b];
+}
+
 // Foundation-only objects. This binary does not link EventKit, load ReminderKit,
 // instantiate a store, inspect ivars, request permission or call native factories.
 @interface Node : NSObject
@@ -25,11 +32,15 @@
 @property(nonatomic) NSUInteger calls;
 @property(nonatomic) NSUInteger backingReads;
 @property(nonatomic) BOOL staleBacking;
-@property(nonatomic, strong) id mutateItem;
-@property(nonatomic, strong) id replacementList;
+@property(nonatomic, strong) Node *mutateItem;
+@property(nonatomic, strong) Node *replacementList;
 @end
 @implementation Node
+@synthesize source, sourceIdentifier, calendarIdentifier, calendarItemIdentifier, calendar;
 @synthesize fixturePrivateObject = _fixturePrivateObject;
+@synthesize fixtureStore, fixtureView, remObjectID, urlRepresentation, list, account, section;
+@synthesize displayName, throws, returnsError, returnsNoMembership, calls, backingReads;
+@synthesize staleBacking, mutateItem, replacementList;
 - (id)fixturePrivateObject {
     self.backingReads += 1;
     return self.staleBacking && self.backingReads > 1 ? nil : _fixturePrivateObject;
@@ -54,8 +65,10 @@
 }
 @end
 static Node *identity(NSString *entity, NSString *uuid) {
-    Node *n = [Node new]; n.remObjectID = [Node new];
-    [n.remObjectID setUrlRepresentation:[NSURL URLWithString:[NSString stringWithFormat:
+    Node *n = [Node new];
+    Node *remID = [Node new];
+    n.remObjectID = remID;
+    remID.urlRepresentation = [NSURL URLWithString:[NSString stringWithFormat:
         @"x-apple-reminderkit://%@/%@", entity, uuid]]];
     return n;
 }
@@ -66,27 +79,56 @@ static void expect(BOOL value, const char *name) {
 }
 int main(void) {
     @autoreleasepool {
-        NSDictionary *request = @{ @"sourceID": @"EK-account-only", @"listID": @"EK-list-not-private-UUID",
+        NSDictionary *request;
+        NSMutableDictionary *grant;
+        Node *source;
+        Node *calendar;
+        Node *reminder;
+        Node *account;
+        Node *list;
+        Node *item;
+        Node *section;
+        Node *view;
+        Node *store;
+        ARXExactSectionReader *reader;
+        NSDictionary *positive;
+        Node *otherSource;
+        Node *otherCalendar;
+        Node *otherList;
+        Node *sameListWrongAccount;
+        id saved;
+        NSDictionary *outsideList;
+        NSDictionary *wrongAccount;
+        NSDictionary *unnamed;
+        NSDictionary *tooLong;
+        NSDictionary *nilResult;
+        NSDictionary *errored;
+        NSDictionary *noMembership;
+        NSDictionary *failure;
+        NSDictionary *noneClean;
+        NSDictionary *withDomain;
+        NSMutableString *longName;
+        request = @{ @"sourceID": @"EK-account-only", @"listID": @"EK-list-not-private-UUID",
                                     @"reminderID": @"EK-item-not-private-UUID", @"expectedSection": @"Scratch section" };
-        NSMutableDictionary *grant = [request mutableCopy]; grant[@"read"] = @YES;
-        Node *source = [Node new]; source.sourceIdentifier = request[@"sourceID"];
-        Node *calendar = [Node new]; calendar.source = source; calendar.calendarIdentifier = request[@"listID"];
-        Node *reminder = [Node new]; reminder.calendar = calendar; reminder.calendarItemIdentifier = request[@"reminderID"];
-        Node *account = identity(@"REMCDAccount", @"00000000-0000-0000-0000-000000000001");
-        Node *list = identity(@"REMCDList", @"00000000-0000-0000-0000-000000000002"); list.account = account;
-        Node *item = identity(@"REMCDReminder", @"00000000-0000-0000-0000-000000000003"); item.list = list; item.account = account;
-        Node *section = identity(@"REMCDListSection", @"00000000-0000-0000-0000-000000000004"); section.list = list; section.displayName = @"Scratch section";
-        Node *view = [Node new]; view.section = section;
-        Node *store = [Node new]; store.fixtureView = view; item.fixtureStore = store;
+        grant = [request mutableCopy]; grant[@"read"] = @YES;
+        source = [Node new]; source.sourceIdentifier = request[@"sourceID"];
+        calendar = [Node new]; calendar.source = source; calendar.calendarIdentifier = request[@"listID"];
+        reminder = [Node new]; reminder.calendar = calendar; reminder.calendarItemIdentifier = request[@"reminderID"];
+        account = identity(@"REMCDAccount", @"00000000-0000-0000-0000-000000000001");
+        list = identity(@"REMCDList", @"00000000-0000-0000-0000-000000000002"); list.account = account;
+        item = identity(@"REMCDReminder", @"00000000-0000-0000-0000-000000000003"); item.list = list; item.account = account;
+        section = identity(@"REMCDListSection", @"00000000-0000-0000-0000-000000000004"); section.list = list; section.displayName = @"Scratch section";
+        view = [Node new]; view.section = section;
+        store = [Node new]; store.fixtureView = view; item.fixtureStore = store;
         calendar.fixturePrivateObject = list; reminder.fixturePrivateObject = item;
-        ARXExactSectionReader *reader = [ARXExactSectionReader new];
+        reader = [ARXExactSectionReader new];
 #define READ() [reader readRequest:request grant:grant calendar:calendar reminder:reminder]
 #define UNKNOWN(label) do { NSUInteger before = view.calls; NSDictionary *r = READ(); \
-    expect([r[@"state"] isEqual:@"unknown"], label); expect(view.calls == before, "no membership before binding"); } while (0)
-        NSDictionary *positive = READ();
-        expect([positive[@"state"] isEqual:@"section"], "exact-object binding accepts different namespaces");
+    expect(equal(r[@"state"], @"unknown"), label); expect(view.calls == before, "no membership before binding"); } while (0)
+        positive = READ();
+        expect(equal(positive[@"state"], @"section"), "exact-object binding accepts different namespaces");
         expect(view.calls == 1, "one bounded membership fetch");
-        expect(positive.count == 5 && !positive[@"sourceID"] && !positive[@"accountID"] && !positive[@"sectionID"] && [positive[@"sectionMatched"] isEqual:@YES] && [positive[@"expectedSection"] isEqual:@"Scratch section"] && [positive[@"actualSection"] isEqual:@"Scratch section"], "fixed sanitized fields plus approved names");
+        expect(positive.count == 5 && !positive[@"sourceID"] && !positive[@"accountID"] && !positive[@"sectionID"] && equal(positive[@"sectionMatched"], @YES) && equal(positive[@"expectedSection"], @"Scratch section") && equal(positive[@"actualSection"], @"Scratch section"), "fixed sanitized fields plus approved names");
         for (NSString *key in @[@"sourceID", @"listID", @"reminderID", @"read"]) {
             id original = grant[key];
             for (id bad in @[[NSNull null], @NO, @"wrong", @42, @[]]) {
@@ -102,107 +144,107 @@ int main(void) {
             }
             [target setValue:original forKey:key];
         }
-        Node *otherSource = [Node new]; otherSource.sourceIdentifier = @"other-account";
-        Node *otherCalendar = [Node new]; otherCalendar.source = otherSource; otherCalendar.calendarIdentifier = request[@"listID"];
+        otherSource = [Node new]; otherSource.sourceIdentifier = @"other-account";
+        otherCalendar = [Node new]; otherCalendar.source = otherSource; otherCalendar.calendarIdentifier = request[@"listID"];
         reminder.calendar = otherCalendar; UNKNOWN("same list id wrong EventKit account"); reminder.calendar = calendar;
         calendar.fixturePrivateObject = nil; UNKNOWN("missing exact list backing"); calendar.fixturePrivateObject = list;
         reminder.fixturePrivateObject = nil; UNKNOWN("missing exact reminder backing"); reminder.fixturePrivateObject = item;
-        Node *otherList = identity(@"REMCDList", @"00000000-0000-0000-0000-000000000005"); otherList.account = account;
+        otherList = identity(@"REMCDList", @"00000000-0000-0000-0000-000000000005"); otherList.account = account;
         item.list = otherList; UNKNOWN("wrong private parent"); item.list = list;
-        Node *sameListWrongAccount = identity(@"REMCDList", @"00000000-0000-0000-0000-000000000002");
+        sameListWrongAccount = identity(@"REMCDList", @"00000000-0000-0000-0000-000000000002");
         sameListWrongAccount.account = identity(@"REMCDAccount", @"00000000-0000-0000-0000-000000000006");
         item.list = sameListWrongAccount; UNKNOWN("same list id wrong private account"); item.list = list;
         item.account = sameListWrongAccount.account; UNKNOWN("reminder account mismatch"); item.account = account;
-        id saved = list.account; list.account = nil; UNKNOWN("absent account binding"); list.account = saved;
+        saved = list.account; list.account = nil; UNKNOWN("absent account binding"); list.account = saved;
         saved = item.remObjectID;
         item.remObjectID = identity(@"REMCDList", @"00000000-0000-0000-0000-000000000003").remObjectID;
         UNKNOWN("wrong private entity"); item.remObjectID = saved;
         calendar.backingReads = 0; calendar.staleBacking = YES;
         UNKNOWN("stale exact backing before membership"); calendar.staleBacking = NO;
         view.mutateItem = item; view.replacementList = otherList;
-        expect([READ()[@"state"] isEqual:@"unknown"], "parent changes during membership read");
+        expect(equal(READ()[@"state"], @"unknown"), "parent changes during membership read");
         view.mutateItem = nil; item.list = list;
         saved = item.fixtureStore; item.fixtureStore = nil; UNKNOWN("no store fallback"); item.fixtureStore = saved;
         store.fixtureView = [NSObject new]; UNKNOWN("missing membership selector");
         store.fixtureView = [WrongABI new]; UNKNOWN("wrong membership ABI"); store.fixtureView = view;
         section.list = otherList;
-        NSDictionary *outsideList = READ();
-        expect([outsideList[@"state"] isEqual:@"unknown"] && [outsideList[@"reason"] isEqual:@"membership_section_identity"],
+        outsideList = READ();
+        expect(equal(outsideList[@"state"], @"unknown") && equal(outsideList[@"reason"], @"membership_section_identity"),
             "section outside exact list; site named");
         section.list = list; section.displayName = @"Scratch section";
         section.list = sameListWrongAccount;
-        NSDictionary *wrongAccount = READ();
-        expect([wrongAccount[@"state"] isEqual:@"unknown"] && [wrongAccount[@"reason"] isEqual:@"membership_section_identity"],
+        wrongAccount = READ();
+        expect(equal(wrongAccount[@"state"], @"unknown") && equal(wrongAccount[@"reason"], @"membership_section_identity"),
             "section wrong account; site named");
         section.list = list; section.displayName = @"Scratch section";
         section.displayName = @"wrong section";
-        expect([READ()[@"sectionMatched"] isEqual:@NO], "section mismatch is not success");
+        expect(equal(READ()[@"sectionMatched"], @NO), "section mismatch is not success");
         section.displayName = nil;
-        NSDictionary *unnamed = READ();
-        expect([unnamed[@"state"] isEqual:@"unknown"] && [unnamed[@"reason"] isEqual:@"membership_unnamed"],
+        unnamed = READ();
+        expect(equal(unnamed[@"state"], @"unknown") && equal(unnamed[@"reason"], @"membership_unnamed"),
             "unnamed section never positive; site named");
         section.displayName = @"Scratch section";
         // Section names are bounded in UTF-8 bytes, as the parent does: 150 two-byte
         // characters (300 bytes) are refused, 128 of them (256 bytes) are accepted.
         section.displayName = [@"" stringByPaddingToLength:150 withString:@"\u00e9" startingAtIndex:0];
-        NSDictionary *tooLong = READ();
-        expect([tooLong[@"state"] isEqual:@"unknown"] && [tooLong[@"reason"] isEqual:@"membership_unnamed"],
+        tooLong = READ();
+        expect(equal(tooLong[@"state"], @"unknown") && equal(tooLong[@"reason"], @"membership_unnamed"),
             "section name over 256 UTF-8 bytes is refused as unnamed");
         section.displayName = [@"" stringByPaddingToLength:128 withString:@"\u00e9" startingAtIndex:0];
-        expect([READ()[@"state"] isEqual:@"section"], "section name of exactly 256 UTF-8 bytes is accepted");
+        expect(equal(READ()[@"state"], @"section"), "section name of exactly 256 UTF-8 bytes is accepted");
         section.displayName = @"Scratch section";
         view.section = nil;
-        NSDictionary *nilResult = READ();
-        expect([nilResult[@"state"] isEqual:@"unknown"] && [nilResult[@"reason"] isEqual:@"membership_nil_no_error"],
+        nilResult = READ();
+        expect(equal(nilResult[@"state"], @"unknown") && equal(nilResult[@"reason"], @"membership_nil_no_error"),
             "nil never none; site named");
         view.section = section;
-        view.returnsError = YES; NSDictionary *errored = READ();
-        expect([errored[@"state"] isEqual:@"unknown"] && [errored[@"reason"] isEqual:@"membership_error"] && [errored[@"errorDomain"] isEqual:@"other"] && [errored[@"errorCode"] isEqual:@1], "error never positive; site named, structured detail only"); view.returnsError = NO;
-        view.returnsNoMembership = YES; NSDictionary *noMembership = READ();
-        expect([noMembership[@"state"] isEqual:@"no_section"] && [noMembership[@"reason"] isEqual:@"membership_none_3009"],
+        view.returnsError = YES; errored = READ();
+        expect(equal(errored[@"state"], @"unknown") && equal(errored[@"reason"], @"membership_error") && equal(errored[@"errorDomain"], @"other") && equal(errored[@"errorCode"], @1), "error never positive; site named, structured detail only"); view.returnsError = NO;
+        view.returnsNoMembership = YES; noMembership = READ();
+        expect(equal(noMembership[@"state"], @"no_section") && equal(noMembership[@"reason"], @"membership_none_3009"),
             "provider -3009 is a confirmed no-section; site named");
         expect(noMembership.count == 2, "no-section carries state and reason only"); view.returnsNoMembership = NO;
-        view.throws = YES; NSDictionary *failure = READ();
-        expect([failure[@"reason"] isEqual:@"private_api_exception"] && failure.count == 3 && [failure[@"exceptionName"] isEqual:@"other"], "exception sanitized");
+        view.throws = YES; failure = READ();
+        expect(equal(failure[@"reason"], @"private_api_exception") && failure.count == 3 && equal(failure[@"exceptionName"], @"other"), "exception sanitized");
         expect(![[failure description] containsString:@"PRIVATE-SENSITIVE"], "no exception disclosure"); view.throws = NO;
-        expect([READ()[@"state"] isEqual:@"section"], "fresh read recovers after exception");
+        expect(equal(READ()[@"state"], @"section"), "fresh read recovers after exception");
         for (NSString *reason in @[@"denied", @"identity_unverified", @"membership_unverified", @"membership_nil_no_error",
                                    @"membership_error", @"membership_section_identity",
                                    @"membership_unnamed", @"private_api_exception", @"store_unavailable",
                                    @"view_init_unavailable", @"fetch_selector_unavailable", @"id_construction_unavailable"]) {
             NSDictionary *r = ARXSectionDiagnostic(@{@"state": @"unknown", @"reason": reason, @"private": @"PRIVATE-SENSITIVE"});
-            expect([r[@"reason"] isEqual:reason] && r.count == 3, "fixed refusal preserved");
+            expect(equal(r[@"reason"], reason) && r.count == 3, "fixed refusal preserved");
             expect(![[r description] containsString:@"PRIVATE-SENSITIVE"], "diagnostic excludes private fields");
         }
-        expect([ARXSectionDiagnostic(@{@"state": @"unknown", @"reason": @"unavailable"})[@"reason"] isEqual:@"membership_api_unavailable"], "API absence distinct");
-        NSDictionary *noneClean = ARXSectionDiagnostic(@{@"state": @"no_section", @"reason": @"membership_none_3009", @"private": @"PRIVATE-SENSITIVE"});
-        expect([noneClean[@"state"] isEqual:@"no_section"] && [noneClean[@"reason"] isEqual:@"membership_none_3009"] && noneClean.count == 3,
+        expect(equal(ARXSectionDiagnostic(@{@"state": @"unknown", @"reason": @"unavailable"})[@"reason"], @"membership_api_unavailable"), "API absence distinct");
+        noneClean = ARXSectionDiagnostic(@{@"state": @"no_section", @"reason": @"membership_none_3009", @"private": @"PRIVATE-SENSITIVE"});
+        expect(equal(noneClean[@"state"], @"no_section") && equal(noneClean[@"reason"], @"membership_none_3009") && noneClean.count == 3,
             "no-section diagnostic preserved with fixed fields");
         expect(![[noneClean description] containsString:@"PRIVATE-SENSITIVE"], "no-section excludes private fields");
-        expect([ARXSectionDiagnostic(@{@"state": @"no_section", @"reason": @"PRIVATE-SENSITIVE"})[@"reason"] isEqual:@"worker_unavailable"],
+        expect(equal(ARXSectionDiagnostic(@{@"state": @"no_section", @"reason": @"PRIVATE-SENSITIVE"})[@"reason"], @"worker_unavailable"),
             "untrusted no-section reason refused");
-        expect([ARXSectionDiagnostic(@{@"state": @"section", @"sectionMatched": @NO})[@"reason"] isEqual:@"section_name_mismatch"], "mismatch distinct");
-        expect([ARXSectionDiagnostic(positive)[@"sectionMatched"] isEqual:@YES], "positive preserved");
+        expect(equal(ARXSectionDiagnostic(@{@"state": @"section", @"sectionMatched": @NO})[@"reason"], @"section_name_mismatch"), "mismatch distinct");
+        expect(equal(ARXSectionDiagnostic(positive)[@"sectionMatched"], @YES), "positive preserved");
         expect(ARXSectionDiagnostic(positive).count == 5, "bounded names preserved");
         for (NSString *sub in @[@"identity_list_unverified", @"identity_source_unverified", @"identity_title_unverified"]) {
-            expect([ARXSectionDiagnostic(@{@"state": @"unknown", @"reason": sub})[@"reason"] isEqual:sub], "identity sub-reason preserved");
+            expect(equal(ARXSectionDiagnostic(@{@"state": @"unknown", @"reason": sub})[@"reason"], sub), "identity sub-reason preserved");
         }
-        NSDictionary *withDomain = ARXSectionDiagnostic(@{@"state": @"unknown", @"reason": @"membership_error",
+        withDomain = ARXSectionDiagnostic(@{@"state": @"unknown", @"reason": @"membership_error",
             @"errorDomain": @"EKErrorDomain", @"errorCode": @42});
-        expect([withDomain[@"errorDomain"] isEqual:@"EKErrorDomain"] && [withDomain[@"errorCode"] isEqual:@42], "allowlisted domain and code preserved");
+        expect(equal(withDomain[@"errorDomain"], @"EKErrorDomain") && equal(withDomain[@"errorCode"], @42), "allowlisted domain and code preserved");
         expect(ARXSectionDiagnostic(@{@"state": @"unknown", @"reason": @"membership_error",
             @"errorDomain": @"PRIVATE-SENSITIVE", @"errorCode": @1})[@"errorDomain"] == nil, "unrecognized domain dropped");
         expect(ARXSectionDiagnostic(@{@"state": @"unknown", @"reason": @"private_api_exception",
             @"exceptionName": @"PRIVATE-SENSITIVE"})[@"exceptionName"] == nil, "unrecognized exception dropped");
         expect(ARXSectionDiagnostic(@{@"state": @"section", @"sectionMatched": @YES,
             @"expectedSection": @"EXP"})[@"actualSection"] == nil, "partial names dropped");
-        NSMutableString *longName = [NSMutableString stringWithCapacity:300];
+        longName = [NSMutableString stringWithCapacity:300];
         for (int i = 0; i < 257; i++) [longName appendString:@"x"];
         expect(ARXSectionDiagnostic(@{@"state": @"section", @"sectionMatched": @YES,
             @"expectedSection": longName, @"actualSection": @"EXP"})[@"expectedSection"] == nil, "oversized names dropped");
         for (id bad in @[@{}, @{@"state": @"unknown", @"reason": @"PRIVATE-SENSITIVE"}, @{@"state": @"section", @"sectionMatched": @"PRIVATE-SENSITIVE"}]) {
             NSDictionary *r = ARXSectionDiagnostic(bad);
-            expect([r[@"reason"] isEqual:@"worker_unavailable"], "malformed diagnostic refused");
+            expect(equal(r[@"reason"], @"worker_unavailable"), "malformed diagnostic refused");
             expect(![[r description] containsString:@"PRIVATE-SENSITIVE"], "untrusted reason not echoed");
         }
         printf("Exact binding synthetic assertions: %lu PASS\n", (unsigned long)assertions);

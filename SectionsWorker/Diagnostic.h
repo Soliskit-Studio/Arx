@@ -1,21 +1,32 @@
 #import <Foundation/Foundation.h>
 
+// -Wobjc-messaging-id: an unqualified id is never messaged; NSObject protocol
+// checks go through id<NSObject>. A static type never changes which selector
+// runs or on which object.
+static inline BOOL ARXDiagnosticEqual(id a, id b) {
+    return [(id<NSObject>)a isEqual:b];
+}
+static inline BOOL ARXDiagnosticIsKind(id value, Class type) {
+    return [(id<NSObject>)value isKindOfClass:type];
+}
+
 // Fixed final fields only. Unknown or malformed results cannot carry private text.
 static inline NSDictionary *ARXSectionDiagnostic(NSDictionary *result) {
+    NSString *reason;
     if ([result isKindOfClass:NSDictionary.class]) {
         // Batch name-reporting result: bounded plain-text name, no match
         // boolean, no expected value. Fixed fields only.
-        if ([result[@"state"] isEqual:@"section"] &&
-            [result[@"reason"] isEqual:@"exact_object_name"]) {
+        if (ARXDiagnosticEqual(result[@"state"], @"section") &&
+            ARXDiagnosticEqual(result[@"reason"], @"exact_object_name")) {
             NSString *named = result[@"actualSection"];
             if ([named isKindOfClass:NSString.class] && named.length > 0 && named.length <= 256)
                 return @{ @"state": @"section", @"reason": @"exact_object_name",
                     @"actualSection": named };
             return @{ @"state": @"unknown", @"reason": @"membership_unnamed" };
         }
-        if ([result[@"state"] isEqual:@"section"] &&
-            [result[@"sectionMatched"] isKindOfClass:NSNumber.class]) {
-            BOOL match = [result[@"sectionMatched"] isEqual:@YES];
+        if (ARXDiagnosticEqual(result[@"state"], @"section") &&
+            ARXDiagnosticIsKind(result[@"sectionMatched"], NSNumber.class)) {
+            BOOL match = ARXDiagnosticEqual(result[@"sectionMatched"], @YES);
             NSMutableDictionary *clean = [@{ @"state": match ? @"section" : @"unknown",
                 @"reason": match ? @"exact_object_candidate" : @"section_name_mismatch",
                 @"sectionMatched": @(match) } mutableCopy];
@@ -31,14 +42,14 @@ static inline NSDictionary *ARXSectionDiagnostic(NSDictionary *result) {
             }
             return clean;
         }
-        NSString *reason = result[@"reason"];
+        reason = result[@"reason"];
         // Confirmed no-section positive: fixed fields only, never private text.
-        if ([result[@"state"] isEqual:@"no_section"] &&
-            [result[@"reason"] isEqual:@"membership_none_3009"]) {
+        if (ARXDiagnosticEqual(result[@"state"], @"no_section") &&
+            ARXDiagnosticEqual(result[@"reason"], @"membership_none_3009")) {
             return @{ @"state": @"no_section", @"reason": @"membership_none_3009",
                 @"sectionMatched": @NO };
         }
-        if ([result[@"state"] isEqual:@"unknown"] && [reason isKindOfClass:NSString.class]) {
+        if (ARXDiagnosticEqual(result[@"state"], @"unknown") && [reason isKindOfClass:NSString.class]) {
             if ([reason isEqual:@"unavailable"]) reason = @"membership_api_unavailable";
             if ([@[@"denied", @"identity_unverified", @"identity_list_unverified",
                    @"identity_source_unverified", @"identity_title_unverified",
@@ -47,6 +58,7 @@ static inline NSDictionary *ARXSectionDiagnostic(NSDictionary *result) {
                    @"store_unavailable", @"view_init_unavailable",
                    @"fetch_selector_unavailable", @"id_construction_unavailable",
                    @"private_api_exception"] containsObject:reason]) {
+                NSString *exception;
                 NSMutableDictionary *clean =
                     [@{ @"state": @"unknown", @"reason": reason, @"sectionMatched": @NO } mutableCopy];
                 // Structured error detail only: allowlisted domain/exception
@@ -54,11 +66,12 @@ static inline NSDictionary *ARXSectionDiagnostic(NSDictionary *result) {
                 NSString *domain = result[@"errorDomain"];
                 if (domain != nil &&
                     [@[@"EKErrorDomain", @"NSCocoaErrorDomain", @"other"] containsObject:domain]) {
+                    NSNumber *code;
                     clean[@"errorDomain"] = domain;
-                    NSNumber *code = result[@"errorCode"];
+                    code = result[@"errorCode"];
                     if ([code isKindOfClass:NSNumber.class]) clean[@"errorCode"] = code;
                 }
-                NSString *exception = result[@"exceptionName"];
+                exception = result[@"exceptionName"];
                 if (exception != nil &&
                     [@[@"NSInvalidArgumentException", @"NSInternalInconsistencyException",
                        @"NSRangeException", @"NSGenericException", @"other"] containsObject:exception])

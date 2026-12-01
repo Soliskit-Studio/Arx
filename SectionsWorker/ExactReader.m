@@ -10,6 +10,23 @@
 #import <EventKit/EventKit.h>
 #endif
 
+// -Wobjc-messaging-id: an unqualified id is never messaged. NSObject protocol
+// checks go through id<NSObject>; anything else narrows to a class verified
+// first. A static type never changes which selector runs or on which object.
+static BOOL isKind(id value, Class type) {
+    return [(id<NSObject>)value isKindOfClass:type];
+}
+static BOOL equal(id a, id b) {
+    return [(id<NSObject>)a isEqual:b];
+}
+// -Wcast-function-type-strict: objc_msgSend is declared as void (void), so a
+// direct cast to the call's signature casts one function type to another. The
+// (void *) intermediate is the POSIX dlsym route and never casts between
+// function types; the call itself is unchanged.
+typedef id (*ARXMessage0)(id, SEL);
+typedef id (*ARXMessage2)(id, SEL, id, id);
+typedef id (*ARXMessageError)(id, SEL, id, NSError **);
+
 // Same fixed-marker discipline as Worker.m: raw complete lines, in program
 // order, before the result; reached-only semantics; lost writes are ignored.
 static void marker(NSString *operation, BOOL after) {
@@ -37,7 +54,10 @@ static NSDictionary *unknown(NSString *reason) {
     return @{ @"state": @"unknown", @"reason": reason };
 }
 static NSString *text(id value) {
-    return [value isKindOfClass:NSString.class] && [value length] > 0 && [value length] <= 256 ? value : nil;
+    NSString *string;
+    if (!isKind(value, NSString.class)) return nil;
+    string = (NSString *)value;
+    return [string length] > 0 && [string length] <= 256 ? string : nil;
 }
 // A section name is shown by the parent, which bounds it in UTF-8 bytes.
 // Measure it the same way here so the helper never accepts a name the parent
@@ -48,9 +68,11 @@ static NSString *nameText(id value) {
 }
 static BOOL objectMethod(id object, NSString *name, NSUInteger count, BOOL errorOut) {
     Method method = class_getInstanceMethod(object_getClass(object), NSSelectorFromString(name));
+    char *type;
+    BOOL valid;
     if (!method || method_getNumberOfArguments(method) != count + 2) return NO;
-    char *type = method_copyReturnType(method);
-    BOOL valid = type && strcmp(type, "@") == 0;
+    type = method_copyReturnType(method);
+    valid = type && strcmp(type, "@") == 0;
     free(type);
     for (NSUInteger i = 0; i < count; ++i) {
         type = method_copyArgumentType(method, (unsigned)i + 2);
@@ -60,11 +82,14 @@ static BOOL objectMethod(id object, NSString *name, NSUInteger count, BOOL error
     return valid;
 }
 static id get(id object, NSString *name) {
+    ARXMessage0 send = (ARXMessage0)(void *)objc_msgSend;
     if (!object || !objectMethod(object, name, 0, NO)) return nil;
-    return ((id (*)(id, SEL))objc_msgSend)(object, NSSelectorFromString(name));
+    return send(object, NSSelectorFromString(name));
 }
 static BOOL exactText(id a, id b) {
-    return text(a) && text(b) && [a isEqual:b];
+    NSString *textA = text(a);
+    NSString *textB = text(b);
+    return textA && textB && [textA isEqual:textB];
 }
 static BOOL eventKitBound(id calendar, id reminder, NSDictionary *request) {
     id parent = get(reminder, @"calendar");
@@ -77,11 +102,16 @@ static BOOL eventKitBound(id calendar, id reminder, NSDictionary *request) {
 static NSString *identifier(id object, NSString *entity) {
     id identifier = get(object, @"remObjectID");
     id url = get(identifier, @"urlRepresentation");
-    if (![url isKindOfClass:NSURL.class]) return nil;
-    NSString *value = [url absoluteString];
-    NSString *prefix = [NSString stringWithFormat:@"x-apple-reminderkit://%@/", entity];
+    NSURL *urlValue;
+    NSString *value;
+    NSString *prefix;
+    NSString *uuid;
+    if (!isKind(url, NSURL.class)) return nil;
+    urlValue = (NSURL *)url;
+    value = [urlValue absoluteString];
+    prefix = [NSString stringWithFormat:@"x-apple-reminderkit://%@/", entity];
     if (![value hasPrefix:prefix] || value.length > 100) return nil;
-    NSString *uuid = [value substringFromIndex:prefix.length];
+    uuid = [value substringFromIndex:prefix.length];
     return arx_uuid(uuid.UTF8String) ? value : nil;
 }
 static id backing(id object, NSString *className) {
@@ -91,14 +121,18 @@ static id backing(id object, NSString *className) {
     return get(object, @"fixturePrivateObject");
 #else
     id frozen = get(object, @"backingObject");
+    Ivar ivar;
+    const char *type;
+    id value;
+    Class expected;
     if (!frozen) return nil;
-    Ivar ivar = class_getInstanceVariable(object_getClass(frozen), "_remObject");
-    const char *type = ivar ? ivar_getTypeEncoding(ivar) : NULL;
+    ivar = class_getInstanceVariable(object_getClass(frozen), "_remObject");
+    type = ivar ? ivar_getTypeEncoding(ivar) : NULL;
     // An ivar with this name but a primitive/struct encoding is NOT an object.
     if (!type || type[0] != '@') return nil;
-    id value = object_getIvar(frozen, ivar);
-    Class expected = NSClassFromString(className);
-    return expected && [value isKindOfClass:expected] ? value : nil;
+    value = object_getIvar(frozen, ivar);
+    expected = NSClassFromString(className);
+    return expected && isKind(value, expected) ? value : nil;
 #endif
 }
 static id storeFor(id reminder) {
@@ -108,10 +142,11 @@ static id storeFor(id reminder) {
     Ivar ivar = class_getInstanceVariable(object_getClass(reminder), "_store");
     const char *type = ivar ? ivar_getTypeEncoding(ivar) : NULL;
     id store = type && type[0] == '@' ? object_getIvar(reminder, ivar) : nil;
+    Class expected;
     // Both routes are observed upstream. Neither constructs a default store.
     if (!store) store = get(reminder, @"store");
-    Class expected = NSClassFromString(@"REMStore");
-    return expected && [store isKindOfClass:expected] ? store : nil;
+    expected = NSClassFromString(@"REMStore");
+    return expected && isKind(store, expected) ? store : nil;
 #endif
 }
 // Working-reference route (apple-reminders-mcp Sections.swift): a FRESH
@@ -121,10 +156,12 @@ static id freshStore(void) {
 #if defined(ARX_SECTION_READER_FIXTURES)
     return nil;
 #else
+    Class cls;
+    NSObject *allocated;
     if (!NSClassFromString(@"REMStore"))
         dlopen("/System/Library/PrivateFrameworks/ReminderKit.framework/ReminderKit", RTLD_LAZY);
-    Class cls = NSClassFromString(@"REMStore");
-    id allocated = cls ? [cls alloc] : nil;
+    cls = NSClassFromString(@"REMStore");
+    allocated = cls ? [cls alloc] : nil;
     if (!objectMethod(allocated, @"init", 0, NO)) return nil;
     return [allocated init];
 #endif
@@ -136,13 +173,17 @@ static id freshStore(void) {
 #if !defined(ARX_SECTION_READER_FIXTURES)
 static id constructedReminderID(NSString *itemID) {
     NSString *prefix = @"x-apple-reminderkit://REMCDReminder/";
+    NSUUID *uuid;
+    Class cls;
+    SEL sel;
+    ARXMessage2 send = (ARXMessage2)(void *)objc_msgSend;
     if (![itemID hasPrefix:prefix]) return nil;
-    NSUUID *uuid = [[NSUUID alloc] initWithUUIDString:[itemID substringFromIndex:prefix.length]];
+    uuid = [[NSUUID alloc] initWithUUIDString:[itemID substringFromIndex:prefix.length]];
     if (!uuid) return nil;
-    Class cls = NSClassFromString(@"REMObjectID");
-    SEL sel = NSSelectorFromString(@"objectIDWithUUID:entityName:");
+    cls = NSClassFromString(@"REMObjectID");
+    sel = NSSelectorFromString(@"objectIDWithUUID:entityName:");
     if (!cls || ![cls respondsToSelector:sel]) return nil;
-    return ((id (*)(id, SEL, id, id))objc_msgSend)(cls, sel, uuid, @"REMCDReminder");
+    return send(cls, sel, uuid, @"REMCDReminder");
 }
 #endif
 static id fetchID(id item, NSString *itemID) {
@@ -162,26 +203,50 @@ static id fetchID(id item, NSString *itemID) {
 - (NSDictionary *)readRequest:(NSDictionary *)request grant:(NSDictionary *)grant
                     calendar:(id)calendar reminder:(id)reminder {
     @try {
-        if (![request isKindOfClass:NSDictionary.class] || ![grant isKindOfClass:NSDictionary.class] ||
-            ![grant[@"read"] isKindOfClass:NSNumber.class] || ![grant[@"read"] isEqual:@YES])
+        id readGrant;
+        id list;
+        id item;
+        id parent;
+        NSString *listID;
+        NSString *itemID;
+        NSString *accountID;
+        id store;
+        id view = nil;
+#if !defined(ARX_SECTION_READER_FIXTURES)
+        Class cls;
+        NSObject *allocated;
+#endif
+        NSString *selector;
+        id reminderObjectID;
+        NSError *error = nil;
+        ARXMessageError send = (ARXMessageError)(void *)objc_msgSend;
+        id section;
+        NSString *sectionID;
+        id sectionParent;
+        NSString *actualName;
+        NSString *expected;
+        if (![request isKindOfClass:NSDictionary.class] || ![grant isKindOfClass:NSDictionary.class])
+            return unknown(@"denied");
+        readGrant = grant[@"read"];
+        if (!isKind(readGrant, NSNumber.class) || !equal(readGrant, @YES))
             return unknown(@"denied");
         for (NSString *key in @[@"sourceID", @"listID", @"reminderID"]) {
             if (!exactText(request[key], grant[key])) return unknown(@"denied");
         }
         marker(@"objects.bind", NO);
 #if !defined(ARX_SECTION_READER_FIXTURES)
-        if (![calendar isKindOfClass:EKCalendar.class] || ![reminder isKindOfClass:EKReminder.class])
+        if (!isKind(calendar, EKCalendar.class) || !isKind(reminder, EKReminder.class))
             return unknown(@"identity_unverified");
 #endif
         // Identity comes from these exact EventKit objects, never a constructed
         // UUID or an equality between unrelated EventKit/private namespaces.
         if (!eventKitBound(calendar, reminder, request)) return unknown(@"identity_unverified");
-        id list = backing(calendar, @"REMList");
-        id item = backing(reminder, @"REMReminder");
-        id parent = get(item, @"list");
-        NSString *listID = identifier(list, @"REMCDList");
-        NSString *itemID = identifier(item, @"REMCDReminder");
-        NSString *accountID = identifier(get(list, @"account"), @"REMCDAccount");
+        list = backing(calendar, @"REMList");
+        item = backing(reminder, @"REMReminder");
+        parent = get(item, @"list");
+        listID = identifier(list, @"REMCDList");
+        itemID = identifier(item, @"REMCDReminder");
+        accountID = identifier(get(list, @"account"), @"REMCDAccount");
         if (!listID || !itemID || !accountID ||
             !exactText(identifier(parent, @"REMCDList"), listID) ||
             !exactText(identifier(get(item, @"account"), @"REMCDAccount"), accountID) ||
@@ -197,25 +262,22 @@ static id fetchID(id item, NSString *itemID) {
         // and the single membership call. The after marker fires when the
         // call returns; it never proves the call completed a transaction.
         marker(@"membership.call", NO);
-        id store = freshStore();
+        store = freshStore();
         if (!store) store = storeFor(item);
         if (!store) return unknown(@"store_unavailable");
-        id view = nil;
 #if defined(ARX_SECTION_READER_FIXTURES)
         view = get(store, @"fixtureView");
 #else
-        Class cls = NSClassFromString(@"REMListSectionsDataView");
-        id allocated = cls ? [cls alloc] : nil;
+        cls = NSClassFromString(@"REMListSectionsDataView");
+        allocated = cls ? [cls alloc] : nil;
         if (!objectMethod(allocated, @"initWithStore:", 1, NO)) return unknown(@"view_init_unavailable");
-        view = [allocated initWithStore:store];
+        view = [(NSObject *)allocated initWithStore:store];
 #endif
-        NSString *selector = @"fetchListSectionWithReminderID:error:";
+        selector = @"fetchListSectionWithReminderID:error:";
         if (!objectMethod(view, selector, 2, YES)) return unknown(@"fetch_selector_unavailable");
-        id reminderObjectID = fetchID(item, itemID);
+        reminderObjectID = fetchID(item, itemID);
         if (!reminderObjectID) return unknown(@"id_construction_unavailable");
-        NSError *error = nil;
-        id section = ((id (*)(id, SEL, id, NSError **))objc_msgSend)(
-            view, NSSelectorFromString(selector), reminderObjectID, &error);
+        section = send(view, NSSelectorFromString(selector), reminderObjectID, &error);
         marker(@"membership.call", YES);
         // Working-reference semantics, narrowed by the lane's reviewed
         // discipline: an explicit provider -3009 (com.apple.reminderkit) is the
@@ -234,14 +296,14 @@ static id fetchID(id item, NSString *itemID) {
             !exactText(identifier(get(get(item, @"list"), @"account"), @"REMCDAccount"), accountID) ||
             !eventKitBound(calendar, reminder, request))
             return unknown(@"identity_unverified");
-        NSString *sectionID = identifier(section, @"REMCDListSection");
-        id sectionParent = get(section, @"list");
+        sectionID = identifier(section, @"REMCDListSection");
+        sectionParent = get(section, @"list");
         if (!sectionID || !exactText(identifier(sectionParent, @"REMCDList"), listID) ||
             !exactText(identifier(get(sectionParent, @"account"), @"REMCDAccount"), accountID))
             return unknown(@"membership_section_identity");
-        NSString *actualName = nameText([section valueForKey:@"displayName"]);
+        actualName = nameText([(NSObject *)section valueForKey:@"displayName"]);
         if (!actualName) return unknown(@"membership_unnamed");
-        NSString *expected = text(request[@"expectedSection"]);
+        expected = text(request[@"expectedSection"]);
         if (!expected)
             // Batch name-reporting mode: the identity and membership
             // verification above is unchanged; the bounded plain-text name is

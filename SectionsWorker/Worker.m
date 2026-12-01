@@ -15,9 +15,23 @@
 #include <string.h>
 #include <unistd.h>
 
+// -Wobjc-messaging-id: an unqualified id is never messaged; NSObject protocol
+// checks go through id<NSObject>. A static type never changes which selector
+// runs or on which object.
+static BOOL isKind(id value, Class type) {
+    return [(id<NSObject>)value isKindOfClass:type];
+}
+static BOOL equal(id a, id b) {
+    return [(id<NSObject>)a isEqual:b];
+}
+
+static void deadline(int number) __attribute__((noreturn));
 static void deadline(int number) { (void)number; _exit(124); }
 static BOOL text(id value) {
-    return [value isKindOfClass:NSString.class] && [value length] > 0 && [value length] <= 256;
+    NSString *string;
+    if (!isKind(value, NSString.class)) return NO;
+    string = (NSString *)value;
+    return [string length] > 0 && [string length] <= 256;
 }
 // Fixed before/after operation markers: each is one raw write of a complete
 // newline-terminated line, emitted in program order, always before the result
@@ -37,7 +51,7 @@ static void marker(NSString *operation, BOOL after) {
     }
 }
 static int writeData(NSData *data, int status) {
-    const unsigned char *p = data.bytes;
+    const unsigned char *p = (const unsigned char *)data.bytes;
     size_t remaining = data.length;
     while (remaining) {
         ssize_t count = write(STDOUT_FILENO, p, remaining);
@@ -51,6 +65,8 @@ static int writeData(NSData *data, int status) {
 // exchange; it grants no permission and is not a source/build identity.
 static NSString *requestNonce;
 static int output(NSDictionary *result, int status) {
+    NSData *data;
+    unsigned budget;
     if (requestNonce) {
         NSMutableDictionary *bound = [result mutableCopy];
         bound[@"requestNonce"] = requestNonce;
@@ -59,21 +75,21 @@ static int output(NSDictionary *result, int status) {
         result = bound;
     }
     marker(@"reply.encode", NO);
-    NSData *data = [NSJSONSerialization dataWithJSONObject:result options:NSJSONWritingSortedKeys error:NULL];
+    data = [NSJSONSerialization dataWithJSONObject:result options:NSJSONWritingSortedKeys error:NULL];
     if (!data) return 70;
     // reply.encode.after fires after serialization and BEFORE the write loop,
     // so the result JSON is always the trailing blob of the stream.
     marker(@"reply.encode", YES);
     // Labels are local selection data only. Section-read output is fixed and tiny.
-    unsigned budget = [result[@"state"] isEqual:@"labels"] ? 16384u :
-        ([result[@"state"] isEqual:@"sections"] ? 65536u : 2048u);
+    budget = equal(result[@"state"], @"labels") ? 16384u :
+        (equal(result[@"state"], @"sections") ? 65536u : 2048u);
     if (data.length > budget) {
         // A labels payload over the bound used to die here as a bare exit 70,
         // which the parent could only report as worker result unavailable.
         // Emit the fixed refusal instead so the stop names itself. The nested
         // refusal skips encode markers (already emitted above) so the marker
         // stream never carries a duplicate.
-        if ([result[@"state"] isEqual:@"sections"]) {
+        if (equal(result[@"state"], @"sections")) {
             NSData *fallback = [NSJSONSerialization dataWithJSONObject:
                 (requestNonce ? @{ @"state": @"unknown", @"reason": @"sections_too_large", @"requestNonce": requestNonce,
                     @"sourceRevision": ARX_SECTIONS_SOURCE_REVISION,
@@ -82,7 +98,7 @@ static int output(NSDictionary *result, int status) {
                 options:NSJSONWritingSortedKeys error:NULL];
             return fallback ? writeData(fallback, 77) : 70;
         }
-        if ([result[@"state"] isEqual:@"labels"]) {
+        if (equal(result[@"state"], @"labels")) {
             NSData *fallback = [NSJSONSerialization dataWithJSONObject:
                 (requestNonce ? @{ @"state": @"unknown", @"reason": @"labels_too_large", @"requestNonce": requestNonce,
                     @"sourceRevision": ARX_SECTIONS_SOURCE_REVISION,
@@ -124,21 +140,50 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
     alarm(10);
     @autoreleasepool {
         @try {
+            unsigned char bytes[4097];
+            size_t count = 0;
+            ssize_t n = 0;
+            id input;
+            id candidate;
+            NSUUID *nonce;
+            NSString *action;
+#if !defined(ARX_SECTION_READER_FIXTURES)
+            EKAuthorizationStatus statusValue;
+            EKEventStore *store;
+            NSArray<EKCalendar *> *calendars;
+            NSMutableArray *labelRows;
+            EKCalendar *calendar;
+            NSPredicate *predicate;
+            dispatch_semaphore_t done;
+            __block NSArray<EKReminder *> *rows = nil;
+            BOOL timedOut;
+            NSBundle *kit;
+            BOOL loaded;
+            NSMutableArray *results;
+            ARXExactSectionReader *reader;
+            NSString *rid;
+            NSDictionary *request;
+            NSDictionary *grant;
+            NSDictionary *result;
+            NSMutableDictionary *entry;
+            EKReminder *only;
+            EKCalendarItem *item;
+            NSDictionary *diagnostic;
+#endif
             marker(@"input.read", NO);
-            unsigned char bytes[4097]; size_t count = 0; ssize_t n = 0;
             while (count < sizeof(bytes) && (n = read(STDIN_FILENO, bytes + count, sizeof(bytes) - count)) > 0)
                 count += (size_t)n;
             if (n < 0 || count == 0 || count > 4096) return 64;
-            id input = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:bytes length:count] options:0 error:NULL];
-            if (![input isKindOfClass:NSDictionary.class] || !text(input[@"action"])) return 64;
+            input = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:bytes length:count] options:0 error:NULL];
+            if (!isKind(input, NSDictionary.class) || !text(input[@"action"])) return 64;
             if (input[@"requestNonce"]) {
-                id candidate = input[@"requestNonce"];
-                if (![candidate isKindOfClass:NSString.class]) return 64;
-                NSUUID *nonce = [[NSUUID alloc] initWithUUIDString:candidate];
+                candidate = input[@"requestNonce"];
+                if (!isKind(candidate, NSString.class)) return 64;
+                nonce = [[NSUUID alloc] initWithUUIDString:candidate];
                 if (!nonce || ![nonce.UUIDString isEqual:candidate]) return 64;
                 requestNonce = [candidate copy];
             }
-            NSString *action = input[@"action"];
+            action = input[@"action"];
             if (![@[@"labels", @"locate", @"read", @"sections"] containsObject:action]) return 64;
             if ([action isEqual:@"sections"]) {
                 // Batch read of one list: server-resolved list identity only.
@@ -152,7 +197,7 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
                 alarm(30);
             } else if (![action isEqual:@"labels"]) {
                 if (!text(input[@"sourceID"]) || !text(input[@"listID"]) ||
-                    ![input[@"scratchConfirmed"] isEqual:@"yes"]) return 64;
+                    !equal(input[@"scratchConfirmed"], @"yes")) return 64;
             }
             if ([action isEqual:@"read"]) {
                 for (NSString *key in @[@"sourceID", @"listID", @"reminderID", @"expectedSection"])
@@ -168,33 +213,33 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
                 return output(@{ @"state": @"unknown", @"reason": @"fixture_no_provider" }, 69);
             // No requestFullAccess, TCC prompt, service, new identity or entitlement.
             marker(@"permission.check", NO);
-            EKAuthorizationStatus status = [EKEventStore authorizationStatusForEntityType:EKEntityTypeReminder];
+            statusValue = [EKEventStore authorizationStatusForEntityType:EKEntityTypeReminder];
             marker(@"permission.check", YES);
-            if (status != EKAuthorizationStatusFullAccess)
+            if (statusValue != EKAuthorizationStatusFullAccess)
                 return output(@{ @"state": @"unknown", @"reason": @"existing_permission_unavailable",
-                    @"detail": permissionDetail(status) }, 77);
+                    @"detail": permissionDetail(statusValue) }, 77);
             marker(@"store.create", NO);
-            EKEventStore *store = [EKEventStore new];
+            store = [EKEventStore new];
             marker(@"store.create", YES);
             if ([action isEqual:@"labels"]) {
                 marker(@"lists.enumerate", NO);
-                NSArray<EKCalendar *> *calendars = [store calendarsForEntityType:EKEntityTypeReminder];
+                calendars = [store calendarsForEntityType:EKEntityTypeReminder];
                 marker(@"lists.enumerate", YES);
                 marker(@"labels.validate", NO);
                 if (calendars.count > 100) return refused(@"label_bound_exceeded");
-                NSMutableArray *rows = [NSMutableArray new];
-                for (EKCalendar *calendar in calendars) {
-                    if (!text(calendar.calendarIdentifier) || !text(calendar.source.sourceIdentifier) ||
-                        !text(calendar.title) || !text(calendar.source.title)) return refused(@"labels_unverified");
-                    [rows addObject:@{ @"id": calendar.calendarIdentifier, @"sourceID": calendar.source.sourceIdentifier,
-                        @"title": calendar.title, @"sourceTitle": calendar.source.title }];
+                labelRows = [NSMutableArray new];
+                for (EKCalendar *eachCalendar in calendars) {
+                    if (!text(eachCalendar.calendarIdentifier) || !text(eachCalendar.source.sourceIdentifier) ||
+                        !text(eachCalendar.title) || !text(eachCalendar.source.title)) return refused(@"labels_unverified");
+                    [labelRows addObject:@{ @"id": eachCalendar.calendarIdentifier, @"sourceID": eachCalendar.source.sourceIdentifier,
+                        @"title": eachCalendar.title, @"sourceTitle": eachCalendar.source.title }];
                 }
                 marker(@"labels.validate", YES);
-                return output(@{ @"state": @"labels", @"reason": @"local_selection_only", @"lists": rows }, 0);
+                return output(@{ @"state": @"labels", @"reason": @"local_selection_only", @"lists": labelRows }, 0);
             }
             if ([action isEqual:@"sections"]) {
                 marker(@"calendar.bind", NO);
-                EKCalendar *calendar = [store calendarWithIdentifier:input[@"listID"]];
+                calendar = [store calendarWithIdentifier:input[@"listID"]];
                 marker(@"calendar.bind", YES);
                 if (!calendar || !text(calendar.calendarIdentifier) ||
                     ![calendar.calendarIdentifier isEqual:input[@"listID"]])
@@ -203,15 +248,14 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
                     ![calendar.source.sourceIdentifier isEqual:input[@"sourceID"]])
                     return refused(@"identity_source_unverified");
                 marker(@"sections.enumerate", NO);
-                NSPredicate *predicate = [store predicateForRemindersInCalendars:@[calendar]];
+                predicate = [store predicateForRemindersInCalendars:@[calendar]];
                 if (!predicate) return refused(@"selection_unavailable");
-                dispatch_semaphore_t done = dispatch_semaphore_create(0);
-                __block NSArray<EKReminder *> *rows = nil;
+                done = dispatch_semaphore_create(0);
                 [store fetchRemindersMatchingPredicate:predicate completion:^(NSArray<EKReminder *> *found) {
                     rows = found;
                     dispatch_semaphore_signal(done);
                 }];
-                BOOL timedOut = dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC)) != 0;
+                timedOut = dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC)) != 0;
                 marker(@"sections.enumerate", YES);
                 if (timedOut) return refused(@"selection_timeout");
                 // A nil fetch is a failed read, never an empty list.
@@ -219,28 +263,28 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
                 // Whole-list bound: page via the bridge instead of relaxing.
                 if (rows.count > 200) return refused(@"sections_bound_exceeded");
                 marker(@"framework.load", NO);
-                NSBundle *kit = [NSBundle bundleWithPath:@"/System/Library/PrivateFrameworks/ReminderKit.framework"];
-                BOOL loaded = [kit load];
+                kit = [NSBundle bundleWithPath:@"/System/Library/PrivateFrameworks/ReminderKit.framework"];
+                loaded = [kit load];
                 marker(@"framework.load", YES);
                 if (!loaded) return refused(@"private_framework_unavailable");
                 // Per-reminder failure degrades to that reminder's Unknown;
                 // the batch itself never reports a section it did not verify.
                 marker(@"sections.read", NO);
-                NSMutableArray *results = [NSMutableArray new];
-                ARXExactSectionReader *reader = [ARXExactSectionReader new];
+                results = [NSMutableArray new];
+                reader = [ARXExactSectionReader new];
                 for (EKReminder *reminder in rows) {
-                    NSString *rid = reminder.calendarItemIdentifier;
+                    rid = reminder.calendarItemIdentifier;
                     if (!text(rid)) {
                         [results addObject:@{ @"state": @"unknown", @"reason": @"identity_unverified" }];
                         continue;
                     }
-                    NSDictionary *request = @{ @"sourceID": input[@"sourceID"],
+                    request = @{ @"sourceID": input[@"sourceID"],
                         @"listID": input[@"listID"], @"reminderID": rid };
-                    NSDictionary *grant = @{ @"read": @YES, @"sourceID": input[@"sourceID"],
+                    grant = @{ @"read": @YES, @"sourceID": input[@"sourceID"],
                         @"listID": input[@"listID"], @"reminderID": rid };
-                    NSDictionary *result = [reader readRequest:request grant:grant
+                    result = [reader readRequest:request grant:grant
                         calendar:calendar reminder:reminder];
-                    NSMutableDictionary *entry = [ARXSectionDiagnostic(result) mutableCopy];
+                    entry = [ARXSectionDiagnostic(result) mutableCopy];
                     entry[@"reminderID"] = rid;
                     [results addObject:entry];
                 }
@@ -249,7 +293,7 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
                     @"results": results }, 0);
             }
             marker(@"calendar.bind", NO);
-            EKCalendar *calendar = [store calendarWithIdentifier:input[@"listID"]];
+            calendar = [store calendarWithIdentifier:input[@"listID"]];
             marker(@"calendar.bind", YES);
             // The failed identity check names its own fixed sub-reason.
             if (!calendar || !text(calendar.calendarIdentifier) ||
@@ -259,17 +303,16 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
             if (![calendar.title isEqual:@"Arx Test A"]) return refused(@"identity_title_unverified");
             if ([action isEqual:@"locate"]) {
                 marker(@"predicate.create", NO);
-                NSPredicate *predicate = [store predicateForRemindersInCalendars:@[calendar]];
+                predicate = [store predicateForRemindersInCalendars:@[calendar]];
                 marker(@"predicate.create", YES);
                 if (!predicate) return refused(@"selection_unavailable");
                 marker(@"reminders.fetch", NO);
-                dispatch_semaphore_t done = dispatch_semaphore_create(0);
-                __block NSArray<EKReminder *> *rows = nil;
+                done = dispatch_semaphore_create(0);
                 [store fetchRemindersMatchingPredicate:predicate completion:^(NSArray<EKReminder *> *found) {
                     rows = found;
                     dispatch_semaphore_signal(done);
                 }];
-                BOOL timedOut = dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC)) != 0;
+                timedOut = dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC)) != 0;
                 marker(@"reminders.fetch", YES);
                 if (timedOut) return refused(@"selection_timeout");
                 marker(@"row.check", NO);
@@ -278,7 +321,7 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
                 // Do not inspect or output ANY reminder's fields until the exact
                 // selected scratch list has exactly one object. Never fetch other lists.
                 if (rows.count != 1) return refused(@"selection_not_exactly_one");
-                EKReminder *only = rows.firstObject;
+                only = rows.firstObject;
                 if (![only.calendar.calendarIdentifier isEqual:input[@"listID"]]) return refused(@"identity_list_unverified");
                 if (![only.calendar.source.sourceIdentifier isEqual:input[@"sourceID"]]) return refused(@"identity_source_unverified");
                 if (!text(only.calendarItemIdentifier) || !text(only.title)) return refused(@"identity_title_unverified");
@@ -286,20 +329,20 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
                 return output(@{ @"state": @"item", @"reason": @"local_selection_only",
                     @"item": @{ @"id": only.calendarItemIdentifier, @"title": only.title } }, 0);
             }
-            EKCalendarItem *item = [store calendarItemWithIdentifier:input[@"reminderID"]];
+            item = [store calendarItemWithIdentifier:input[@"reminderID"]];
             if (![item isKindOfClass:EKReminder.class]) return refused(@"identity_unverified");
             marker(@"framework.load", NO);
-            NSBundle *kit = [NSBundle bundleWithPath:@"/System/Library/PrivateFrameworks/ReminderKit.framework"];
-            BOOL loaded = [kit load];
+            kit = [NSBundle bundleWithPath:@"/System/Library/PrivateFrameworks/ReminderKit.framework"];
+            loaded = [kit load];
             marker(@"framework.load", YES);
             if (!loaded) return refused(@"private_framework_unavailable");
             // This scope is generated by the local selection UI, not network input
             // or an Arx client grant. The worker cannot listen or start sharing.
-            NSDictionary *grant = @{ @"read": @YES, @"sourceID": input[@"sourceID"],
+            grant = @{ @"read": @YES, @"sourceID": input[@"sourceID"],
                 @"listID": input[@"listID"], @"reminderID": input[@"reminderID"] };
-            NSDictionary *result = [[ARXExactSectionReader new] readRequest:input grant:grant calendar:calendar reminder:item];
-            NSDictionary *diagnostic = ARXSectionDiagnostic(result);
-            return output(diagnostic, [diagnostic[@"sectionMatched"] isEqual:@YES] ? 0 : 69);
+            result = [[ARXExactSectionReader new] readRequest:input grant:grant calendar:calendar reminder:item];
+            diagnostic = ARXSectionDiagnostic(result);
+            return output(diagnostic, equal(diagnostic[@"sectionMatched"], @YES) ? 0 : 69);
 #endif
         } @catch (NSException *exception) {
             // Fixed token only: an unrecognized exception name becomes "other"
