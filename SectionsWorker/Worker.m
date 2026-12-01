@@ -348,6 +348,10 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
                 return output(@{ @"state": @"item", @"reason": @"local_selection_only",
                     @"item": @{ @"id": only.calendarItemIdentifier, @"title": only.title } }, 0);
             }
+            // The read branch above proved reminderID non-nil; the analyzer
+            // cannot carry that through the action-string comparisons, so the
+            // value is re-proven at the point of use.
+            if (!reminderID) return 64;
             item = [store calendarItemWithIdentifier:reminderID];
             if (![item isKindOfClass:EKReminder.class]) return refused(@"identity_unverified");
             marker(@"framework.load", NO);
