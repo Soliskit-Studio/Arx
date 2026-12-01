@@ -29,11 +29,19 @@ jobs:
         run: |
           set -euo pipefail
           ROOT=SectionsWorker
+          # Worker.m's production config imports ArxSectionsBuildStamp.h, which
+          # the stamp script generates into DERIVED_FILE_DIR during an Xcode
+          # build. Generate it here with the same attribution settings as the
+          # attributed build below so the analyzer sees the real production
+          # config (no fixtures define).
+          STAMP_DIR="$RUNNER_TEMP/sections-stamp"
+          mkdir -p "$STAMP_DIR"
+          ARX_SECTIONS_ATTRIBUTION=YES SRCROOT="$GITHUB_WORKSPACE" TARGET_NAME=ArxSectionsWorker DERIVED_FILE_DIR="$STAMP_DIR" python3 -I -B scripts/sections-source-stamp.py
           for source in "$ROOT/ExactReader.m" "$ROOT/Worker.m" SectionsWorkerTool/main.m experiments/sections-local/ExactFixtures.m experiments/sections-local/WorkerFixtureMain.m; do
             xcrun clang -ferror-limit=0 -Wno-poison-system-directories --analyze -Xclang -analyzer-werror -fobjc-arc -DARX_SECTION_READER_FIXTURES=1 -I "$ROOT" "$source"
           done
           for source in "$ROOT/ExactReader.m" "$ROOT/Worker.m"; do
-            xcrun clang -ferror-limit=0 -Wno-poison-system-directories --analyze -Xclang -analyzer-werror -fobjc-arc -I "$ROOT" "$source"
+            xcrun clang -ferror-limit=0 -Wno-poison-system-directories --analyze -Xclang -analyzer-werror -fobjc-arc -I "$ROOT" -I "$STAMP_DIR" "$source"
           done
           xcrun clang -ferror-limit=0 -Wno-poison-system-directories --analyze -Xclang -analyzer-werror -std=c11 -I "$ROOT" experiments/sections-local/gates-test.c
       - name: Run bounded fixture transport with all native paths compiled out
