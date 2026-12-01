@@ -4,6 +4,8 @@ Invoked by proposed per-target build phases, not run during preparation.
 Both targets compile their source stamp through a generated header.
 This observes source for attribution; it does not attest the compiler or kernel.
 """
+from __future__ import annotations
+
 import contextlib
 import errno
 import hashlib

@@ -1,4 +1,6 @@
 """Proposed synthetic tests only. Not imported or run during preparation."""
+from __future__ import annotations
+
 import contextlib
 import importlib.util
 import io

@@ -1,4 +1,6 @@
 """Proposed hosted compile receipt checks. Never launches app or helper."""
+from __future__ import annotations
+
 import contextlib
 import json
 import re

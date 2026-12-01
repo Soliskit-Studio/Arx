@@ -1,4 +1,6 @@
 """Transport checks against the Foundation-only worker fixture, never native app."""
+from __future__ import annotations
+
 import json
 import os
 import subprocess

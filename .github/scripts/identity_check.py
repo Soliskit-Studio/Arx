@@ -27,6 +27,7 @@ and the check fails loudly - fail-closed.
 Usage: identity_check.py <before> <after> [default_branch_ref]
 Exit 0: all admitted commits verified. Exit 1: loud failure.
 """
+from __future__ import annotations
 
 import re
 import subprocess
