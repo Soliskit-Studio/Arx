@@ -103,6 +103,7 @@ $(SRCROOT)/lefthook.yml
 $(SRCROOT)/package-lock.json
 $(SRCROOT)/package.json
 $(SRCROOT)/scripts/browser-edits.mjs
+$(SRCROOT)/scripts/browser-evaluate.mjs
 $(SRCROOT)/scripts/browser-input.mjs
 $(SRCROOT)/scripts/browser-outcomes.mjs
 $(SRCROOT)/scripts/browser-proof-safari.mjs
@@ -152,3 +153,6 @@ $(SRCROOT)/scripts/sections-stamp-default-metadata-inputs.xcfilelist
 $(SRCROOT)/scripts/sections-stamp-inputs.xcfilelist
 $(SRCROOT)/scripts/sections-verify-build-stamps.py
 $(SRCROOT)/scripts/web-logic.test.mjs
+$(SRCROOT)/tsconfig.json
+$(SRCROOT)/tsconfig.web.json
+$(SRCROOT)/types/arx.d.ts
