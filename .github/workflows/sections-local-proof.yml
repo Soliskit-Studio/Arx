@@ -17,15 +17,26 @@ jobs:
         run: |
           set -euo pipefail
           ROOT=SectionsWorker
-          xcrun clang -fobjc-arc -Wall -Wextra -Werror -DARX_SECTION_READER_FIXTURES=1 -I "$ROOT" -framework Foundation "$ROOT/ExactReader.m" experiments/sections-local/ExactFixtures.m -o "$RUNNER_TEMP/local-identity-fixtures"
+          xcrun clang -fobjc-arc -Weverything -Werror -DARX_SECTION_READER_FIXTURES=1 -I "$ROOT" -framework Foundation "$ROOT/ExactReader.m" experiments/sections-local/ExactFixtures.m -o "$RUNNER_TEMP/local-identity-fixtures"
           "$RUNNER_TEMP/local-identity-fixtures"
-          xcrun clang -std=c11 -Wall -Wextra -Werror -I "$ROOT" experiments/sections-local/gates-test.c -o "$RUNNER_TEMP/local-section-gates"
+          xcrun clang -std=c11 -Weverything -Werror -I "$ROOT" experiments/sections-local/gates-test.c -o "$RUNNER_TEMP/local-section-gates"
           "$RUNNER_TEMP/local-section-gates"
+      - name: Run the Clang static analyzer over every Objective-C and C file
+        run: |
+          set -euo pipefail
+          ROOT=SectionsWorker
+          for source in "$ROOT/ExactReader.m" "$ROOT/Worker.m" SectionsWorkerTool/main.m experiments/sections-local/ExactFixtures.m experiments/sections-local/WorkerFixtureMain.m; do
+            xcrun clang --analyze -Xclang -analyzer-werror -fobjc-arc -DARX_SECTION_READER_FIXTURES=1 -I "$ROOT" "$source"
+          done
+          for source in "$ROOT/ExactReader.m" "$ROOT/Worker.m"; do
+            xcrun clang --analyze -Xclang -analyzer-werror -fobjc-arc -I "$ROOT" "$source"
+          done
+          xcrun clang --analyze -Xclang -analyzer-werror -std=c11 -I "$ROOT" experiments/sections-local/gates-test.c
       - name: Run bounded fixture transport with all native paths compiled out
         run: |
           set -euo pipefail
           ROOT=SectionsWorker
-          xcrun clang -fobjc-arc -Wall -Wextra -Werror -DARX_SECTION_READER_FIXTURES=1 -I "$ROOT" -framework Foundation "$ROOT/Worker.m" experiments/sections-local/WorkerFixtureMain.m -o "$RUNNER_TEMP/local-worker-fixture"
+          xcrun clang -fobjc-arc -Weverything -Werror -DARX_SECTION_READER_FIXTURES=1 -I "$ROOT" -framework Foundation "$ROOT/Worker.m" experiments/sections-local/WorkerFixtureMain.m -o "$RUNNER_TEMP/local-worker-fixture"
           python3 experiments/sections-local/transport-fixtures.py "$RUNNER_TEMP/local-worker-fixture"
       - name: Check source-stamp logic using disposable Git fixtures
         run: python3 -I -B scripts/sections-source-stamp-tests.py
