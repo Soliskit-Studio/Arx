@@ -14,7 +14,7 @@ import Testing
 
 @MainActor internal struct EventKitPreservationTests {
   @Test internal func preparationRefusalIsExplicitAndDoesNotRunLaterWriteStep() throws {
-    var commits = 0
+    var commits: Int = 0
     do {
       let _: Int = try EventKitStore.precommit { throw BridgeFailure.conflict }
       commits += 1
@@ -23,14 +23,14 @@ import Testing
       #expect(refusal.failure == .conflict)
     }
     #expect(commits == 0)
-    let prepared = try EventKitStore.precommit { 7 }
+    let prepared: Int = try EventKitStore.precommit { 7 }
     #expect(prepared == 7)
   }
   @Test internal func notesEditPreservesNativeDateComponents() throws {
-    let adapter = EventKitStore()
+    let adapter: EventKitStore = EventKitStore()
     // Detached, unsaved object only. No request for access or store fetch.
-    let reminder = EKReminder(eventStore: EKEventStore())
-    var native = DateComponents()
+    let reminder: EKReminder = EKReminder(eventStore: EKEventStore())
+    var native: DateComponents = DateComponents()
     native.calendar = Calendar(identifier: .gregorian)
     native.year = 2030
     native.month = 2
@@ -40,14 +40,14 @@ import Testing
     native.second = 37
     reminder.startDateComponents = native
     reminder.dueDateComponents = native
-    let savedStart = reminder.startDateComponents
-    let savedDue = reminder.dueDateComponents
+    let savedStart: DateComponents? = reminder.startDateComponents
+    let savedDue: DateComponents? = reminder.dueDateComponents
     try #require(savedStart?.second == 37)
     try #require(savedDue?.second == 37)
-    var fields = ReminderFields(title: "Fixture")
+    var fields: ReminderFields = ReminderFields(title: "Fixture")
     fields.start = .init(year: 2030, month: 2, day: 3, hour: 10, minute: 20)
     fields.due = fields.start
-    let base = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
+    let base: SharedReminder = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
     fields.notes = "Only notes changed"
     try adapter.apply(fields, to: reminder, preserving: base)
     #expect(reminder.notes == "Only notes changed")
@@ -56,13 +56,13 @@ import Testing
   }
 
   @Test internal func invalidRepeatDoesNotDirtyAnEarlierAlarmChange() throws {
-    let adapter = EventKitStore()
-    let reminder = EKReminder(eventStore: EKEventStore())
+    let adapter: EventKitStore = EventKitStore()
+    let reminder: EKReminder = EKReminder(eventStore: EKEventStore())
     reminder.title = "Fixture"
     reminder.alarms = [EKAlarm(relativeOffset: -900)]
-    var fields = ReminderFields(title: "Fixture")
+    var fields: ReminderFields = ReminderFields(title: "Fixture")
     fields.alarms = [.init(relativeOffset: -900)]
-    let base = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
+    let base: SharedReminder = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
     fields.alarms = [.init(relativeOffset: -3600)]
     fields.repeats = [.init(frequency: "invalid", interval: 1)]
     #expect(throws: BridgeFailure.invalid) {
@@ -76,16 +76,16 @@ import Testing
   }
 
   @Test internal func notesEditPreservesExistingCompletionDate() throws {
-    let adapter = EventKitStore()
-    let reminder = EKReminder(eventStore: EKEventStore())
+    let adapter: EventKitStore = EventKitStore()
+    let reminder: EKReminder = EKReminder(eventStore: EKEventStore())
     reminder.title = "Completed fixture"
-    let completedAt = Date(timeIntervalSince1970: 1_800_000_000)
+    let completedAt: Date = Date(timeIntervalSince1970: 1_800_000_000)
     reminder.completionDate = completedAt
     try #require(reminder.isCompleted)
     try #require(reminder.completionDate == completedAt)
-    var fields = ReminderFields(title: "Completed fixture")
+    var fields: ReminderFields = ReminderFields(title: "Completed fixture")
     fields.completed = true
-    let base = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
+    let base: SharedReminder = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
     fields.notes = "Only notes changed"
     try adapter.apply(fields, to: reminder, preserving: base)
     #expect(reminder.notes == "Only notes changed")
@@ -94,13 +94,13 @@ import Testing
   }
 
   @Test internal func invalidStoredURLRejectsCompletionBeforeChangingObject() throws {
-    let adapter = EventKitStore()
-    let reminder = EKReminder(eventStore: EKEventStore())
+    let adapter: EventKitStore = EventKitStore()
+    let reminder: EKReminder = EKReminder(eventStore: EKEventStore())
     reminder.title = "URL fixture"
     reminder.url = URL(string: "mailto:fixture@example.com")
-    var fields = ReminderFields(title: "URL fixture")
+    var fields: ReminderFields = ReminderFields(title: "URL fixture")
     fields.url = reminder.url?.absoluteString
-    let base = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
+    let base: SharedReminder = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
     fields.completed = true
     #expect(throws: BridgeFailure.invalid) {
       try adapter.apply(fields, to: reminder, preserving: base)
@@ -111,14 +111,14 @@ import Testing
   }
 
   @Test internal func advancedCountRefusalDoesNotDirtyDetachedReminder() throws {
-    let adapter = EventKitStore()
+    let adapter: EventKitStore = EventKitStore()
     for alarms in [true, false] {
-      let reminder = EKReminder(eventStore: EKEventStore())
+      let reminder: EKReminder = EKReminder(eventStore: EKEventStore())
       reminder.title = "Count fixture"
       reminder.alarms = [EKAlarm(relativeOffset: -900)]
-      var fields = ReminderFields(title: "Count fixture")
+      var fields: ReminderFields = ReminderFields(title: "Count fixture")
       fields.alarms = [.init(relativeOffset: -900)]
-      let base = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
+      let base: SharedReminder = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
       fields.notes = "Must not be assigned"
       if alarms {
         fields.alarms = Array(repeating: .init(relativeOffset: -60), count: 11)
@@ -143,19 +143,19 @@ import Testing
 
 @MainActor internal struct BasicFieldPreservationTests {
   @Test internal func unchangedWireValuesDoNotAssignNativeBasicFields() throws {
-    let adapter = EventKitStore()
-    let reminder = EKReminder(eventStore: EKEventStore())
+    let adapter: EventKitStore = EventKitStore()
+    let reminder: EKReminder = EKReminder(eventStore: EKEventStore())
     reminder.title = "Native title"
     reminder.notes = "Native notes"
     reminder.url = URL(string: "https://native.example.com")
     reminder.location = "Native location"
     reminder.priority = 3
-    var fields = ReminderFields(title: "Wire base title")
+    var fields: ReminderFields = ReminderFields(title: "Wire base title")
     fields.notes = "Wire base notes"
     fields.url = "https://base.example.com"
     fields.location = "Wire base location"
     fields.priority = 5
-    let base = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
+    let base: SharedReminder = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
     // Deliberately distinct native sentinels prove setters are skipped. In a real
     // save, the fresh-snapshot conflict guard runs before this adapter step.
     fields.completed = true
@@ -168,9 +168,9 @@ import Testing
     #expect(reminder.isCompleted)
   }
   @Test internal func creationAndDeliberateBasicEditsStillAssignAndClear() throws {
-    let adapter = EventKitStore()
-    let reminder = EKReminder(eventStore: EKEventStore())
-    var fields = ReminderFields(title: "Created")
+    let adapter: EventKitStore = EventKitStore()
+    let reminder: EKReminder = EKReminder(eventStore: EKEventStore())
+    var fields: ReminderFields = ReminderFields(title: "Created")
     fields.notes = "Notes"
     fields.url = "https://fixture.example.com"
     fields.location = "Location"
@@ -181,7 +181,7 @@ import Testing
     #expect(reminder.url?.absoluteString == fields.url)
     #expect(reminder.location == fields.location)
     #expect(reminder.priority == fields.priority)
-    let base = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
+    let base: SharedReminder = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
     fields.title = "Edited"
     fields.notes = nil
     fields.url = nil

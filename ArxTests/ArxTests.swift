@@ -14,20 +14,20 @@ import Testing
 @MainActor
 internal struct ArxTests {
   @Test internal func startsWithFirstListAndNoReminder() {
-    let navigation = SampleNavigation()
+    let navigation: SampleNavigation = SampleNavigation()
     #expect(navigation.selectedList?.id == "inbox")
     #expect(navigation.selectedReminder == nil)
   }
 
   @Test internal func selectsReminderWithinItsList() {
-    var navigation = SampleNavigation()
+    var navigation: SampleNavigation = SampleNavigation()
     navigation.selectReminder("book")
     #expect(navigation.selectedReminder?.title == "Return the library book")
     #expect(navigation.selectedReminder?.notes == "Bring it on the next walk.")
   }
 
   @Test internal func switchingListsClearsReminderSelection() {
-    var navigation = SampleNavigation()
+    var navigation: SampleNavigation = SampleNavigation()
     navigation.selectReminder("book")
     navigation.selectList("weekend")
     #expect(navigation.selectedList?.id == "weekend")
@@ -37,13 +37,13 @@ internal struct ArxTests {
   }
 
   @Test internal func cannotSelectReminderFromAnotherList() {
-    var navigation = SampleNavigation()
+    var navigation: SampleNavigation = SampleNavigation()
     navigation.selectReminder("walk")
     #expect(navigation.selectedReminder == nil)
   }
 
   @Test internal func emptyListHasNoSelectedReminder() {
-    var navigation = SampleNavigation()
+    var navigation: SampleNavigation = SampleNavigation()
     navigation.selectReminder("book")
     navigation.selectList("later")
     #expect(navigation.selectedList?.reminders.isEmpty == true)
@@ -51,7 +51,7 @@ internal struct ArxTests {
   }
 
   @Test internal func invalidOrClearedSelectionsAreSafe() {
-    var navigation = SampleNavigation()
+    var navigation: SampleNavigation = SampleNavigation()
     navigation.selectReminder("book")
     navigation.selectList("missing")
     #expect(navigation.selectedList == nil)
@@ -64,7 +64,7 @@ internal struct ArxTests {
   }
 
   @Test internal func reselectingCurrentListKeepsReminderSelection() {
-    var navigation = SampleNavigation()
+    var navigation: SampleNavigation = SampleNavigation()
     navigation.selectReminder("book")
     navigation.selectList("inbox")
     #expect(navigation.selectedReminder?.id == "book")
@@ -73,7 +73,7 @@ internal struct ArxTests {
   }
 
   @Test internal func emptyCollectionHasSafeEmptySelections() {
-    var navigation = SampleNavigation(lists: [])
+    var navigation: SampleNavigation = SampleNavigation(lists: [])
     #expect(navigation.lists.isEmpty)
     #expect(navigation.selectedList == nil)
     navigation.selectList("inbox")
@@ -85,7 +85,7 @@ internal struct ArxTests {
 
 @MainActor internal struct BridgePanelTests {
   @Test internal func fixtureLaunchDoesNotRequestRealPermission() {
-    let model = BridgeViewModel(fixture: true)
+    let model: BridgeViewModel = BridgeViewModel(fixture: true)
     #expect(model.fixture)
     #expect(model.connected)
     #expect(!model.lists.isEmpty)
@@ -96,7 +96,7 @@ internal struct ArxTests {
     #expect(!model.rights.read && !model.rights.manage && !model.rights.delete)
   }
   @Test internal func invalidOriginDoesNotStartOrGrantAccess() {
-    let model = BridgeViewModel(fixture: true)
+    let model: BridgeViewModel = BridgeViewModel(fixture: true)
     model.origin = "http://not-https.example"
     model.start()
     #expect(!model.running && !model.starting)
@@ -104,7 +104,7 @@ internal struct ArxTests {
     #expect(model.clients.isEmpty)
   }
   @Test internal func stopClearsSecretsAndClients() throws {
-    let model = BridgeViewModel(fixture: true)
+    let model: BridgeViewModel = BridgeViewModel(fixture: true)
     try model.sharing.start()
     model.pair()
     #expect(!model.pairingSecret.isEmpty)
@@ -125,7 +125,7 @@ internal struct ArxTests {
     try #require(condition(), "Fixture listener did not settle")
   }
   @Test internal func stopWhileStartingBlocksReplacementUntilTaskFinishes() async throws {
-    let model = BridgeViewModel(fixture: true)
+    let model: BridgeViewModel = BridgeViewModel(fixture: true)
     model.origin = "https://bridge.example.com"
     model.port = String(Int.random(in: 20000...60000))
     model.start()
@@ -151,7 +151,7 @@ internal struct ArxTests {
     try await waitUntil { !model.stopping }
   }
   @Test internal func repeatedRestartRevokesOldCredentialsAndClearsStopping() async throws {
-    let model = BridgeViewModel(fixture: true)
+    let model: BridgeViewModel = BridgeViewModel(fixture: true)
     model.origin = "https://bridge.example.com"
     model.port = String(Int.random(in: 20000...60000))
     for _ in 0..<2 {
@@ -159,9 +159,10 @@ internal struct ArxTests {
       do {
         try await waitUntil { model.running || !model.starting }
         try #require(model.running)
-        let (_, secret) = try model.sharing.pairClient(label: "Fixture", rights: ClientRights())
-        let session = try model.sharing.exchange(secret)
-        let (_, unused) = try model.sharing.pairClient(
+        let (_, secret): (UUID, String) = try model.sharing.pairClient(
+          label: "Fixture", rights: ClientRights())
+        let session: (token: String, csrf: String) = try model.sharing.exchange(secret)
+        let (_, unused): (UUID, String) = try model.sharing.pairClient(
           label: "Pending fixture", rights: ClientRights())
         model.stop()
         model.stop()
@@ -190,12 +191,12 @@ internal struct ArxTests {
 
 @MainActor internal struct DraftGrantTests {
   @Test internal func refreshDropsDeletedDraftIDsWithoutChangingExistingClientGrant() throws {
-    let model = BridgeViewModel(fixture: true)
-    let store = try #require(model.store as? FixtureStore)
+    let model: BridgeViewModel = BridgeViewModel(fixture: true)
+    let store: FixtureStore = try #require(model.store as? FixtureStore)
     try model.sharing.start()
     model.rights.read = true
     model.rights.lists = ["inbox", "weekend"]
-    let state = try model.sharing.exchange(
+    let state: (token: String, csrf: String) = try model.sharing.exchange(
       model.sharing.pairClient(label: "Existing fixture", rights: model.rights).1)
     store.collections.removeAll { $0.id == "weekend" }
     // A same-named replacement never inherits selection or a grant.

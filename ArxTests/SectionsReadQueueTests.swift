@@ -14,10 +14,10 @@ import Testing
 
 // Records starts and the highest number of reads in flight at once.
 nonisolated internal final class QueueProbe: @unchecked Sendable {
-  private let lock = NSLock()
+  private let lock: NSLock = NSLock()
   private var starts: [String] = []
-  private var inFlight = 0
-  private var peak = 0
+  private var inFlight: Int = 0
+  private var peak: Int = 0
 
   internal func begin(_ key: SectionsReadQueue.Key) {
     lock.lock()
@@ -40,7 +40,7 @@ nonisolated internal final class QueueProbe: @unchecked Sendable {
 
 // Holds reads open until the test opens it.
 internal actor QueueGate {
-  private var isOpen = false
+  private var isOpen: Bool = false
   private var waiters: [CheckedContinuation<Void, Never>] = []
 
   internal func wait() async {
@@ -71,8 +71,8 @@ internal struct SectionsReadQueueTests {
   }
 
   @Test internal func readsNeverOverlap() async {
-    let probe = QueueProbe()
-    let queue = makeQueue(probe)
+    let probe: QueueProbe = QueueProbe()
+    let queue: SectionsReadQueue = makeQueue(probe)
     await withTaskGroup(of: Void.self) { group in
       for index in 0..<6 {
         group.addTask { _ = await queue.read(sourceID: "s", listID: "list\(index)") }
@@ -83,13 +83,13 @@ internal struct SectionsReadQueueTests {
   }
 
   @Test internal func aCallerNeverJoinsAReadThatAlreadyStarted() async {
-    let probe = QueueProbe()
-    let gate = QueueGate()
-    let queue = makeQueue(probe, gate: gate)
-    let first = Task { await queue.read(sourceID: "s", listID: "a") }
+    let probe: QueueProbe = QueueProbe()
+    let gate: QueueGate = QueueGate()
+    let queue: SectionsReadQueue = makeQueue(probe, gate: gate)
+    let first: Task<SectionsReply, Never> = Task { await queue.read(sourceID: "s", listID: "a") }
     await queue.waitUntil { running, _, _ in running }
     // The same list again, after the first read started: it waits for its own read.
-    let second = Task { await queue.read(sourceID: "s", listID: "a") }
+    let second: Task<SectionsReply, Never> = Task { await queue.read(sourceID: "s", listID: "a") }
     await queue.waitUntil { _, lists, callers in lists == 1 && callers == 1 }
     await gate.open()
     _ = await first.value
@@ -99,12 +99,14 @@ internal struct SectionsReadQueueTests {
   }
 
   @Test internal func callersForOneWaitingListShareOneRead() async {
-    let probe = QueueProbe()
-    let gate = QueueGate()
-    let queue = makeQueue(probe, gate: gate)
-    let first = Task { await queue.read(sourceID: "s", listID: "a") }
+    let probe: QueueProbe = QueueProbe()
+    let gate: QueueGate = QueueGate()
+    let queue: SectionsReadQueue = makeQueue(probe, gate: gate)
+    let first: Task<SectionsReply, Never> = Task { await queue.read(sourceID: "s", listID: "a") }
     await queue.waitUntil { running, _, _ in running }
-    let callers = (0..<3).map { _ in Task { await queue.read(sourceID: "s", listID: "b") } }
+    let callers: [Task<SectionsReply, Never>] = (0..<3).map { _ in
+      Task { await queue.read(sourceID: "s", listID: "b") }
+    }
     // All three callers are queued behind the running read, in one waiting list.
     await queue.waitUntil { _, lists, count in lists == 1 && count == 3 }
     await gate.open()
@@ -114,19 +116,19 @@ internal struct SectionsReadQueueTests {
   }
 
   @Test internal func aReadThatDoesNotStartBeforeItsDeadlineIsDroppedAsBusy() async {
-    let probe = QueueProbe()
-    let gate = QueueGate()
-    let queue = makeQueue(probe, gate: gate, deadline: 20_000_000)
-    let first = Task { await queue.read(sourceID: "s", listID: "a") }
+    let probe: QueueProbe = QueueProbe()
+    let gate: QueueGate = QueueGate()
+    let queue: SectionsReadQueue = makeQueue(probe, gate: gate, deadline: 20_000_000)
+    let first: Task<SectionsReply, Never> = Task { await queue.read(sourceID: "s", listID: "a") }
     await queue.waitUntil { running, _, _ in running }
     // The running read is held open, so this one cannot start and must expire.
-    let late = await queue.read(sourceID: "s", listID: "b")
+    let late: SectionsReply = await queue.read(sourceID: "s", listID: "b")
     #expect(late.state == "unknown")
     #expect(late.reason == "read_busy")
     #expect(SectionsReader.labels(from: late, ids: ["x"])["x"]?.name == nil)
     await queue.waitUntil { _, lists, count in lists == 0 && count == 0 }
     await gate.open()
-    let finished = await first.value
+    let finished: SectionsReply = await first.value
     #expect(finished.reason == "a")
     // The dropped read never ran.
     #expect(probe.snapshot.starts == ["a"])

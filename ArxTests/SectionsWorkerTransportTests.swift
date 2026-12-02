@@ -35,11 +35,11 @@ internal struct SectionsWorkerTransportTests {
   }
 
   private func makeChild(_ body: String, into artifacts: TempArtifacts) throws -> URL {
-    let directory = FileManager.default.temporaryDirectory
+    let directory: URL = FileManager.default.temporaryDirectory
       .appendingPathComponent("sections-transport-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     artifacts.paths.append(directory)
-    let script = directory.appendingPathComponent("child.sh")
+    let script: URL = directory.appendingPathComponent("child.sh")
     try ("#!/bin/sh\n" + body + "\n").write(to: script, atomically: true, encoding: .utf8)
     try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
     return script
@@ -54,9 +54,9 @@ internal struct SectionsWorkerTransportTests {
   }
 
   @Test internal func launchWritesInputAndDecodesReply() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       input=$(cat)
       case "$input" in
@@ -66,122 +66,122 @@ internal struct SectionsWorkerTransportTests {
       printf '%s' '{"state":"labels","reason":"local_selection_only","lists":[]}'
       exit 0
       """, into: artifacts)
-    let reply = await call(child)
+    let reply: SectionsReply = await call(child)
     #expect(reply.state == "labels")
     #expect(reply.lists?.isEmpty == true)
   }
 
   @Test internal func acceptedWorkerStatusesReturnReply() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     for status in [69, 77] {
-      let child = try makeChild(
+      let child: URL = try makeChild(
         """
         cat > /dev/null
         printf '%s' '{"state":"unknown","reason":"fixture_no_provider"}'
         exit \(status)
         """, into: artifacts)
-      let reply = await call(child, action: "read", fields: Self.readFields)
+      let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
       #expect(reply.state == "unknown")
       #expect(reply.reason == "fixture_no_provider")
     }
   }
 
   @Test internal func unlistedExitStatusNamesTheCode() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       printf '%s' '{"state":"section","reason":"exact_object_candidate","sectionMatched":true}'
       exit 1
       """, into: artifacts)
-    let reply = await call(child, action: "read", fields: Self.readFields)
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "child_exit_1")
   }
 
   @Test internal func workerExitStatusesAreNamed() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     for status in [64, 70, 74] {
-      let child = try makeChild(
+      let child: URL = try makeChild(
         """
         cat > /dev/null
         exit \(status)
         """, into: artifacts)
-      let reply = await call(child)
+      let reply: SectionsReply = await call(child)
       #expect(reply.state == "unknown")
       #expect(reply.reason == "child_exit_\(status)")
     }
   }
 
   @Test internal func labelsTooLargeRefusalPassesThrough() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       printf '%s' '{"state":"unknown","reason":"labels_too_large"}'
       exit 77
       """, into: artifacts)
-    let reply = await call(child)
+    let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "labels_too_large")
   }
 
   @Test internal func workerDeadlineExitIsReportedAsTimeout() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       exit 124
       """, into: artifacts)
-    let reply = await call(child)
+    let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "timeout")
   }
 
   @Test internal func signalDeathNamesTheSignalNotTimeout() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       kill -KILL $$
       """, into: artifacts)
-    let reply = await call(child)
+    let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "child_signaled_9")
   }
 
   @Test internal func malformedOutputIsUndecodable() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       printf '%s' 'not a sections reply'
       exit 0
       """, into: artifacts)
-    let reply = await call(child)
+    let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "output_undecodable")
   }
 
   @Test internal func oversizedOutputIsUnavailableWithoutReachingTheDeadline() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       dd if=/dev/zero bs=1024 count=20 2>/dev/null | tr '\\0' 'x'
       exit 0
       """, into: artifacts)
-    let started = Date()
-    let reply = await call(child)
-    let elapsed = Date().timeIntervalSince(started)
+    let started: Date = Date()
+    let reply: SectionsReply = await call(child)
+    let elapsed: TimeInterval = Date().timeIntervalSince(started)
     // The parent drains while the child runs, so a full pipe never stalls the
     // writer into the deadline; oversize is classified from the byte count.
     #expect(reply.state == "unknown")
@@ -190,46 +190,46 @@ internal struct SectionsWorkerTransportTests {
   }
 
   @Test internal func largeValidReplyDecodesAcrossPipeCapacity() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       padding=$(head -c 15000 < /dev/zero | tr '\\0' 'x')
       printf '{"state":"unknown","reason":"%s"}' "$padding"
       exit 0
       """, into: artifacts)
-    let reply = await call(child)
+    let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
     #expect(reply.reason == String(repeating: "x", count: 15000))
   }
 
   @Test internal func nonexistentExecutableIsSpawnFailed() async throws {
-    let missing = FileManager.default.temporaryDirectory
+    let missing: URL = FileManager.default.temporaryDirectory
       .appendingPathComponent("sections-transport-missing-" + UUID().uuidString)
-    let reply = await call(missing)
+    let reply: SectionsReply = await call(missing)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "spawn_failed")
   }
 
   @Test internal func childClosingStdinEarlyIsUnavailable() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       exit 0
       """, into: artifacts)
     // Whether the input write lands first or meets EPIPE, the exchange refuses
     // and names the leg it actually saw.
-    let reply = await call(child)
+    let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
     #expect(["write_failed", "output_undecodable"].contains(reply.reason))
   }
 
   @Test internal func descendantHoldingStdoutEndsAtTheDeadline() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       ( exec sleep 12 ) &
       printf '%s' "$!" > "$(dirname "$0")/descendant.pid"
@@ -237,10 +237,10 @@ internal struct SectionsWorkerTransportTests {
       printf '%s' '{"state":"labels","reason":"local_selection_only","lists":[]}'
       exit 0
       """, into: artifacts)
-    let pidFile = child.deletingLastPathComponent().appendingPathComponent("descendant.pid")
-    let started = Date()
-    let reply = await call(child)
-    let elapsed = Date().timeIntervalSince(started)
+    let pidFile: URL = child.deletingLastPathComponent().appendingPathComponent("descendant.pid")
+    let started: Date = Date()
+    let reply: SectionsReply = await call(child)
+    let elapsed: TimeInterval = Date().timeIntervalSince(started)
     // The child replied and exited, but its descendant keeps stdout open; the
     // parent stops waiting at the same deadline instead of reading forever.
     #expect(reply.state == "unknown")
@@ -249,9 +249,9 @@ internal struct SectionsWorkerTransportTests {
     // The fixture owns this descendant: it outlives the parent deadline by two
     // seconds and then exits on its own. Verify expiry without ever signalling
     // it, so a reused PID can never catch a blind signal.
-    let pidText = try String(contentsOf: pidFile, encoding: .utf8)
-    let pid = try #require(Int32(pidText.trimmingCharacters(in: .whitespacesAndNewlines)))
-    var gone = false
+    let pidText: String = try String(contentsOf: pidFile, encoding: .utf8)
+    let pid: Int32 = try #require(Int32(pidText.trimmingCharacters(in: .whitespacesAndNewlines)))
+    var gone: Bool = false
     for _ in 0..<200 {
       if kill(pid, 0) != 0, errno == ESRCH {
         gone = true
@@ -263,34 +263,34 @@ internal struct SectionsWorkerTransportTests {
   }
 
   @Test internal func parentDeadlineStopsRunawayChild() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       exec sleep 60
       """, into: artifacts)
-    let started = Date()
-    let reply = await call(child)
-    let elapsed = Date().timeIntervalSince(started)
+    let started: Date = Date()
+    let reply: SectionsReply = await call(child)
+    let elapsed: TimeInterval = Date().timeIntervalSince(started)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "timeout")
     #expect(elapsed >= 8 && elapsed < 20)
   }
 
   @Test internal func refusalDoesNotRetryTheChild() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let countFile = FileManager.default.temporaryDirectory
+    let countFile: URL = FileManager.default.temporaryDirectory
       .appendingPathComponent("sections-launches-" + UUID().uuidString)
     artifacts.paths.append(countFile)
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       printf 'launched\\n' >> '\(countFile.path)'
       exit 1
       """, into: artifacts)
-    let reply = await call(child)
-    let launches = try String(contentsOf: countFile, encoding: .utf8)
+    let reply: SectionsReply = await call(child)
+    let launches: String = try String(contentsOf: countFile, encoding: .utf8)
       .split(separator: "\n").count
     #expect(reply.state == "unknown")
     #expect(reply.reason == "child_exit_1")
@@ -325,8 +325,8 @@ internal struct SectionsWorkerTransportTests {
   }
 
   @Test internal func sameAppFixtureWorkerRefusesBeforeAnyProvider() async throws {
-    let app = try #require(Bundle.main.executableURL)
-    let reply = await Task.detached {
+    let app: URL = try #require(Bundle.main.executableURL)
+    let reply: SectionsReply = await Task.detached {
       SectionsWorkerTransport.call(
         executable: app,
         arguments: ["--sections-local-worker", "--sections-local-fixtures"],
@@ -403,7 +403,7 @@ internal struct SectionsWorkerTransportTests {
     ]
 
     internal static let all: [CrashPoint] = phrases.flatMap { action, expected in
-      let sequence = (SectionsWorkerTransport.expectedStages[action] ?? []).flatMap {
+      let sequence: [String] = (SectionsWorkerTransport.expectedStages[action] ?? []).flatMap {
         [$0 + ".before", $0 + ".after"]
       }
       precondition(
@@ -421,10 +421,10 @@ internal struct SectionsWorkerTransportTests {
 
     internal var script: String {
       guard markerCount > 0 else { return "cat > /dev/null\nkill -TRAP $$" }
-      let sequence = (SectionsWorkerTransport.expectedStages[action] ?? []).flatMap {
+      let sequence: [String] = (SectionsWorkerTransport.expectedStages[action] ?? []).flatMap {
         [$0 + ".before", $0 + ".after"]
       }
-      let printed = sequence.prefix(markerCount).map { "stage=" + $0 + "\\n" }.joined()
+      let printed: String = sequence.prefix(markerCount).map { "stage=" + $0 + "\\n" }.joined()
       return "cat > /dev/null\nprintf '" + printed + "'\nkill -TRAP $$"
     }
   }
@@ -432,115 +432,115 @@ internal struct SectionsWorkerTransportTests {
   @Test(arguments: CrashPoint.all) internal func deathAfterEveryMarkerPointNamesTheInterval(
     point: CrashPoint
   ) async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(point.script, into: artifacts)
-    let reply = await call(child, action: point.action, fields: Self.readFields)
+    let child: URL = try makeChild(point.script, into: artifacts)
+    let reply: SectionsReply = await call(child, action: point.action, fields: Self.readFields)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "child_signaled_5")
     #expect(reply.stage == point.expectedStage)
   }
 
   @Test internal func decodedStageFromTheStreamIsAlwaysCleared() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       printf 'stage=input.read.before\n'
       printf '%s' '{"state":"unknown","reason":"timeout","stage":"during FORGED injection"}'
       exit 69
       """, into: artifacts)
-    let reply = await call(child, action: "read", fields: Self.readFields)
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.reason == "timeout")
     // The stream's own stage claim never survives decoding.
     #expect(reply.stage == nil)
   }
 
   @Test internal func outOfOrderMarkersAreMalformed() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       printf 'stage=input.read.after\nstage=input.read.before\n'
       printf '%s' '{"state":"unknown","reason":"fixture_no_provider"}'
       exit 69
       """, into: artifacts)
-    let reply = await call(child, action: "read", fields: Self.readFields)
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "output_undecodable")
   }
 
   @Test internal func duplicateMarkersAreMalformed() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       printf 'stage=input.read.before\nstage=input.read.before\n'
       printf '%s' '{"state":"unknown","reason":"fixture_no_provider"}'
       exit 69
       """, into: artifacts)
-    let reply = await call(child, action: "read", fields: Self.readFields)
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.reason == "output_undecodable")
   }
 
   @Test internal func unknownMarkerLineStaysInTheResultAndFailsDecode() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     // A line naming an operation the action never expects is not a marker: it
     // stays in the non-marker rest, which then is not a reply and fails closed.
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       printf 'stage=bogus.op.before\n'
       printf '%s' '{"state":"unknown","reason":"fixture_no_provider"}'
       exit 69
       """, into: artifacts)
-    let reply = await call(child, action: "read", fields: Self.readFields)
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.reason == "output_undecodable")
   }
 
   @Test internal func undecodableJSONReportsClosedTransportFacts() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       printf 'stage=input.read.before\nstage=input.read.after\n'
       printf '%s' 'PRIVATE not json'
       exit 69
       """, into: artifacts)
-    let reply = await call(child, action: "read", fields: Self.readFields)
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.reason == "output_undecodable")
-    let transport = try #require(reply.transport)
+    let transport: String = try #require(reply.transport)
     #expect(transport.hasPrefix("path=json; bytes=63; body=16; exit=69; starts_with_brace=no"))
     #expect(transport.contains("stage=after input read, before permission checking"))
     #expect(!transport.contains("PRIVATE"))
   }
 
   @Test internal func malformedMarkersReportClosedTransportFacts() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       printf 'stage=input.read.after\nstage=input.read.before\n'
       printf '%s' '{"state":"unknown","reason":"fixture_no_provider"}'
       exit 69
       """, into: artifacts)
-    let reply = await call(child, action: "read", fields: Self.readFields)
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.reason == "output_undecodable")
-    let transport = try #require(reply.transport)
+    let transport: String = try #require(reply.transport)
     #expect(transport.hasPrefix("path=markers; bytes="))
     #expect(!transport.contains("fixture_no_provider"))
   }
 
   @Test internal func markerByteOverflowIsOutputTooLarge() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       i=0
@@ -550,45 +550,45 @@ internal struct SectionsWorkerTransportTests {
       done
       exit 0
       """, into: artifacts)
-    let reply = await call(child, action: "read", fields: Self.readFields)
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "output_too_large")
   }
 
   @Test internal func partialMarkerLineAtSignalIsAbsent() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       printf 'stage=input.read.before\nstage=input.read.after\nstage=perm'
       kill -TRAP $$
       """, into: artifacts)
-    let reply = await call(child, action: "read", fields: Self.readFields)
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.reason == "child_signaled_5")
     // Only the complete line counts; the partial tail is missing data.
     #expect(reply.stage == "after input read, before permission checking")
   }
 
   @Test internal func markersWithValidReplyStillDecode() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       printf 'stage=input.read.before\nstage=input.read.after\nstage=permission.check.before\nstage=permission.check.after\nstage=store.create.before\nstage=store.create.after\nstage=lists.enumerate.before\nstage=lists.enumerate.after\nstage=labels.validate.before\nstage=labels.validate.after\nstage=reply.encode.before\nstage=reply.encode.after\n'
       printf '%s' '{"state":"labels","reason":"local_selection_only","lists":[]}'
       exit 0
       """, into: artifacts)
-    let reply = await call(child)
+    let reply: SectionsReply = await call(child)
     #expect(reply.state == "labels")
     #expect(reply.lists?.isEmpty == true)
   }
 
   @Test internal func nearMaxReplyWithMarkersDecodes() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       printf 'stage=input.read.before\n'
@@ -596,16 +596,16 @@ internal struct SectionsWorkerTransportTests {
       printf '{"state":"unknown","reason":"%s"}' "$padding"
       exit 0
       """, into: artifacts)
-    let reply = await call(child)
+    let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
     #expect(reply.reason == String(repeating: "x", count: 16000))
   }
 
   @Test internal func nonMarkerBytesOverBoundAreOutputTooLarge() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     // Under the aggregate bound but over the non-marker bound: still refuse.
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       printf 'stage=input.read.before\n'
@@ -613,7 +613,7 @@ internal struct SectionsWorkerTransportTests {
       printf '{"state":"unknown","reason":"%s"}' "$padding"
       exit 0
       """, into: artifacts)
-    let reply = await call(child)
+    let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "output_too_large")
   }
@@ -652,16 +652,16 @@ internal struct SectionsWorkerTransportTests {
   }
 
   @Test internal func nonceEchoBindsOnlyTheExpectedRequest() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let nonce = "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE"
-    let child = try makeChild(
+    let nonce: String = "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE"
+    let child: URL = try makeChild(
       """
       cat >/dev/null
       printf '%s' '{"state":"unknown","reason":"fixture_no_provider","requestNonce":"\(nonce)","requestBound":false}'
       exit 69
       """, into: artifacts)
-    let reply = await Task.detached {
+    let reply: SectionsReply = await Task.detached {
       SectionsWorkerTransport.call(
         executable: child, arguments: [], action: "labels", fields: [:], expectedNonce: nonce)
     }.value
@@ -670,17 +670,17 @@ internal struct SectionsWorkerTransportTests {
   }
 
   @Test internal func missingOrDifferentNonceCannotClaimBinding() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let nonce = "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE"
+    let nonce: String = "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE"
     for echo in ["", ",\"requestNonce\":\"11111111-2222-4333-8444-555555555555\""] {
-      let child = try makeChild(
+      let child: URL = try makeChild(
         """
         cat >/dev/null
         printf '%s' '{"state":"section","reason":"exact_object_candidate","sectionMatched":true,"requestBound":true\(echo)}'
         exit 0
         """, into: artifacts)
-      let reply = await Task.detached {
+      let reply: SectionsReply = await Task.detached {
         SectionsWorkerTransport.call(
           executable: child, arguments: [], action: "labels", fields: [:], expectedNonce: nonce)
       }.value
@@ -692,26 +692,27 @@ internal struct SectionsWorkerTransportTests {
   }
 
   @Test internal func compiledStampEchoMustMatchBothParentFields() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let nonce = "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE"
-    let revision = String(repeating: "a", count: 40)
-    let manifest = String(repeating: "b", count: 64)
+    let nonce: String = "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE"
+    let revision: String = String(repeating: "a", count: 40)
+    let manifest: String = String(repeating: "b", count: 64)
     for mode in ["match", "revision", "manifest", "missing"] {
-      let wrong = mode != "match"
-      let observed = mode == "revision" ? String(repeating: "c", count: 40) : revision
-      let observedManifest = mode == "manifest" ? String(repeating: "d", count: 64) : manifest
-      let stampFields =
+      let wrong: Bool = mode != "match"
+      let observed: String = mode == "revision" ? String(repeating: "c", count: 40) : revision
+      let observedManifest: String =
+        mode == "manifest" ? String(repeating: "d", count: 64) : manifest
+      let stampFields: String =
         mode == "missing"
         ? ""
         : ",\"sourceRevision\":\"\(observed)\",\"sourceManifest\":\"\(observedManifest)\""
-      let child = try makeChild(
+      let child: URL = try makeChild(
         """
         cat >/dev/null
         printf '%s' '{"state":"unknown","reason":"fixture_no_provider","requestNonce":"\(nonce)","buildBound":true\(stampFields)}'
         exit 69
         """, into: artifacts)
-      let reply = await Task.detached {
+      let reply: SectionsReply = await Task.detached {
         SectionsWorkerTransport.call(
           executable: child, arguments: [], action: "labels", fields: [:],
           expectedNonce: nonce, expectedRevision: revision, expectedManifest: manifest)
@@ -724,27 +725,27 @@ internal struct SectionsWorkerTransportTests {
   }
 
   @Test internal func helperDigestRefusesExpiredBudgetAndSymlink() throws {
-    let directory = FileManager.default.temporaryDirectory
+    let directory: URL = FileManager.default.temporaryDirectory
       .appendingPathComponent("sections-hash-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
-    let file = directory.appendingPathComponent("helper")
+    let file: URL = directory.appendingPathComponent("helper")
     try Data("abc".utf8).write(to: file)
-    let deadline = DispatchTime.now().uptimeNanoseconds + 1_000_000_000
-    let digest = try SectionsBuildAttribution.helperDigest(file, deadline: deadline)
+    let deadline: UInt64 = DispatchTime.now().uptimeNanoseconds + 1_000_000_000
+    let digest: String = try SectionsBuildAttribution.helperDigest(file, deadline: deadline)
     #expect(digest == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
     #expect(throws: (any Error).self) {
       _ = try SectionsBuildAttribution.helperDigest(file, deadline: 0)
     }
-    let oversized = directory.appendingPathComponent("oversized")
+    let oversized: URL = directory.appendingPathComponent("oversized")
     FileManager.default.createFile(atPath: oversized.path, contents: nil)
-    let handle = try FileHandle(forWritingTo: oversized)
+    let handle: FileHandle = try FileHandle(forWritingTo: oversized)
     try handle.truncate(atOffset: 16 * 1024 * 1024 + 1)
     try handle.close()
     #expect(throws: (any Error).self) {
       _ = try SectionsBuildAttribution.helperDigest(oversized, deadline: deadline)
     }
-    let link = directory.appendingPathComponent("link")
+    let link: URL = directory.appendingPathComponent("link")
     try FileManager.default.createSymbolicLink(at: link, withDestinationURL: file)
     #expect(throws: (any Error).self) {
       _ = try SectionsBuildAttribution.helperDigest(link, deadline: deadline)
@@ -752,17 +753,17 @@ internal struct SectionsWorkerTransportTests {
   }
 
   @Test internal func ordinaryAndUnstampedContextsUseTheRealNonceOnlyAssembly() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       /usr/bin/python3 -c 'import json,sys; r=json.load(sys.stdin); print(json.dumps({"state":"unknown","reason":"fixture_no_provider","requestNonce":r["requestNonce"],"buildBound":True}))'
       exit 69
       """, into: artifacts)
-    let link = child.deletingLastPathComponent().appendingPathComponent("helper-link")
+    let link: URL = child.deletingLastPathComponent().appendingPathComponent("helper-link")
     try FileManager.default.createSymbolicLink(at: link, withDestinationURL: child)
     for enabled in [false, true] {
-      let reply = await Task.detached {
+      let reply: SectionsReply = await Task.detached {
         SectionsWorkerTransport.callWithBuildContext(
           executable: link, action: "labels", fields: [:],
           attributionEnabled: enabled, revision: "", manifest: "")
@@ -779,19 +780,19 @@ internal struct SectionsWorkerTransportTests {
   }
 
   @Test internal func attributedAssemblyDetectsChangedHelperFile() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let revision = String(repeating: "a", count: 40)
-    let manifest = String(repeating: "b", count: 64)
+    let revision: String = String(repeating: "a", count: 40)
+    let manifest: String = String(repeating: "b", count: 64)
     for mutate in [false, true] {
-      let mutation = mutate ? "printf '#changed\\n' >> \"$0\"" : ":"
-      let child = try makeChild(
+      let mutation: String = mutate ? "printf '#changed\\n' >> \"$0\"" : ":"
+      let child: URL = try makeChild(
         """
         \(mutation)
         /usr/bin/python3 -c 'import json,sys; r=json.load(sys.stdin); print(json.dumps({"state":"unknown","reason":"fixture_no_provider","requestNonce":r["requestNonce"],"sourceRevision":"\(revision)","sourceManifest":"\(manifest)"}))'
         exit 69
         """, into: artifacts)
-      let reply = await Task.detached {
+      let reply: SectionsReply = await Task.detached {
         SectionsWorkerTransport.callWithBuildContext(
           executable: child, action: "labels", fields: [:],
           attributionEnabled: true, revision: revision, manifest: manifest)
@@ -814,13 +815,13 @@ internal struct SectionsWorkerTransportTests {
   // sections.read window; a stream may lose lines or repeat a cycle. These fixtures
   // reproduce that exact shape (the real
   // native failure was 13 outer lines, 355 bytes, then objects.bind.before).
-  private static let sectionsOuterPrefix =
+  private static let sectionsOuterPrefix: [String] =
     [
       "input.read", "permission.check", "store.create", "calendar.bind", "sections.enumerate",
       "framework.load",
     ].flatMap { ["stage=\($0).before\n", "stage=\($0).after\n"] }
     + ["stage=sections.read.before\n"]
-  private static let sectionsInner =
+  private static let sectionsInner: [String] =
     [
       "stage=objects.bind.before\n", "stage=objects.bind.after\n",
       "stage=membership.call.before\n", "stage=membership.call.after\n",
@@ -829,7 +830,7 @@ internal struct SectionsWorkerTransportTests {
   private static func sectionsOutput(
     reminders: Int, inner: [String]? = nil, closing: Bool = true, body: String = "{}"
   ) -> Data {
-    var text = sectionsOuterPrefix.joined()
+    var text: String = sectionsOuterPrefix.joined()
     for _ in 0..<reminders { text += (inner ?? sectionsInner).joined() }
     if closing {
       text += "stage=sections.read.after\nstage=reply.encode.before\nstage=reply.encode.after\n"
@@ -844,7 +845,7 @@ internal struct SectionsWorkerTransportTests {
 
   @Test internal func sectionsInnerMarkersAreAcceptedForOneTwoAndTwoHundredReminders() {
     for count in [0, 1, 2, 3, 200] {
-      let split = SectionsWorkerTransport.splitMarkers(
+      let split: SectionsWorkerTransport.MarkerSplit = SectionsWorkerTransport.splitMarkers(
         Self.sectionsOutput(reminders: count), action: "sections")
       #expect(!split.malformed)
       #expect(!split.overflow)
@@ -859,20 +860,20 @@ internal struct SectionsWorkerTransportTests {
         Self.sectionsOutput(reminders: 201), action: "sections"
       ).malformed)
     // A reversed stream is the minimum-cycle reading (four cycles), not malformed.
-    let reversed = Array(Self.sectionsInner.reversed())
+    let reversed: [String] = Array(Self.sectionsInner.reversed())
     #expect(
       !SectionsWorkerTransport.splitMarkers(
         Self.sectionsOutput(reminders: 1, inner: reversed), action: "sections"
       ).malformed)
     // After the window has closed.
-    var late = Self.sectionsOutput(reminders: 0, body: "")
+    var late: Data = Self.sectionsOutput(reminders: 0, body: "")
     late.append(Data((Self.sectionsInner.joined() + "{}").utf8))
     #expect(SectionsWorkerTransport.splitMarkers(late, action: "sections").malformed)
   }
 
   @Test internal func innerSectionsMarkersAreNotAcceptedForOtherActions() {
     for action in ["labels", "locate"] {
-      let split = SectionsWorkerTransport.splitMarkers(
+      let split: SectionsWorkerTransport.MarkerSplit = SectionsWorkerTransport.splitMarkers(
         Data("stage=input.read.before\nstage=objects.bind.before\n{}".utf8), action: action)
       #expect(String(data: split.rest, encoding: .utf8)?.hasPrefix("stage=objects") == true)
     }
@@ -882,41 +883,41 @@ internal struct SectionsWorkerTransportTests {
     #expect(SectionsWorkerTransport.markerCap(for: "labels") == 512)
     #expect(SectionsWorkerTransport.markerCap(for: "read") == 512)
     #expect(SectionsWorkerTransport.markerCap(for: "sections") == 24_576)
-    let overflow = Data(String(repeating: "stage=input.read.before\n", count: 30).utf8)
+    let overflow: Data = Data(String(repeating: "stage=input.read.before\n", count: 30).utf8)
     #expect(SectionsWorkerTransport.splitMarkers(overflow, action: "labels").overflow)
   }
 
   @Test internal func batchReplyWithInnerReaderMarkersDecodesEndToEnd() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let directory = FileManager.default.temporaryDirectory
+    let directory: URL = FileManager.default.temporaryDirectory
       .appendingPathComponent("sections-inner-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     artifacts.paths.append(directory)
-    let markerFile = directory.appendingPathComponent("markers.txt")
+    let markerFile: URL = directory.appendingPathComponent("markers.txt")
     try Self.sectionsOutput(reminders: 3, body: "").write(to: markerFile)
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       cat '\(markerFile.path)'
       printf '%s' '{"state":"unknown","reason":"fixture_no_provider"}'
       exit 69
       """, into: artifacts)
-    let reply = await call(child, action: "sections", fields: [:])
+    let reply: SectionsReply = await call(child, action: "sections", fields: [:])
     #expect(reply.reason == "fixture_no_provider")
     #expect(reply.reason != "output_undecodable")
   }
 
   @Test internal func innerMarkersAfterTheReplyAreUndecodable() async throws {
-    let artifacts = TempArtifacts()
+    let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
-    let directory = FileManager.default.temporaryDirectory
+    let directory: URL = FileManager.default.temporaryDirectory
       .appendingPathComponent("sections-noise-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     artifacts.paths.append(directory)
-    let markerFile = directory.appendingPathComponent("markers.txt")
+    let markerFile: URL = directory.appendingPathComponent("markers.txt")
     try Self.sectionsOutput(reminders: 0, body: "").write(to: markerFile)
-    let child = try makeChild(
+    let child: URL = try makeChild(
       """
       cat > /dev/null
       cat '\(markerFile.path)'
@@ -924,7 +925,7 @@ internal struct SectionsWorkerTransportTests {
       printf 'stage=objects.bind.before\n'
       exit 69
       """, into: artifacts)
-    let reply = await call(child, action: "sections", fields: [:])
+    let reply: SectionsReply = await call(child, action: "sections", fields: [:])
     #expect(reply.reason == "output_undecodable")
   }
 
@@ -934,7 +935,7 @@ internal struct SectionsWorkerTransportTests {
     readBefore: Bool = true, inner: [String], readAfter: Bool = true,
     encode: Bool = true, afterEncode: [String] = [], body: String = "{}"
   ) -> Data {
-    var text = Self.sectionsOuterPrefix.dropLast().joined()
+    var text: String = Self.sectionsOuterPrefix.dropLast().joined()
     if readBefore { text += "stage=sections.read.before\n" }
     text += inner.joined()
     if readAfter { text += "stage=sections.read.after\n" }
@@ -948,8 +949,8 @@ internal struct SectionsWorkerTransportTests {
   }
 
   @Test internal func partialReaderCyclesRestartAndMixWithFullAndEmptyRows() {
-    let bind = Self.sectionsInner
-    let full = bind
+    let bind: [String] = Self.sectionsInner
+    let full: [String] = bind
     let cases: [[String]] = [
       [bind[0]] + full,
       [bind[0], bind[1], bind[2]] + full,
@@ -957,7 +958,7 @@ internal struct SectionsWorkerTransportTests {
       full + full + [bind[0]],
     ]
     for lines in cases {
-      let split = SectionsWorkerTransport.splitMarkers(
+      let split: SectionsWorkerTransport.MarkerSplit = SectionsWorkerTransport.splitMarkers(
         Self.sectionsLines(inner: lines), action: "sections")
       #expect(!split.malformed)
       #expect(!split.overflow)
@@ -969,11 +970,11 @@ internal struct SectionsWorkerTransportTests {
   @Test internal func duplicateAndBackwardReaderMarkersAreCountedAsCyclesAndBounded() {
     // A stream cannot tell a duplicate or backward line from the next reminder's
     // cycle with lost lines, so each is the minimum cycle reading, bounded at 200.
-    let bind = Self.sectionsInner
+    let bind: [String] = Self.sectionsInner
     #expect(!isMalformed(Self.sectionsLines(inner: [bind[0], bind[1], bind[1]])))
     #expect(!isMalformed(Self.sectionsLines(inner: [bind[2], bind[1]])))
     #expect(!isMalformed(Self.sectionsLines(inner: [bind[0], bind[2], bind[1]])))
-    let duplicates = { (count: Int) in Array(repeating: bind[1], count: count) }
+    let duplicates: (Int) -> [String] = { (count: Int) in Array(repeating: bind[1], count: count) }
     #expect(!isMalformed(Self.sectionsLines(inner: duplicates(200))))
     #expect(isMalformed(Self.sectionsLines(inner: duplicates(201))))
   }
@@ -1001,13 +1002,13 @@ internal struct SectionsWorkerTransportTests {
         Self.sectionsLines(
           readBefore: false, inner: Self.sectionsInner, readAfter: false, encode: false)))
     // Reader lines with no outer marker before them (all lost) are not rejected by position.
-    let bare = Data((Self.sectionsInner.joined() + "{}").utf8)
+    let bare: Data = Data((Self.sectionsInner.joined() + "{}").utf8)
     #expect(!SectionsWorkerTransport.splitMarkers(bare, action: "sections").malformed)
   }
 
   @Test internal func readerLinesAdvanceTheOuterCursor() {
-    let outer = Self.sectionsOuterPrefix.dropLast().joined()
-    let inner = Self.sectionsInner[0]
+    let outer: String = Self.sectionsOuterPrefix.dropLast().joined()
+    let inner: String = Self.sectionsInner[0]
     // Reader line, then an earlier outer marker: malformed.
     #expect(isMalformed(Data((outer + inner + "stage=framework.load.after\n{}").utf8)))
     #expect(isMalformed(Data((outer + inner + "stage=sections.enumerate.after\n{}").utf8)))
@@ -1030,29 +1031,29 @@ internal struct SectionsWorkerTransportTests {
   @Test internal func exactTwoHundredAreAcceptedAndMarkerCapOverflowsFirst() {
     #expect(!isMalformed(Self.sectionsOutput(reminders: 200)))
     #expect(isMalformed(Self.sectionsOutput(reminders: 201)))
-    let capped = SectionsWorkerTransport.splitMarkers(
+    let capped: SectionsWorkerTransport.MarkerSplit = SectionsWorkerTransport.splitMarkers(
       Self.sectionsOutput(reminders: 230), action: "sections")
     #expect(capped.overflow)
   }
 
   @Test internal func transportBodyBoundaryAtTwoHundredReminders() async throws {
     for (size, tooLarge) in [(65_536, false), (65_537, true)] {
-      let artifacts = TempArtifacts()
+      let artifacts: TempArtifacts = TempArtifacts()
       defer { artifacts.removeAll() }
-      let directory = FileManager.default.temporaryDirectory
+      let directory: URL = FileManager.default.temporaryDirectory
         .appendingPathComponent("sections-boundary-" + UUID().uuidString)
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       artifacts.paths.append(directory)
-      let markerFile = directory.appendingPathComponent("markers.txt")
+      let markerFile: URL = directory.appendingPathComponent("markers.txt")
       try Self.sectionsOutput(reminders: 200, body: "").write(to: markerFile)
-      let child = try makeChild(
+      let child: URL = try makeChild(
         """
         cat > /dev/null
         cat '\(markerFile.path)'
         /usr/bin/head -c \(size) /dev/zero | /usr/bin/tr '\\0' 'x'
         exit 0
         """, into: artifacts)
-      let reply = await call(child, action: "sections", fields: [:])
+      let reply: SectionsReply = await call(child, action: "sections", fields: [:])
       #expect((reply.reason == "output_too_large") == tooLarge)
     }
   }
