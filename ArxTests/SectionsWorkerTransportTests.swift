@@ -290,7 +290,7 @@ internal struct SectionsWorkerTransportTests {
       exit 1
       """, into: artifacts)
     let reply: SectionsReply = await call(child)
-    let launches: String = try String(contentsOf: countFile, encoding: .utf8)
+    let launches: Int = try String(contentsOf: countFile, encoding: .utf8)
       .split(separator: "\n").count
     #expect(reply.state == "unknown")
     #expect(reply.reason == "child_exit_1")
