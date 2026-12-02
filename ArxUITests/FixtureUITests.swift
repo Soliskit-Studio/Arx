@@ -25,7 +25,7 @@ internal final class FixtureUITests: XCTestCase {
 
   @MainActor
   internal func testSectionsStatusIsReadOnly() throws {
-    let status = app.staticTexts["sections-status"]
+    let status: XCUIElement = app.staticTexts["sections-status"]
     XCTAssertTrue(status.waitForExistence(timeout: 10))
     // Fixture mode serves fixture labels, so the read-only wording applies.
     XCTAssertTrue(status.label.contains("read-only"))
@@ -44,7 +44,7 @@ internal final class FixtureUITests: XCTestCase {
 
   @MainActor
   internal func testGrantCheckboxToggles() throws {
-    let inbox = app.checkBoxes["list-grant-inbox"]
+    let inbox: XCUIElement = app.checkBoxes["list-grant-inbox"]
     XCTAssertTrue(inbox.waitForExistence(timeout: 10))
     XCTAssertEqual(inbox.value as? Int, 0)
     inbox.click()

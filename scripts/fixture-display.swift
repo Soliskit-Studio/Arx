@@ -18,7 +18,7 @@ import Foundation
         NSLocalizedDescriptionKey: "Display setup is restricted to CI."
       ])
   }
-  let display = CGMainDisplayID()
+  let display: CGDirectDisplayID = CGMainDisplayID()
   guard let original = CGDisplayCopyDisplayMode(display),
     let modes = CGDisplayCopyAllDisplayModes(display, nil) as? [CGDisplayMode]
   else {
@@ -49,18 +49,18 @@ import Foundation
     else {
       throw NSError(domain: "FixtureDisplay", code: 3)
     }
-    let prepared = CGConfigureDisplayWithDisplayMode(configuration, display, mode, nil)
+    let prepared: CGError = CGConfigureDisplayWithDisplayMode(configuration, display, mode, nil)
     guard prepared == .success else {
       CGCancelDisplayConfiguration(configuration)
       throw NSError(domain: "FixtureDisplay", code: Int(prepared.rawValue))
     }
-    let applied = CGCompleteDisplayConfiguration(configuration, .forSession)
+    let applied: CGError = CGCompleteDisplayConfiguration(configuration, .forSession)
     guard applied == .success else {
       throw NSError(domain: "FixtureDisplay", code: Int(applied.rawValue))
     }
   }
-  let bounds = CGDisplayBounds(display)
-  let needsMode = bounds.width < 1280 || bounds.height < 800
+  let bounds: CGRect = CGDisplayBounds(display)
+  let needsMode: Bool = bounds.width < 1280 || bounds.height < 800
   if needsMode {
     guard
       let selected = modes.filter({ $0.width >= 1280 && $0.height >= 800 })
@@ -90,10 +90,10 @@ import Foundation
           NSLocalizedDescriptionKey: "CI display did not reach the required geometry."
         ])
     }
-    let child = Process()
+    let child: Process = Process()
     child.executableURL = URL(fileURLWithPath: "/bin/bash")
     child.arguments = [CommandLine.arguments[1]]
-    var environment = ProcessInfo.processInfo.environment
+    var environment: [String: String] = ProcessInfo.processInfo.environment
     environment["ARX_FIXTURE_DISPLAY_READY"] = "1"
     child.environment = environment
     try child.run()
