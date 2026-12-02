@@ -8,7 +8,7 @@
 
 import PackageDescription
 
-internal let package = Package(
+internal let package: Package = Package(
   name: "ArxBridge",
   platforms: [.macOS(.v15)],
   products: [.library(name: "BridgeCore", targets: ["BridgeCore"])],

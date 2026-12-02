@@ -20,8 +20,8 @@ public struct BridgeConfiguration: Sendable {
       url.path.isEmpty || url.path == "/", (1024...65535).contains(port),
       !host.contains(":"), !host.contains("localhost"), host != "127.0.0.1"
     else { throw BridgeFailure.invalid }
-    let portSuffix = url.port.flatMap { $0 == 443 ? nil : ":\($0)" } ?? ""
-    let authority = host.lowercased() + portSuffix
+    let portSuffix: String = url.port.flatMap { $0 == 443 ? nil : ":\($0)" } ?? ""
+    let authority: String = host.lowercased() + portSuffix
     self.origin = "https://" + authority
     self.host = authority
     self.port = port
@@ -47,7 +47,7 @@ public struct BridgeServer: Sendable {
   public func application(onRunning: @escaping @Sendable () async -> Void = {})
     -> some ApplicationProtocol
   {
-    let router = Router()
+    let router: Router<BasicRequestContext> = Router()
     router.add(middleware: EnvelopeMiddleware(server: self))
     for path in Self.webContentTypes.keys.sorted() + ["/api/session", "/api/lists"] {
       router.get(RouterPath(path)) { request, _ in await handle(request) }
@@ -55,7 +55,7 @@ public struct BridgeServer: Sendable {
     for path in ["/api/pair", "/api/read", "/api/mutate"] {
       router.post(RouterPath(path)) { request, _ in await handle(request) }
     }
-    var logger = Logger(label: "ArxBridge")
+    var logger: Logger = Logger(label: "ArxBridge")
     logger.logLevel = .critical  // no request/body/auth data in routine logs
     return Application(
       router: router,
@@ -88,9 +88,9 @@ public struct BridgeServer: Sendable {
   }
   private func handle(_ request: Request) async -> Response {
     do {
-      let path = request.uri.path
+      let path: String = request.uri.path
       if request.method == .get, let contentType = Self.webContentTypes[path] {
-        let name = path == "/" ? "index.html" : String(path.dropFirst())
+        let name: String = path == "/" ? "index.html" : String(path.dropFirst())
         guard
           let url = Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "Web"),
           let data = try? Data(contentsOf: url)
@@ -99,23 +99,23 @@ public struct BridgeServer: Sendable {
       }
       if path == "/api/pair" {
         let pair: PairRequest = try await decode(request)
-        let state = try await sharing.exchange(pair.secret)
-        var result = try json(
+        let state: (token: String, csrf: String) = try await sharing.exchange(pair.secret)
+        var result: Response = try json(
           SessionResponse(
             rights: try await sharing.sessionState(state.token).rights, csrf: state.csrf))
         result.headers[.setCookie] =
           "__Host-arx=\(state.token); Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=86400"
         return result
       }
-      let cookies =
+      let cookies: [String] =
         header("Cookie", request)?.split(separator: ";").map {
           $0.trimmingCharacters(in: .whitespaces)
         } ?? []
-      let matching = cookies.filter { $0.hasPrefix("__Host-arx=") }
+      let matching: [String] = cookies.filter { $0.hasPrefix("__Host-arx=") }
       guard matching.count == 1 else { throw BridgeFailure.denied }
-      let token = String(matching[0].dropFirst("__Host-arx=".count))
+      let token: String = String(matching[0].dropFirst("__Host-arx=".count))
       if path == "/api/session" {
-        let state = try await sharing.sessionState(token)
+        let state: (rights: ClientRights, csrf: String) = try await sharing.sessionState(token)
         return try json(SessionResponse(rights: state.rights, csrf: state.csrf))
       }
       if path == "/api/lists" { return try json(try await sharing.sharedLists(token)) }
@@ -179,8 +179,8 @@ public struct BridgeServer: Sendable {
   private func failureResponse(_ error: any Error) -> Response {
     let status: HTTPResponse.Status
     let message: String
-    let writeFailure = error as? WriteFailure
-    let failure = writeFailure?.failure ?? (error as? BridgeFailure)
+    let writeFailure: WriteFailure? = error as? WriteFailure
+    let failure: BridgeFailure? = writeFailure?.failure ?? (error as? BridgeFailure)
     switch failure ?? .denied {
     case BridgeFailure.conflict:
       status = .conflict
@@ -227,7 +227,7 @@ public struct BridgeServer: Sendable {
       }
       throw error
     }
-    let decoder = JSONDecoder()
+    let decoder: JSONDecoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
     // A body that does not parse is a bad request, not a lost session.
     do { return try decoder.decode(T.self, from: Data(body.readableBytesView)) } catch {
@@ -236,19 +236,19 @@ public struct BridgeServer: Sendable {
   }
   private func json<T: Encodable>(_ value: T, status: HTTPResponse.Status = .ok) throws -> Response
   {
-    let encoder = JSONEncoder()
+    let encoder: JSONEncoder = JSONEncoder()
     encoder.dateEncodingStrategy = .iso8601
     return response(status, data: try encoder.encode(value))
   }
   private func response(
     _ status: HTTPResponse.Status, data: Data, contentType: String = "application/json"
   ) -> Response {
-    var fields = securityHeaders()
+    var fields: HTTPFields = securityHeaders()
     fields[.contentType] = contentType
     return Response(status: status, headers: fields, body: .init(byteBuffer: .init(bytes: data)))
   }
   private func securityHeaders() -> HTTPFields {
-    var fields = HTTPFields()
+    var fields: HTTPFields = HTTPFields()
     for (name, value) in [
       ("Cache-Control", "no-store"),
       ("X-Content-Type-Options", "nosniff"),

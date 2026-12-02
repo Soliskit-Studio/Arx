@@ -12,7 +12,7 @@ import Testing
 
 internal struct ModelTests {
   @Test internal func validDatesAndAlarmsRoundTrip() throws {
-    var fields = ReminderFields(title: "Test")
+    var fields: ReminderFields = ReminderFields(title: "Test")
     fields.start = .init(year: 2030, month: 1, day: 1)
     fields.due = .init(
       year: 2030, month: 1, day: 2, hour: 10, minute: 30, timeZone: "America/Los_Angeles")
@@ -37,7 +37,7 @@ internal struct ModelTests {
     }
   }
   @Test internal func invalidTextURLAlarmAndRecurrence() throws {
-    var fields = ReminderFields(title: " ")
+    var fields: ReminderFields = ReminderFields(title: " ")
     #expect(throws: BridgeFailure.invalid) { try fields.validate() }
     fields.title = "Test"
     fields.url = "file:///secret"

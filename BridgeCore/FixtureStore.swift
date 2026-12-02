@@ -8,7 +8,7 @@
 import Foundation
 
 @MainActor public final class FixtureStore: ReminderStore {
-  public var authorized = true
+  public var authorized: Bool = true
   public var collections: [ReminderList] = [
     .init(id: "inbox", title: "Inbox", source: "Fixture account"),
     .init(id: "weekend", title: "Weekend", source: "Fixture account"),
@@ -22,7 +22,7 @@ import Foundation
   /// Fixture section labels by reminder id. Reminders without an entry read as Unknown.
   public var sectionLabelsByID: [String: SectionLabel] = [:]
   /// Number of section reads requested, for tests of the read bound.
-  public private(set) var sectionReadCount = 0
+  public private(set) var sectionReadCount: Int = 0
   public var beforeFetch: (@MainActor () async -> Void)?
   public init() {}
   public func lists() throws -> [ReminderList] {
@@ -30,13 +30,13 @@ import Foundation
     return collections
   }
   public func reminderIDs(in list: String) async throws -> [String] {
-    let snapshot = rows.values.filter { $0.listID == list }.map(\.id)
+    let snapshot: [String] = rows.values.filter { $0.listID == list }.map(\.id)
     await beforeFetch?()
     return snapshot
   }
   public func sectionLabels(in list: String, ids: [String]) async -> [String: SectionLabel] {
     sectionReadCount += 1
-    let pairs = ids.map { ($0, sectionLabelsByID[$0] ?? .unavailable) }
+    let pairs: [(String, SectionLabel)] = ids.map { ($0, sectionLabelsByID[$0] ?? .unavailable) }
     return Dictionary(pairs, uniquingKeysWith: { first, _ in first })
   }
   public func current(_ id: String) throws -> SharedReminder {
@@ -48,7 +48,7 @@ import Foundation
       try writable(list)
       try fields.validate()
     } catch { throw PrecommitRefusal(error as? BridgeFailure ?? .unavailable) }
-    let item = SharedReminder(id: UUID().uuidString, listID: list, fields: fields)
+    let item: SharedReminder = SharedReminder(id: UUID().uuidString, listID: list, fields: fields)
     rows[item.id] = item
     return item
   }

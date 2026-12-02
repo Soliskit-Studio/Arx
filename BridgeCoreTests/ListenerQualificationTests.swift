@@ -8,17 +8,17 @@ import Testing
 @testable import BridgeCore
 
 @MainActor private final class ListenerState {
-  var ready = false
+  var ready: Bool = false
   var result: String?
 }
 @MainActor internal struct ListenerQualificationTests {
   private func launch(_ port: Int) throws -> (Task<Void, Never>, ListenerState, SharingController) {
-    let sharing = SharingController(store: FixtureStore())
+    let sharing: SharingController = SharingController(store: FixtureStore())
     try sharing.start()
-    let server = BridgeServer(
+    let server: BridgeServer = BridgeServer(
       sharing: sharing, configuration: try .init(origin: "https://bridge.example.com", port: port))
-    let state = ListenerState()
-    let task = Task { @MainActor in
+    let state: ListenerState = ListenerState()
+    let task: Task<(), Never> = Task { @MainActor in
       do {
         try await server.run { await MainActor.run { state.ready = true } }
         state.result = "returned"
@@ -32,19 +32,21 @@ import Testing
     }
   }
   private func headers() -> HTTPFields {
-    var fields = HTTPFields()
+    var fields: HTTPFields = HTTPFields()
     fields[HTTPField.Name("X-Forwarded-Proto")!] = "https"
     return fields
   }
   @Test(arguments: ["no-client", "closed-client", "open-client"])
   internal func restartSucceedsAndLivePortStaysExclusive(connection: String) async throws {
-    let port = Int.random(in: 20000...60000)
-    let (first, firstState, firstSharing) = try launch(port)
+    let port: Int = Int.random(in: 20000...60000)
+    let (first, firstState, firstSharing): (Task<Void, Never>, ListenerState, SharingController) =
+      try launch(port)
     var client: TestClient?
     do {
       try await settle(firstState)
       try #require(firstState.ready, "Fixture listener did not start")
-      let (second, secondState, secondSharing) = try launch(port)
+      let (second, secondState, secondSharing):
+        (Task<Void, Never>, ListenerState, SharingController) = try launch(port)
       do {
         try await settle(secondState)
         #expect(!secondState.ready)
@@ -59,10 +61,10 @@ import Testing
       await second.value
       secondSharing.stop()
       if connection != "no-client" {
-        let opened = TestClient(host: "127.0.0.1", port: port)
+        let opened: TestClient = TestClient(host: "127.0.0.1", port: port)
         client = opened
         opened.connect()
-        let response = try await opened.execute(
+        let response: TestClient.Response = try await opened.execute(
           .init(
             "/", method: .get, authority: "bridge.example.com", headers: headers(), body: nil))
         #expect(response.status == .ok)
@@ -75,13 +77,14 @@ import Testing
       first.cancel()
       await first.value
       // For open-client, leave the client object alive through the next bind.
-      let (restart, restartState, restartSharing) = try launch(port)
+      let (restart, restartState, restartSharing):
+        (Task<Void, Never>, ListenerState, SharingController) = try launch(port)
       do {
         try await settle(restartState)
         try #require(
           restartState.ready, "Same-port restart must succeed, not accept address-in-use")
         try await TestClient.withClient(host: "127.0.0.1", port: port) { fresh in
-          let response = try await fresh.execute(
+          let response: TestClient.Response = try await fresh.execute(
             .init(
               "/", method: .get, authority: "bridge.example.com", headers: headers(), body: nil))
           #expect(response.status == .ok)

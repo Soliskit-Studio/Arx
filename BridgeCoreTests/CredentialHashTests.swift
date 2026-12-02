@@ -5,8 +5,8 @@ import Testing
 
 @MainActor internal struct CredentialHashTests {
   @Test internal func pairingHashesOnceWithTwentyClientsAndPreservesRateLimit() throws {
-    var hashes = 0
-    let c = SharingController(store: FixtureStore()) { value in
+    var hashes: Int = 0
+    let c: SharingController = SharingController(store: FixtureStore()) { value in
       hashes += 1
       return SharingController.digest(value)
     }
@@ -29,57 +29,58 @@ import Testing
     #expect(hashes == 0)
     for invalid in ["wrong", String(repeating: "x", count: 128), String(repeating: "界", count: 42)]
     {
-      let before = hashes
+      let before: Int = hashes
       #expect(throws: BridgeFailure.rateLimited) { try c.exchange(invalid) }
       #expect(hashes == before + 1)
     }
     // A valid secret remains usable even after strangers exhaust failed guesses.
     for secret in secrets {
-      let before = hashes
+      let before: Int = hashes
       _ = try c.exchange(secret)
       #expect(hashes == before + 1)
     }
   }
 
   @Test internal func sessionsHashOnceWithTwentyClientsAndRejectOversizedBeforeHashing() throws {
-    var hashes = 0
-    let c = SharingController(store: FixtureStore()) { value in
+    var hashes: Int = 0
+    let c: SharingController = SharingController(store: FixtureStore()) { value in
       hashes += 1
       return SharingController.digest(value)
     }
     try c.start()
     var tokens: [String] = []
     for index in 0..<20 {
-      let (_, secret) = try c.pairClient(label: "Client \(index)", rights: ClientRights())
+      let (_, secret): (UUID, String) = try c.pairClient(
+        label: "Client \(index)", rights: ClientRights())
       tokens.append(try c.exchange(secret).token)
     }
     hashes = 0
     for token in tokens {
-      let before = hashes
+      let before: Int = hashes
       _ = try c.sessionState(token)
       #expect(hashes == before + 1)
     }
     for invalid in ["wrong", String(repeating: "x", count: 128), String(repeating: "界", count: 42)]
     {
-      let before = hashes
+      let before: Int = hashes
       #expect(throws: BridgeFailure.denied) { try c.sessionState(invalid) }
       #expect(hashes == before + 1)
     }
     for oversized in [String(repeating: "x", count: 129), String(repeating: "界", count: 43)] {
-      let before = hashes
+      let before: Int = hashes
       #expect(throws: BridgeFailure.denied) { try c.sessionState(oversized) }
       #expect(hashes == before)
     }
   }
   @Test internal func mutationIdentityAndEnvelopeEachHashOnceWithTwentyClients() throws {
-    var hashes = 0
-    let c = SharingController(store: FixtureStore()) { value in
+    var hashes: Int = 0
+    let c: SharingController = SharingController(store: FixtureStore()) { value in
       hashes += 1
       return SharingController.digest(value)
     }
     try c.start()
     var states: [(token: String, csrf: String)] = []
-    var rights = ClientRights()
+    var rights: ClientRights = ClientRights()
     rights.lists = ["inbox"]
     rights.read = true
     rights.manage = true
@@ -87,7 +88,7 @@ import Testing
       states.append(try c.exchange(c.pairClient(label: "Client \(index)", rights: rights).1))
     }
     for state in states {
-      var before = hashes
+      var before: Int = hashes
       try c.authorizeMutationEnvelope(state.token, csrf: state.csrf)
       #expect(hashes == before + 1)
       before = hashes

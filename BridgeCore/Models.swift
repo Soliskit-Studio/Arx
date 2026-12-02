@@ -62,9 +62,9 @@ public struct ReminderDate: Codable, Equatable, Sendable {
       minute.map({ (0...59).contains($0) }) ?? true,
       timeZone.map({ TimeZone(identifier: $0) != nil }) ?? true
     else { throw BridgeFailure.invalid }
-    var c = Calendar(identifier: .gregorian)
+    var c: Calendar = Calendar(identifier: .gregorian)
     c.timeZone = TimeZone(secondsFromGMT: 0)!
-    let parts = DateComponents(year: year, month: month, day: day)
+    let parts: DateComponents = DateComponents(year: year, month: month, day: day)
     guard let date = c.date(from: parts),
       c.dateComponents([.year, .month, .day], from: date) == parts
     else { throw BridgeFailure.invalid }
@@ -92,7 +92,7 @@ public struct ReminderAlarm: Codable, Equatable, Sendable {
     self.label = label
   }
   public func validate() throws {
-    let geo = latitude != nil || longitude != nil || proximity != nil || radius != nil
+    let geo: Bool = latitude != nil || longitude != nil || proximity != nil || radius != nil
     guard [absoluteDate != nil, relativeOffset != nil, geo].filter({ $0 }).count == 1 else {
       throw BridgeFailure.invalid
     }
@@ -212,9 +212,9 @@ public struct SharedReminder: Codable, Identifiable, Equatable, Sendable {
 
 public struct ClientRights: Codable, Equatable, Sendable {
   public var lists: Set<String> = []
-  public var read = false
-  public var manage = false
-  public var delete = false
+  public var read: Bool = false
+  public var manage: Bool = false
+  public var delete: Bool = false
   public init() {}
 }
 
@@ -263,13 +263,13 @@ public struct SectionLabel: Codable, Equatable, Sendable {
   public static func unknown(_ reason: String) -> SectionLabel {
     .init(name: nil, unknownReason: reason)
   }
-  public static let unavailable = SectionLabel.unknown("section reading unavailable")
+  public static let unavailable: SectionLabel = SectionLabel.unknown("section reading unavailable")
 }
 
 public struct ReminderPage: Codable, Sendable {
   /// Section names are read only for lists up to this many reminders, matching the
   /// native helper's own whole-list bound. Larger lists read as Unknown.
-  public static let sectionReadLimit = 200
+  public static let sectionReadLimit: Int = 200
   public var items: [SharedReminder]
   /// Section label per reminder id on this page. Kept apart from `SharedReminder`
   /// so edit bases and mutations are unchanged by section reading.

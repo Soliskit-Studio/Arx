@@ -4,9 +4,9 @@ import Testing
 @testable import BridgeCore
 
 @MainActor private final class OutcomeStore: ReminderStore {
-  let fixture = FixtureStore()
-  var mode = "normal"
-  var writes = 0
+  let fixture: FixtureStore = FixtureStore()
+  var mode: String = "normal"
+  var writes: Int = 0
   var authorized: Bool { fixture.authorized }
   func lists() throws -> [ReminderList] { try fixture.lists() }
   func reminderIDs(in list: String) async throws -> [String] {
@@ -16,7 +16,7 @@ import Testing
   func create(in list: String, fields: ReminderFields) throws -> SharedReminder {
     if mode == "refuse" { throw PrecommitRefusal(.denied) }
     writes += 1
-    let item = try fixture.create(in: list, fields: fields)
+    let item: SharedReminder = try fixture.create(in: list, fields: fields)
     if mode == "throw-after-write" { throw BridgeFailure.denied }
     return item
   }
@@ -28,18 +28,19 @@ import Testing
 
 @MainActor internal struct WriteOutcomeTests {
   private func setup() throws -> (OutcomeStore, SharingController, String, String) {
-    let store = OutcomeStore()
-    let c = SharingController(store: store)
+    let store: OutcomeStore = OutcomeStore()
+    let c: SharingController = SharingController(store: store)
     try c.start()
-    var rights = ClientRights()
+    var rights: ClientRights = ClientRights()
     rights.lists = ["inbox"]
     rights.read = true
     rights.manage = true
-    let state = try c.exchange(c.pairClient(label: "Outcome fixture", rights: rights).1)
+    let state: (token: String, csrf: String) = try c.exchange(
+      c.pairClient(label: "Outcome fixture", rights: rights).1)
     return (store, c, state.token, state.csrf)
   }
   @Test internal func provedStoreRefusalsDoNotConsumeUncertainAllowance() throws {
-    let (store, c, token, csrf) = try setup()
+    let (store, c, token, csrf): (OutcomeStore, SharingController, String, String) = try setup()
     store.mode = "refuse"
     for _ in 0..<600 {
       #expect(throws: WriteFailure(.denied, outcome: .refused)) {
@@ -56,9 +57,10 @@ import Testing
         command: .init(action: .create, listID: "inbox", fields: .init(title: "Allowed"))) != nil)
   }
   @Test internal func unknownReplayStaysUnknownAfterPayloadAndRightsChangeAndAtCap() throws {
-    let (store, c, token, csrf) = try setup()
+    let (store, c, token, csrf): (OutcomeStore, SharingController, String, String) = try setup()
     store.mode = "throw-after-write"
-    let command = Mutation(action: .create, listID: "inbox", fields: .init(title: "Uncertain"))
+    let command: Mutation = Mutation(
+      action: .create, listID: "inbox", fields: .init(title: "Uncertain"))
     #expect(throws: WriteFailure(.denied, outcome: .unknown)) {
       try c.mutate(token, csrf: csrf, command: command)
     }
@@ -74,7 +76,7 @@ import Testing
         token, csrf: csrf,
         command: .init(action: .create, listID: "inbox", fields: .init(title: "Over cap")))
     }
-    var changed = command
+    var changed: Mutation = command
     changed.fields?.title = "Changed retry"
     store.fixture.collections.removeAll()
     #expect(throws: WriteFailure(.ambiguous, outcome: .unknown)) {
@@ -83,10 +85,11 @@ import Testing
     #expect(store.writes == 500)
   }
   @Test internal func committedReplayNeverBecomesRefusedOrDisclosesLostAccess() throws {
-    let (store, c, token, csrf) = try setup()
-    let command = Mutation(action: .create, listID: "inbox", fields: .init(title: "Private"))
-    let item = try #require(try c.mutate(token, csrf: csrf, command: command))
-    var changed = command
+    let (store, c, token, csrf): (OutcomeStore, SharingController, String, String) = try setup()
+    let command: Mutation = Mutation(
+      action: .create, listID: "inbox", fields: .init(title: "Private"))
+    let item: SharedReminder = try #require(try c.mutate(token, csrf: csrf, command: command))
+    var changed: Mutation = command
     changed.fields?.title = "Changed retry"
     #expect(throws: WriteFailure(.conflict, outcome: .committed)) {
       try c.mutate(token, csrf: csrf, command: changed)
@@ -99,8 +102,9 @@ import Testing
     #expect(store.writes == 1)
   }
   @Test internal func committedCertaintySurvivesProviderPermissionLossWithoutCachedData() throws {
-    let (store, c, token, csrf) = try setup()
-    let command = Mutation(action: .create, listID: "inbox", fields: .init(title: "Private"))
+    let (store, c, token, csrf): (OutcomeStore, SharingController, String, String) = try setup()
+    let command: Mutation = Mutation(
+      action: .create, listID: "inbox", fields: .init(title: "Private"))
     _ = try c.mutate(token, csrf: csrf, command: command)
     store.fixture.authorized = false
     #expect(throws: WriteFailure(.denied, outcome: .committed)) {

@@ -15,62 +15,70 @@ import Testing
     read: Bool = true, manage: Bool = true, delete: Bool = true,
     lists: Set<String> = ["inbox", "weekend"]
   ) throws -> (FixtureStore, SharingController, String, String) {
-    let store = FixtureStore()
-    let sharing = SharingController(store: FixtureStore())
-    let controller = SharingController(store: store)
+    let store: FixtureStore = FixtureStore()
+    let sharing: SharingController = SharingController(store: FixtureStore())
+    let controller: SharingController = SharingController(store: store)
     // Separate, unused controller proves grants are instance-local.
     #expect(sharing.clientInfo.isEmpty)
     try controller.start()
-    var rights = ClientRights()
+    var rights: ClientRights = ClientRights()
     rights.lists = lists
     rights.read = read
     rights.manage = manage
     rights.delete = delete
-    let (_, secret) = try controller.pairClient(label: "Test client", rights: rights)
-    let session = try controller.exchange(secret)
+    let (_, secret): (UUID, String) = try controller.pairClient(
+      label: "Test client", rights: rights)
+    let session: (token: String, csrf: String) = try controller.exchange(secret)
     return (store, controller, session.token, session.csrf)
   }
   @Test internal func defaultNone() throws {
-    let store = FixtureStore()
-    let sharing = SharingController(store: FixtureStore())
+    let store: FixtureStore = FixtureStore()
+    let sharing: SharingController = SharingController(store: FixtureStore())
     #expect(store.authorized)
     try sharing.start()
-    let (_, secret) = try sharing.pairClient(label: "Untrusted label", rights: ClientRights())
-    let s = try sharing.exchange(secret)
+    let (_, secret): (UUID, String) = try sharing.pairClient(
+      label: "Untrusted label", rights: ClientRights())
+    let s: (token: String, csrf: String) = try sharing.exchange(secret)
     #expect(throws: BridgeFailure.denied) { try sharing.sharedLists(s.token) }
   }
   @Test internal func selectedListsAndSourcePrivacy() throws {
-    let (_, c, token, _) = try setup(lists: ["inbox"])
-    let lists = try c.sharedLists(token)
+    let (_, c, token, _): (FixtureStore, SharingController, String, String) = try setup(lists: [
+      "inbox"
+    ])
+    let lists: [ReminderList] = try c.sharedLists(token)
     #expect(lists.map(\.id) == ["inbox"])
     #expect(lists[0].source.isEmpty)
   }
   @Test internal func unsharedAndMissingFailSame() async throws {
-    let (_, c, token, _) = try setup(lists: ["inbox"])
+    let (_, c, token, _): (FixtureStore, SharingController, String, String) = try setup(lists: [
+      "inbox"
+    ])
     await #expect(throws: BridgeFailure.denied) { try await c.read(token, list: "weekend") }
     await #expect(throws: BridgeFailure.denied) { try await c.read(token, list: "missing") }
   }
   @Test internal func independentClients() throws {
-    let (_, c, token, _) = try setup(lists: ["inbox"])
-    var rights = ClientRights()
+    let (_, c, token, _): (FixtureStore, SharingController, String, String) = try setup(lists: [
+      "inbox"
+    ])
+    var rights: ClientRights = ClientRights()
     rights.read = true
     rights.lists = ["weekend"]
-    let (_, secret) = try c.pairClient(label: "Second", rights: rights)
-    let other = try c.exchange(secret)
+    let (_, secret): (UUID, String) = try c.pairClient(label: "Second", rights: rights)
+    let other: (token: String, csrf: String) = try c.exchange(secret)
     #expect(try c.sharedLists(other.token).map(\.id) == ["weekend"])
     #expect(try c.sharedLists(token).map(\.id) == ["inbox"])
   }
   @Test internal func pairingSingleUseAndThrottle() throws {
-    let c = SharingController(store: FixtureStore())
+    let c: SharingController = SharingController(store: FixtureStore())
     try c.start()
-    let (_, secret) = try c.pairClient(label: "Client", rights: ClientRights())
+    let (_, secret): (UUID, String) = try c.pairClient(label: "Client", rights: ClientRights())
     _ = try c.exchange(secret)
     #expect(throws: BridgeFailure.denied) { try c.exchange(secret) }
     for _ in 0..<9 { #expect(throws: BridgeFailure.denied) { try c.exchange("wrong") } }
     #expect(throws: BridgeFailure.rateLimited) { try c.exchange("wrong") }
   }
   @Test internal func revocationAndRestart() throws {
-    let (_, c, token, _) = try setup()
+    let (_, c, token, _): (FixtureStore, SharingController, String, String) = try setup()
     c.revoke(c.clientInfo[0].id)
     #expect(throws: BridgeFailure.denied) { try c.sharedLists(token) }
     c.stop()
@@ -78,43 +86,48 @@ import Testing
     #expect(throws: BridgeFailure.denied) { try c.sharedLists(token) }
   }
   @Test internal func noReadWithoutReadGrant() async throws {
-    let (_, c, token, _) = try setup(read: false, manage: false, delete: false)
+    let (_, c, token, _): (FixtureStore, SharingController, String, String) = try setup(
+      read: false, manage: false, delete: false)
     await #expect(throws: BridgeFailure.denied) { try await c.read(token, list: "inbox") }
   }
   @Test internal func revokeDuringFetch() async throws {
-    let (store, c, token, _) = try setup()
+    let (store, c, token, _): (FixtureStore, SharingController, String, String) = try setup()
     store.beforeFetch = { c.revoke(c.clientInfo[0].id) }
     await #expect(throws: BridgeFailure.denied) { try await c.read(token, list: "inbox") }
   }
   @Test internal func permissionLossDuringFetch() async throws {
-    let (store, c, token, _) = try setup()
+    let (store, c, token, _): (FixtureStore, SharingController, String, String) = try setup()
     store.beforeFetch = { store.authorized = false }
     await #expect(throws: BridgeFailure.denied) { try await c.read(token, list: "inbox") }
     #expect(c.clientInfo.isEmpty)
   }
   @Test internal func moveOutDuringFetch() async throws {
-    let (store, c, token, _) = try setup(lists: ["inbox"])
+    let (store, c, token, _): (FixtureStore, SharingController, String, String) = try setup(lists: [
+      "inbox"
+    ])
     store.beforeFetch = { store.rows["book"]!.listID = "weekend" }
     #expect(try await c.read(token, list: "inbox").items.isEmpty)
   }
   @Test internal func removedListFailsClosed() async throws {
-    let (store, c, token, _) = try setup()
+    let (store, c, token, _): (FixtureStore, SharingController, String, String) = try setup()
     store.collections.removeAll { $0.id == "inbox" }
     store.collections.append(.init(id: "replacement", title: "Inbox"))
     await #expect(throws: BridgeFailure.denied) { try await c.read(token, list: "inbox") }
     await #expect(throws: BridgeFailure.denied) { try await c.read(token, list: "replacement") }
   }
   @Test internal func pagesTraverseMoreThan5000WithoutLossOrDuplicates() async throws {
-    let (store, c, token, _) = try setup(lists: ["inbox"])
+    let (store, c, token, _): (FixtureStore, SharingController, String, String) = try setup(lists: [
+      "inbox"
+    ])
     store.rows.removeAll()
     for index in 0..<5107 {
-      let id = String(format: "%06d", index)
+      let id: String = String(format: "%06d", index)
       store.rows[id] = SharedReminder(id: id, listID: "inbox", fields: .init(title: id))
     }
     var after: String?
     var seen: [String] = []
     repeat {
-      let page = try await c.read(token, list: "inbox", after: after)
+      let page: ReminderPage = try await c.read(token, list: "inbox", after: after)
       #expect(page.items.count <= 100)
       seen += page.items.map(\.id)
       after = page.next
@@ -122,9 +135,9 @@ import Testing
     #expect(seen.count == 5107)
     #expect(Set(seen).count == 5107)
     #expect(seen == seen.sorted())
-    let first = try await c.read(token, list: "inbox")
-    let second = try await c.read(token, list: "inbox", after: first.next)
-    let previous = try await c.read(token, list: "inbox", before: second.previous)
+    let first: ReminderPage = try await c.read(token, list: "inbox")
+    let second: ReminderPage = try await c.read(token, list: "inbox", after: first.next)
+    let previous: ReminderPage = try await c.read(token, list: "inbox", before: second.previous)
     #expect(previous.items == first.items)
     #expect(previous.previous == nil)
     await #expect(throws: BridgeFailure.denied) {
@@ -142,10 +155,12 @@ import Testing
     }
   }
   @Test internal func movedBoundaryDoesNotLeakThroughCursor() async throws {
-    let (store, c, token, _) = try setup(lists: ["inbox"])
+    let (store, c, token, _): (FixtureStore, SharingController, String, String) = try setup(lists: [
+      "inbox"
+    ])
     store.rows.removeAll()
     for index in 0..<105 {
-      let id = String(format: "private-boundary-%06d", index)
+      let id: String = String(format: "private-boundary-%06d", index)
       store.rows[id] = SharedReminder(id: id, listID: "inbox", fields: .init(title: id))
     }
     store.beforeFetch = {
@@ -153,29 +168,29 @@ import Testing
         store.rows[String(format: "private-boundary-%06d", index)]!.listID = "weekend"
       }
     }
-    let first = try await c.read(token, list: "inbox")
+    let first: ReminderPage = try await c.read(token, list: "inbox")
     #expect(first.items.isEmpty)
     #expect(first.next != nil)
-    let serialized = String(decoding: try JSONEncoder().encode(first), as: UTF8.self)
+    let serialized: String = String(decoding: try JSONEncoder().encode(first), as: UTF8.self)
     #expect(!serialized.contains("private-boundary"))
     store.beforeFetch = nil
-    let next = try await c.read(token, list: "inbox", after: first.next)
+    let next: ReminderPage = try await c.read(token, list: "inbox", after: first.next)
     #expect(next.items.count == 5)
     #expect(next.next == nil)
     await #expect(throws: BridgeFailure.invalid) {
       try await c.read(token, list: "inbox", after: "forged")
     }
-    var rights = ClientRights()
+    var rights: ClientRights = ClientRights()
     rights.read = true
     rights.lists = ["inbox"]
-    let (_, secret) = try c.pairClient(label: "Other client", rights: rights)
-    let other = try c.exchange(secret)
+    let (_, secret): (UUID, String) = try c.pairClient(label: "Other client", rights: rights)
+    let other: (token: String, csrf: String) = try c.exchange(secret)
     await #expect(throws: BridgeFailure.invalid) {
       try await c.read(other.token, list: "inbox", after: first.next)
     }
   }
   @Test internal func overlappingReadsAreBounded() async throws {
-    let (store, c, token, _) = try setup()
+    let (store, c, token, _): (FixtureStore, SharingController, String, String) = try setup()
     store.beforeFetch = {
       await #expect(throws: BridgeFailure.rateLimited) {
         try await c.read(token, list: "inbox")
@@ -186,21 +201,21 @@ import Testing
     #expect(try await c.read(token, list: "inbox").items.count == 1)
   }
   @Test internal func createAndReplayNoDuplicate() throws {
-    let (store, c, token, csrf) = try setup()
-    let command = Mutation(action: .create, listID: "inbox", fields: .init(title: "New"))
-    let first = try c.mutate(token, csrf: csrf, command: command)
+    let (store, c, token, csrf): (FixtureStore, SharingController, String, String) = try setup()
+    let command: Mutation = Mutation(action: .create, listID: "inbox", fields: .init(title: "New"))
+    let first: SharedReminder? = try c.mutate(token, csrf: csrf, command: command)
     #expect(try c.mutate(token, csrf: csrf, command: command) == first)
     #expect(store.rows.count == 3)
-    var changed = command
+    var changed: Mutation = command
     changed.fields = .init(title: "Different")
     #expect(throws: WriteFailure(.conflict, outcome: .committed)) {
       try c.mutate(token, csrf: csrf, command: changed)
     }
   }
   @Test internal func allBasicMutations() throws {
-    let (store, c, token, csrf) = try setup()
-    var item = try store.current("book")
-    var fields = item.fields
+    let (store, c, token, csrf): (FixtureStore, SharingController, String, String) = try setup()
+    var item: SharedReminder = try store.current("book")
+    var fields: ReminderFields = item.fields
     fields.title = "Edited"
     fields.notes = "Notes"
     fields.priority = 5
@@ -245,21 +260,21 @@ import Testing
         command: .init(
           action: .move, listID: item.listID, itemID: item.id, base: item, destination: "weekend")))
     #expect(item.listID == "weekend")
-    let command = Mutation(
+    let command: Mutation = Mutation(
       action: .delete, listID: item.listID, itemID: item.id, base: item,
       confirmation: item.fields.title)
     #expect(try c.mutate(token, csrf: csrf, command: command) == nil)
     #expect(store.rows["book"] == nil)
   }
   @Test internal func unchangedUnsupportedRecurrenceIsPreserved() throws {
-    let (store, c, token, csrf) = try setup()
+    let (store, c, token, csrf): (FixtureStore, SharingController, String, String) = try setup()
     store.rows["book"]!.fields.repeats = [
       .init(frequency: "monthly", interval: 1, calendarIdentifier: "hebrew", firstDayOfWeek: 2)
     ]
-    let base = try store.current("book")
-    var fields = base.fields
+    let base: SharedReminder = try store.current("book")
+    var fields: ReminderFields = base.fields
     fields.notes = "Only notes changed"
-    let result = try #require(
+    let result: SharedReminder = try #require(
       try c.mutate(
         token, csrf: csrf,
         command: .init(action: .edit, listID: "inbox", itemID: "book", base: base, fields: fields)))
@@ -273,9 +288,10 @@ import Testing
     }
   }
   @Test internal func csrfAndDeleteSeparate() throws {
-    let (store, c, token, csrf) = try setup(delete: false)
-    let item = try store.current("book")
-    let command = Mutation(
+    let (store, c, token, csrf): (FixtureStore, SharingController, String, String) = try setup(
+      delete: false)
+    let item: SharedReminder = try store.current("book")
+    let command: Mutation = Mutation(
       action: .delete, listID: "inbox", itemID: "book", base: item, confirmation: item.fields.title)
     #expect(throws: WriteFailure(.denied, outcome: .refused)) {
       try c.mutate(token, csrf: csrf, command: command)
@@ -288,8 +304,8 @@ import Testing
     #expect(store.rows.count == 2)
   }
   @Test internal func deleteConfirmationRequired() throws {
-    let (store, c, token, csrf) = try setup()
-    let item = try store.current("book")
+    let (store, c, token, csrf): (FixtureStore, SharingController, String, String) = try setup()
+    let item: SharedReminder = try store.current("book")
     #expect(throws: WriteFailure(.invalid, outcome: .refused)) {
       try c.mutate(
         token, csrf: csrf,
@@ -299,23 +315,25 @@ import Testing
     #expect(store.rows.count == 2)
   }
   @Test internal func writableBothEndsAndNoManage() throws {
-    let (store, c, token, csrf) = try setup(lists: ["inbox", "readonly"])
-    let item = try store.current("book")
+    let (store, c, token, csrf): (FixtureStore, SharingController, String, String) = try setup(
+      lists: ["inbox", "readonly"])
+    let item: SharedReminder = try store.current("book")
     #expect(throws: WriteFailure(.denied, outcome: .refused)) {
       try c.mutate(
         token, csrf: csrf,
         command: .init(
           action: .move, listID: "inbox", itemID: "book", base: item, destination: "readonly"))
     }
-    let (_, readonly, t, s) = try setup(manage: false)
+    let (_, readonly, t, s): (FixtureStore, SharingController, String, String) = try setup(
+      manage: false)
     #expect(throws: WriteFailure(.denied, outcome: .refused)) {
       try readonly.mutate(
         t, csrf: s, command: .init(action: .create, listID: "inbox", fields: .init(title: "No")))
     }
   }
   @Test internal func staleEditsAndIDsFailClosed() throws {
-    let (store, c, token, csrf) = try setup()
-    let base = try store.current("book")
+    let (store, c, token, csrf): (FixtureStore, SharingController, String, String) = try setup()
+    let base: SharedReminder = try store.current("book")
     store.rows["book"]!.fields.notes = "External edit"
     #expect(throws: WriteFailure(.conflict, outcome: .refused)) {
       try c.mutate(
@@ -335,7 +353,9 @@ import Testing
     }
   }
   @Test internal func emptyAndStoreDeniedAreDifferent() async throws {
-    let (store, c, token, _) = try setup(lists: ["later"])
+    let (store, c, token, _): (FixtureStore, SharingController, String, String) = try setup(lists: [
+      "later"
+    ])
     #expect(try await c.read(token, list: "later").items.isEmpty)
     store.authorized = false
     await #expect(throws: BridgeFailure.denied) { try await c.read(token, list: "later") }
@@ -350,16 +370,18 @@ import Testing
     }
   }
   @Test internal func replayAfterExternalMoveDoesNotDiscloseUnsharedContent() throws {
-    let (store, c, token, csrf) = try setup(lists: ["inbox"])
-    let command = Mutation(action: .create, listID: "inbox", fields: .init(title: "Replay fixture"))
-    let created = try #require(try c.mutate(token, csrf: csrf, command: command))
+    let (store, c, token, csrf): (FixtureStore, SharingController, String, String) = try setup(
+      lists: ["inbox"])
+    let command: Mutation = Mutation(
+      action: .create, listID: "inbox", fields: .init(title: "Replay fixture"))
+    let created: SharedReminder = try #require(try c.mutate(token, csrf: csrf, command: command))
     store.rows[created.id]!.listID = "weekend"
     #expect(throws: WriteFailure(.denied, outcome: .committed)) {
       try c.mutate(token, csrf: csrf, command: command)
     }
   }
   @Test internal func rejectedCommandsDoNotConsumeUncertainStorage() throws {
-    let (_, c, token, csrf) = try setup()
+    let (_, c, token, csrf): (FixtureStore, SharingController, String, String) = try setup()
     for _ in 0..<600 {
       #expect(throws: WriteFailure(.denied, outcome: .refused)) {
         try c.mutate(token, csrf: csrf, command: .init(action: .edit, listID: "inbox"))

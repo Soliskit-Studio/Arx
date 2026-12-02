@@ -15,22 +15,22 @@ import Testing
 
 internal struct HTTPTests {
   @Test @MainActor internal func realListenerAndRoutes() async throws {
-    let sharing = SharingController(store: FixtureStore())
+    let sharing: SharingController = SharingController(store: FixtureStore())
     try sharing.start()
-    var rights = ClientRights()
+    var rights: ClientRights = ClientRights()
     rights.lists = ["inbox"]
     rights.read = true
     rights.manage = true
-    let (_, secret) = try sharing.pairClient(label: "HTTP fixture", rights: rights)
-    let server = BridgeServer(
+    let (_, secret): (UUID, String) = try sharing.pairClient(label: "HTTP fixture", rights: rights)
+    let server: BridgeServer = BridgeServer(
       sharing: sharing, configuration: try .init(origin: "https://bridge.example.com", port: 18765))
-    let app = server.application()
+    let app: some ApplicationProtocol = server.application()
     // .live actually binds and sends HTTP, not just a direct router dispatch.
     try await app.test(.live) { live in
       guard let port = live.port else { throw BridgeFailure.unavailable }
       try await TestClient.withClient(host: "localhost", port: port) { connection in
-        let client = WireFixture(connection: connection)
-        var headers = HTTPFields()
+        let client: WireFixture = WireFixture(connection: connection)
+        var headers: HTTPFields = HTTPFields()
         headers[HTTPField.Name("Host")!] = "bridge.example.com"
         headers[HTTPField.Name("X-Forwarded-Proto")!] = "https"
         headers[.origin] = "https://bridge.example.com"
@@ -47,22 +47,22 @@ internal struct HTTPTests {
         try await client.execute(uri: "/api/lists", method: .get, headers: headers) { response in
           #expect(response.status == .forbidden)
         }
-        var wrongOrigin = headers
+        var wrongOrigin: HTTPFields = headers
         wrongOrigin[.origin] = "https://attacker.example"
         try await client.execute(
           uri: "/api/pair", method: .post, headers: wrongOrigin,
           body: "{\"secret\":\"\(secret)\"}"
         ) { response in #expect(response.status == .forbidden) }
-        var pairHeaders = headers
+        var pairHeaders: HTTPFields = headers
         var cookie: String = ""
-        var csrf = ""
+        var csrf: String = ""
         try await client.execute(
           uri: "/api/pair", method: .post, headers: headers,
           body: "{\"secret\":\"\(secret)\"}"
         ) { response in
           #expect(response.status == .ok)
           cookie = response.headers[.setCookie] ?? ""
-          let data = Data((response.body ?? .init()).readableBytesView)
+          let data: Data = Data((response.body ?? .init()).readableBytesView)
           csrf = try JSONDecoder().decode(WireSession.self, from: data).csrf
           #expect(cookie.contains("Secure; HttpOnly; SameSite=Strict"))
           #expect(!String(buffer: response.body ?? .init()).contains(secret))
@@ -82,20 +82,20 @@ internal struct HTTPTests {
         try await client.execute(
           uri: "/api/session?token=forbidden", method: .get, headers: pairHeaders
         ) { response in #expect(response.status == .forbidden) }
-        var wrongHost = headers
+        var wrongHost: HTTPFields = headers
         wrongHost[HTTPField.Name("Host")!] = "attacker.example"
         try await client.execute(uri: "/", method: .get, headers: wrongHost) { response in
           #expect(response.status == .forbidden)
         }
-        var readHeaders = pairHeaders
+        var readHeaders: HTTPFields = pairHeaders
         readHeaders[HTTPField.Name("X-CSRF-Token")!] = csrf
         try await client.execute(
           uri: "/api/read", method: .post, headers: readHeaders,
           body: "{\"listID\":\"inbox\"}"
         ) { response in
           #expect(response.status == .ok)
-          let data = Data((response.body ?? .init()).readableBytesView)
-          let page = try JSONDecoder().decode(ReminderPage.self, from: data)
+          let data: Data = Data((response.body ?? .init()).readableBytesView)
+          let page: ReminderPage = try JSONDecoder().decode(ReminderPage.self, from: data)
           #expect(page.items.map(\.id) == ["book"])
           #expect(page.next == nil)
         }
@@ -120,14 +120,14 @@ private struct WireFixture {
     body: String? = nil, duplicateHost: String? = nil,
     testCallback: (TestClient.Response) async throws -> Void
   ) async throws {
-    var fields = headers
-    let host = HTTPField.Name("Host")!
-    let authority = fields[host]
+    var fields: HTTPFields = headers
+    let host: HTTPField.Name = HTTPField.Name("Host")!
+    let authority: String? = fields[host]
     fields[host] = duplicateHost
-    let request = TestClient.Request(
+    let request: TestClient.Request = TestClient.Request(
       uri, method: method, authority: authority,
       headers: fields, body: body.map { .init(string: $0) })
-    let response = try await connection.execute(request)
+    let response: TestClient.Response = try await connection.execute(request)
     try await testCallback(response)
   }
 }

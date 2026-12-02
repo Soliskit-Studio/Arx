@@ -14,26 +14,27 @@ import Testing
   internal func setup(lists: Set<String> = ["inbox"]) throws -> (
     FixtureStore, SharingController, String
   ) {
-    let store = FixtureStore()
-    let controller = SharingController(store: store)
+    let store: FixtureStore = FixtureStore()
+    let controller: SharingController = SharingController(store: store)
     try controller.start()
-    var rights = ClientRights()
+    var rights: ClientRights = ClientRights()
     rights.lists = lists
     rights.read = true
-    let (_, secret) = try controller.pairClient(label: "Section reader", rights: rights)
-    let session = try controller.exchange(secret)
+    let (_, secret): (UUID, String) = try controller.pairClient(
+      label: "Section reader", rights: rights)
+    let session: (token: String, csrf: String) = try controller.exchange(secret)
     return (store, controller, session.token)
   }
 
   @Test internal func namedAndUnknownLabelsTravelWithThePage() async throws {
-    let (store, controller, token) = try setup()
+    let (store, controller, token): (FixtureStore, SharingController, String) = try setup()
     store.rows["a"] = .init(id: "a", listID: "inbox", fields: .init(title: "A"))
     store.rows["b"] = .init(id: "b", listID: "inbox", fields: .init(title: "B"))
     store.sectionLabelsByID = [
       "book": .named("Alpha"),
       "a": .unknown("provider reported no section"),
     ]
-    let page = try await controller.read(token, list: "inbox")
+    let page: ReminderPage = try await controller.read(token, list: "inbox")
     #expect(Set(page.items.map(\.id)) == ["book", "a", "b"])
     #expect(page.sections["book"] == .named("Alpha"))
     #expect(page.sections["a"] == .unknown("provider reported no section"))
@@ -43,8 +44,8 @@ import Testing
   }
 
   @Test internal func aStoreWithoutSectionReadingAnswersUnknownForEveryReminder() async throws {
-    let (_, controller, token) = try setup()
-    let page = try await controller.read(token, list: "inbox")
+    let (_, controller, token): (FixtureStore, SharingController, String) = try setup()
+    let page: ReminderPage = try await controller.read(token, list: "inbox")
     #expect(!page.items.isEmpty)
     for item in page.items { #expect(page.sections[item.id] == .unavailable) }
     #expect(SectionLabel.unavailable.name == nil)
@@ -52,22 +53,22 @@ import Testing
   }
 
   @Test internal func labelsOnlyDescribeRemindersOnTheReturnedPage() async throws {
-    let (store, controller, token) = try setup()
+    let (store, controller, token): (FixtureStore, SharingController, String) = try setup()
     store.sectionLabelsByID = ["book": .named("Alpha"), "walk": .named("Bravo")]
-    let page = try await controller.read(token, list: "inbox")
+    let page: ReminderPage = try await controller.read(token, list: "inbox")
     // "walk" belongs to another list, so its label never leaks into this page.
     #expect(page.sections.keys.sorted() == ["book"])
   }
 
   @Test internal func listsOverTheReadLimitAreUnknownWithoutStartingARead() async throws {
-    let (store, controller, token) = try setup()
+    let (store, controller, token): (FixtureStore, SharingController, String) = try setup()
     for index in 0..<ReminderPage.sectionReadLimit {
-      let id = String(format: "r-%03d", index)
+      let id: String = String(format: "r-%03d", index)
       store.rows[id] = .init(id: id, listID: "inbox", fields: .init(title: id))
     }
     // "book" plus the added rows is one over the limit.
     store.sectionLabelsByID["book"] = .named("Alpha")
-    let page = try await controller.read(token, list: "inbox")
+    let page: ReminderPage = try await controller.read(token, list: "inbox")
     #expect(page.items.count == 100)
     #expect(store.sectionReadCount == 0)
     #expect(page.sections.count == page.items.count)
@@ -75,9 +76,9 @@ import Testing
   }
 
   @Test internal func aListAtTheLimitIsStillRead() async throws {
-    let (store, controller, token) = try setup()
+    let (store, controller, token): (FixtureStore, SharingController, String) = try setup()
     for index in 0..<(ReminderPage.sectionReadLimit - 1) {
-      let id = String(format: "r-%03d", index)
+      let id: String = String(format: "r-%03d", index)
       store.rows[id] = .init(id: id, listID: "inbox", fields: .init(title: id))
     }
     _ = try await controller.read(token, list: "inbox")
@@ -85,28 +86,30 @@ import Testing
   }
 
   @Test internal func wireShapeIsNameOrReasonAndPageDecodes() async throws {
-    let (store, controller, token) = try setup()
+    let (store, controller, token): (FixtureStore, SharingController, String) = try setup()
     store.sectionLabelsByID = ["book": .named("Alpha")]
-    let page = try await controller.read(token, list: "inbox")
-    let encoder = JSONEncoder()
+    let page: ReminderPage = try await controller.read(token, list: "inbox")
+    let encoder: JSONEncoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
-    let data = try encoder.encode(page)
-    let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-    let sections = try #require(object["sections"] as? [String: [String: Any]])
+    let data: Data = try encoder.encode(page)
+    let object: [String: Any] = try #require(
+      try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let sections: [String: [String: Any]] = try #require(
+      object["sections"] as? [String: [String: Any]])
     #expect(sections["book"]?["name"] as? String == "Alpha")
     #expect(sections["book"]?["unknownReason"] == nil)
-    let decoded = try JSONDecoder().decode(ReminderPage.self, from: data)
+    let decoded: ReminderPage = try JSONDecoder().decode(ReminderPage.self, from: data)
     #expect(decoded.sections["book"] == .named("Alpha"))
   }
 
   @Test internal func sectionReadingAddsNoWritePath() throws {
     // Edit bases and mutation bodies carry no section data.
-    let item = SharedReminder(id: "x", listID: "inbox", fields: .init(title: "X"))
-    let itemJSON = String(decoding: try JSONEncoder().encode(item), as: UTF8.self)
+    let item: SharedReminder = SharedReminder(id: "x", listID: "inbox", fields: .init(title: "X"))
+    let itemJSON: String = String(decoding: try JSONEncoder().encode(item), as: UTF8.self)
     #expect(!itemJSON.localizedCaseInsensitiveContains("section"))
-    let mutation = Mutation(
+    let mutation: Mutation = Mutation(
       action: .edit, listID: "inbox", itemID: "x", base: item, fields: item.fields)
-    let mutationJSON = String(decoding: try JSONEncoder().encode(mutation), as: UTF8.self)
+    let mutationJSON: String = String(decoding: try JSONEncoder().encode(mutation), as: UTF8.self)
     #expect(!mutationJSON.localizedCaseInsensitiveContains("section"))
     // The only actions are the existing six; none moves a reminder between sections.
     let actions: Set<String> = ["create", "edit", "move", "complete", "reopen", "delete"]

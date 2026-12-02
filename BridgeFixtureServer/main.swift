@@ -12,37 +12,38 @@ import Foundation
   @MainActor internal static func main() async throws {
     // This executable never constructs EventKitStore or requests Apple access.
     guard CommandLine.arguments.count == 4 else { throw BridgeFailure.invalid }
-    let origin = CommandLine.arguments[1]
-    let directory = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
-    let port = Int(CommandLine.arguments[3]) ?? 0
-    let store = FixtureStore()
+    let origin: String = CommandLine.arguments[1]
+    let directory: URL = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+    let port: Int = Int(CommandLine.arguments[3]) ?? 0
+    let store: FixtureStore = FixtureStore()
     // A separate selected fixture list exercises browser pagination without
     // changing the small CRUD examples or touching real EventKit data.
     store.collections.append(.init(id: "pages", title: "Paged fixture"))
     for index in 0..<105 {
-      let id = String(format: "page-%03d", index)
+      let id: String = String(format: "page-%03d", index)
       store.rows[id] = SharedReminder(
         id: id, listID: "pages", fields: .init(title: "Page fixture \(index)"))
     }
     // One reminder has a verified section name; every other fixture reminder
     // stays Unknown, so the browser proof sees both display paths.
     store.sectionLabelsByID["book"] = .named("Fixture section")
-    let controller = SharingController(store: store)
+    let controller: SharingController = SharingController(store: store)
     try controller.start()
-    var rights = ClientRights()
+    var rights: ClientRights = ClientRights()
     rights.read = true
     rights.manage = true
     rights.delete = true
     rights.lists = ["inbox", "weekend", "pages"]
-    let (_, secret) = try controller.pairClient(label: "Browser fixture", rights: rights)
-    let (_, noneSecret) = try controller.pairClient(
+    let (_, secret): (UUID, String) = try controller.pairClient(
+      label: "Browser fixture", rights: rights)
+    let (_, noneSecret): (UUID, String) = try controller.pairClient(
       label: "No-access browser fixture", rights: ClientRights())
     try Data(noneSecret.utf8).write(
       to: directory.appendingPathComponent("pairing-none"), options: .atomic)
     try FileManager.default.setAttributes(
       [.posixPermissions: 0o600],
       ofItemAtPath: directory.appendingPathComponent("pairing-none").path)
-    let server = BridgeServer(
+    let server: BridgeServer = BridgeServer(
       sharing: controller, configuration: try .init(origin: origin, port: port))
     try Data(secret.utf8).write(to: directory.appendingPathComponent("pairing"), options: .atomic)
     try FileManager.default.setAttributes(

@@ -11,12 +11,12 @@ import Testing
 @testable import BridgeCore
 
 @MainActor private final class TestClock: @unchecked Sendable {
-  var value = Date(timeIntervalSince1970: 1_900_000_000)
+  var value: Date = Date(timeIntervalSince1970: 1_900_000_000)
   nonisolated func now() -> Date { MainActor.assumeIsolated { value } }
 }
 
 @MainActor private final class UncertainStore: ReminderStore {
-  let fixture = FixtureStore()
+  let fixture: FixtureStore = FixtureStore()
   var authorized: Bool { fixture.authorized }
   func lists() throws -> [ReminderList] { try fixture.lists() }
   func reminderIDs(in list: String) async throws -> [String] {
@@ -35,33 +35,33 @@ import Testing
 
 @MainActor internal struct LifecycleTests {
   private func grant(_ controller: SharingController) throws -> String {
-    var rights = ClientRights()
+    var rights: ClientRights = ClientRights()
     rights.lists = ["inbox"]
     rights.read = true
     rights.manage = true
     return try controller.pairClient(label: "Clock fixture", rights: rights).1
   }
   @Test internal func pairingExpires() throws {
-    let clock = TestClock()
-    let controller = SharingController(store: FixtureStore(), clock: clock.now)
+    let clock: TestClock = TestClock()
+    let controller: SharingController = SharingController(store: FixtureStore(), clock: clock.now)
     try controller.start()
-    let secret = try grant(controller)
+    let secret: String = try grant(controller)
     clock.value.addTimeInterval(120)
     #expect(throws: BridgeFailure.denied) { try controller.exchange(secret) }
   }
   @Test internal func idleSessionExpires() throws {
-    let clock = TestClock()
-    let controller = SharingController(store: FixtureStore(), clock: clock.now)
+    let clock: TestClock = TestClock()
+    let controller: SharingController = SharingController(store: FixtureStore(), clock: clock.now)
     try controller.start()
-    let token = try controller.exchange(grant(controller)).token
+    let token: String = try controller.exchange(grant(controller)).token
     clock.value.addTimeInterval(1800)
     #expect(throws: BridgeFailure.denied) { try controller.sessionState(token) }
   }
   @Test internal func absoluteSessionExpiryDespiteActivity() throws {
-    let clock = TestClock()
-    let controller = SharingController(store: FixtureStore(), clock: clock.now)
+    let clock: TestClock = TestClock()
+    let controller: SharingController = SharingController(store: FixtureStore(), clock: clock.now)
     try controller.start()
-    let token = try controller.exchange(grant(controller)).token
+    let token: String = try controller.exchange(grant(controller)).token
     for _ in 0..<86 {
       clock.value.addTimeInterval(1000)
       _ = try controller.sessionState(token)
@@ -70,13 +70,13 @@ import Testing
     #expect(throws: BridgeFailure.denied) { try controller.sessionState(token) }
   }
   @Test internal func uncertainCreateNeverAutomaticallyRepeats() throws {
-    let store = UncertainStore()
-    let controller = SharingController(store: store)
+    let store: UncertainStore = UncertainStore()
+    let controller: SharingController = SharingController(store: store)
     try controller.start()
-    let state = try controller.exchange(grant(controller))
-    let command = Mutation(
+    let state: (token: String, csrf: String) = try controller.exchange(grant(controller))
+    let command: Mutation = Mutation(
       action: .create, listID: "inbox", fields: .init(title: "Uncertain fixture"))
-    let before = store.fixture.rows.count
+    let before: Int = store.fixture.rows.count
     #expect(throws: WriteFailure(.ambiguous, outcome: .unknown)) {
       try controller.mutate(state.token, csrf: state.csrf, command: command)
     }
@@ -87,10 +87,10 @@ import Testing
     #expect(store.fixture.rows.count == before + 1)
   }
   @Test internal func stopInvalidatesInFlightFetchAndAllClients() async throws {
-    let store = FixtureStore()
-    let controller = SharingController(store: store)
+    let store: FixtureStore = FixtureStore()
+    let controller: SharingController = SharingController(store: store)
     try controller.start()
-    let token = try controller.exchange(grant(controller)).token
+    let token: String = try controller.exchange(grant(controller)).token
     store.beforeFetch = { controller.stop() }
     await #expect(throws: BridgeFailure.denied) { try await controller.read(token, list: "inbox") }
     #expect(controller.clientInfo.isEmpty)
@@ -99,10 +99,10 @@ import Testing
     #expect(throws: BridgeFailure.denied) { try controller.sessionState(token) }
   }
   @Test internal func uncertainAndSuccessfulOperationsShareOneBound() throws {
-    let store = UncertainStore()
-    let controller = SharingController(store: store)
+    let store: UncertainStore = UncertainStore()
+    let controller: SharingController = SharingController(store: store)
     try controller.start()
-    let state = try controller.exchange(grant(controller))
+    let state: (token: String, csrf: String) = try controller.exchange(grant(controller))
     for index in 0..<510 {
       #expect(
         throws: WriteFailure(

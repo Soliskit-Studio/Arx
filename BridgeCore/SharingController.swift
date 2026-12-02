@@ -27,7 +27,7 @@ import Foundation
     internal var uncertain: Set<UUID> = []
   }
   public let store: any ReminderStore
-  public private(set) var running = false
+  public private(set) var running: Bool = false
   private var clients: [UUID: Client] = [:]
   private var failedPairings: [Date] = []
   private let clock: @Sendable () -> Date
@@ -72,8 +72,8 @@ import Foundation
       rights.read || (!rights.manage && !rights.delete),
       rights.lists.isSubset(of: Set(try inventory().map(\.id)))
     else { throw BridgeFailure.invalid }
-    let id = UUID()
-    let secret = Self.secret(bytes: 16)
+    let id: UUID = UUID()
+    let secret: String = Self.secret(bytes: 16)
     clients[id] = Client(
       info: ClientInfo(id: id, label: label, rights: rights, paired: false),
       pairingHash: Self.digest(secret), pairingExpiry: clock().addingTimeInterval(120))
@@ -84,10 +84,10 @@ import Foundation
       stop()
       throw BridgeFailure.denied
     }
-    let now = clock()
+    let now: Date = clock()
     failedPairings.removeAll { now.timeIntervalSince($0) > 60 }
     // A correct secret is never refused because strangers guessed wrongly first.
-    let presented = secret.utf8.count <= 128 ? credentialDigest(secret) : nil
+    let presented: String? = secret.utf8.count <= 128 ? credentialDigest(secret) : nil
     guard let presented,
       let id = clients.first(where: {
         $0.value.pairingHash == presented && $0.value.pairingExpiry > now
@@ -97,8 +97,8 @@ import Foundation
       failedPairings.append(now)
       throw BridgeFailure.denied
     }
-    let token = Self.secret(bytes: 32)
-    let csrf = Self.secret(bytes: 32)
+    let token: String = Self.secret(bytes: 32)
+    let csrf: String = Self.secret(bytes: 32)
     client.pairingHash = nil
     client.sessionHash = Self.digest(token)
     client.csrf = csrf
@@ -110,7 +110,7 @@ import Foundation
   }
   /// Drops pairings that expired unused and sessions past their idle or absolute limit.
   private func prune() {
-    let now = clock()
+    let now: Date = clock()
     clients = clients.filter { _, client in
       guard client.info.paired else { return client.pairingExpiry > now }
       guard let issued = client.issued, let seen = client.lastSeen else { return false }
@@ -124,8 +124,8 @@ import Foundation
   }
   private func identity(_ token: String, csrf: String? = nil) throws -> UUID {
     guard running, token.utf8.count <= 128 else { throw BridgeFailure.denied }
-    let presented = credentialDigest(token)
-    let now = clock()
+    let presented: String = credentialDigest(token)
+    let now: Date = clock()
     guard let id = clients.first(where: { $0.value.sessionHash == presented })?.key,
       let client = clients[id], let issued = client.issued, let seen = client.lastSeen,
       now.timeIntervalSince(issued) < 86_400, now.timeIntervalSince(seen) < 1800,
@@ -138,17 +138,17 @@ import Foundation
       stop()
       throw BridgeFailure.denied
     }
-    let id = try identity(token, csrf: csrf)
+    let id: UUID = try identity(token, csrf: csrf)
     clients[id]!.lastSeen = clock()
     return id
   }
   public func sessionState(_ token: String) throws -> (rights: ClientRights, csrf: String) {
-    let id = try session(token)
+    let id: UUID = try session(token)
     return (clients[id]!.info.rights, clients[id]!.csrf!)
   }
   public func sharedLists(_ token: String) throws -> [ReminderList] {
-    let id = try session(token)
-    let rights = clients[id]!.info.rights
+    let id: UUID = try session(token)
+    let rights: ClientRights = clients[id]!.info.rights
     guard rights.read else { throw BridgeFailure.denied }
     // Never return source/account inventory to a client.
     return try inventory().filter { rights.lists.contains($0.id) }.map {
@@ -169,7 +169,7 @@ import Foundation
     return c.revision
   }
   private var activeReads: Set<UUID> = []
-  private let cursorKey = SymmetricKey(size: .bits256)
+  private let cursorKey: SymmetricKey = SymmetricKey(size: .bits256)
   private struct Cursor: Codable {
     var client: UUID
     var list: String
@@ -181,15 +181,16 @@ import Foundation
       throw BridgeFailure.invalid
     }
     do {
-      let bytes = try AES.GCM.open(AES.GCM.SealedBox(combined: data), using: cursorKey)
-      let cursor = try JSONDecoder().decode(Cursor.self, from: bytes)
+      let bytes: Data = try AES.GCM.open(AES.GCM.SealedBox(combined: data), using: cursorKey)
+      let cursor: SharingController.Cursor = try JSONDecoder().decode(Cursor.self, from: bytes)
       guard cursor.client == client, cursor.list == list else { throw BridgeFailure.invalid }
       return cursor.boundary
     } catch { throw BridgeFailure.invalid }
   }
   private func sealCursor(_ boundary: String?, client: UUID, list: String) throws -> String? {
     guard let boundary else { return nil }
-    let bytes = try JSONEncoder().encode(Cursor(client: client, list: list, boundary: boundary))
+    let bytes: Data = try JSONEncoder().encode(
+      Cursor(client: client, list: list, boundary: boundary))
     guard let sealed = try AES.GCM.seal(bytes, using: cursorKey).combined else {
       throw BridgeFailure.unavailable
     }
@@ -198,21 +199,21 @@ import Foundation
   public func read(_ token: String, list: String, after: String? = nil, before: String? = nil)
     async throws -> ReminderPage
   {
-    let id = try session(token)
-    let revision = try require(id, list: list)
+    let id: UUID = try session(token)
+    let revision: UInt64 = try require(id, list: list)
     guard after == nil || before == nil else { throw BridgeFailure.invalid }
-    let afterID = try openCursor(after, client: id, list: list)
-    let beforeID = try openCursor(before, client: id, list: list)
+    let afterID: String? = try openCursor(after, client: id, list: list)
+    let beforeID: String? = try openCursor(before, client: id, list: list)
     guard activeReads.count < 4, !activeReads.contains(id) else { throw BridgeFailure.rateLimited }
     activeReads.insert(id)
     defer { activeReads.remove(id) }
-    let identifiers = try await store.reminderIDs(in: list)
+    let identifiers: [String] = try await store.reminderIDs(in: list)
     _ = try session(token)
     guard try require(id, list: list) == revision else { throw BridgeFailure.denied }
     // EventKit has no paged fetch API. Only identifiers survive its fetch; at
     // most one page is converted to wire snapshots. Cursors are not grants.
-    let sorted = Set(identifiers).sorted()
-    let candidates = sorted.filter { key in
+    let sorted: [String] = Set(identifiers).sorted()
+    let candidates: [String] = sorted.filter { key in
       (afterID == nil || key > afterID!) && (beforeID == nil || key < beforeID!)
     }
     // A concurrent deletion may remove everything beyond a valid boundary.
@@ -224,7 +225,7 @@ import Foundation
       page = before == nil ? Array(candidates.prefix(100)) : Array(candidates.suffix(100))
     }
     // Current store membership, not the asynchronous snapshot, is authoritative.
-    let items = page.compactMap { key -> SharedReminder? in
+    let items: [SharedReminder] = page.compactMap { key -> SharedReminder? in
       guard let item = try? store.current(key), item.listID == list else { return nil }
       return item
     }
@@ -254,9 +255,9 @@ import Foundation
         client: id, list: list))
   }
   public func mutate(_ token: String, csrf: String, command: Mutation) throws -> SharedReminder? {
-    var outcome = WriteOutcome.unknown
+    var outcome: WriteOutcome = WriteOutcome.unknown
     do {
-      let id = try identity(token, csrf: csrf)
+      let id: UUID = try identity(token, csrf: csrf)
       // Preserve certainty before provider loss can invalidate all clients.
       if clients[id]!.operations[command.operationID] != nil { outcome = .committed }
       guard store.authorized else {
@@ -264,16 +265,16 @@ import Foundation
         throw BridgeFailure.denied
       }
       clients[id]!.lastSeen = clock()
-      let encoder = JSONEncoder()
+      let encoder: JSONEncoder = JSONEncoder()
       encoder.outputFormatting = .sortedKeys
-      let encoded = try encoder.encode(command)
+      let encoded: Data = try encoder.encode(command)
       if let previous = clients[id]!.operations[command.operationID] {
         outcome = .committed
         guard previous.0 == encoded else { throw BridgeFailure.conflict }
         _ = try require(id, list: command.listID, action: command.action)
         guard let prior = previous.1 else { return nil }
         // Certainty survives access changes, but cached contents do not cross them.
-        let current = try store.current(prior.id)
+        let current: SharedReminder = try store.current(prior.id)
         _ = try require(id, list: current.listID)
         return current
       }
@@ -287,7 +288,7 @@ import Foundation
         throw BridgeFailure.sessionFull
       }
       if let fields = command.fields {
-        var basic = fields
+        var basic: ReminderFields = fields
         basic.alarms = []
         basic.repeats = []
         try basic.validate()
@@ -362,7 +363,7 @@ import Foundation
     }
   }
   private static func secret(bytes: Int) -> String {
-    var random = SystemRandomNumberGenerator()
+    var random: SystemRandomNumberGenerator = SystemRandomNumberGenerator()
     return (0..<bytes).map { _ in
       String(format: "%02x", UInt8.random(in: .min ... .max, using: &random))
     }.joined()
