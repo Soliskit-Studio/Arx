@@ -16,7 +16,13 @@ internal struct ModelTests {
     var fields: ReminderFields = ReminderFields(title: "Test")
     fields.start = .init(year: 2_030, month: 1, day: 1)
     fields.due = .init(
-      year: 2_030, month: 1, day: 2, hour: 10, minute: 30, timeZone: "America/Los_Angeles")
+      year: 2_030,
+      month: 1,
+      day: 2,
+      hour: 10,
+      minute: 30,
+      timeZone: "America/Los_Angeles"
+    )
     fields.alarms = [
       .init(relativeOffset: -900),
       .init(latitude: 37, longitude: -122, radius: 100, proximity: "enter"),

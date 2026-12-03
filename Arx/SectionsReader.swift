@@ -90,11 +90,14 @@ nonisolated internal enum SectionsReader {
   ) async -> [String: SectionLabel] {
     guard buildAttributed else {
       let reason: SectionLabel = SectionLabel.unknown(
-        "section reading unavailable (build not attributed)")
+        "section reading unavailable (build not attributed)"
+      )
       return Dictionary(ids.map { ($0, reason) }) { first, _ in first }
     }
     let reply: SectionsReply = await SectionsReadQueue.shared.read(
-      sourceID: sourceID, listID: listID)
+      sourceID: sourceID,
+      listID: listID
+    )
     return labels(from: reply, ids: ids)
   }
 }

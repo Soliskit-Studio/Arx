@@ -58,7 +58,9 @@ internal struct CredentialHashTests {
     var tokens: [String] = []
     for index in 0..<20 {
       let (_, secret): (UUID, String) = try c.pairClient(
-        label: "Client \(index)", rights: ClientRights())
+        label: "Client \(index)",
+        rights: ClientRights()
+      )
       tokens.append(try c.exchange(secret).token)
     }
     hashes = 0
@@ -105,8 +107,10 @@ internal struct CredentialHashTests {
       #expect(hashes == before + 1)
       before = hashes
       _ = try c.mutate(
-        state.token, csrf: state.csrf,
-        command: .init(action: .create, listID: "inbox", fields: .init(title: "Hash fixture")))
+        state.token,
+        csrf: state.csrf,
+        command: .init(action: .create, listID: "inbox", fields: .init(title: "Hash fixture"))
+      )
       #expect(hashes == before + 1)
     }
   }

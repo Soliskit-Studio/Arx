@@ -25,7 +25,9 @@ internal struct SectionsReadTests {
     rights.lists = lists
     rights.read = true
     let (_, secret): (UUID, String) = try controller.pairClient(
-      label: "Section reader", rights: rights)
+      label: "Section reader",
+      rights: rights
+    )
     let session: (token: String, csrf: String) = try controller.exchange(secret)
     return SectionsFixture(store: store, controller: controller, token: session.token)
   }
@@ -136,7 +138,12 @@ internal struct SectionsReadTests {
     let itemJSON: String = String(decoding: try JSONEncoder().encode(item), as: UTF8.self)
     #expect(!itemJSON.localizedCaseInsensitiveContains("section"))
     let mutation: Mutation = Mutation(
-      action: .edit, listID: "inbox", itemID: "x", base: item, fields: item.fields)
+      action: .edit,
+      listID: "inbox",
+      itemID: "x",
+      base: item,
+      fields: item.fields
+    )
     let mutationJSON: String = String(decoding: try JSONEncoder().encode(mutation), as: UTF8.self)
     #expect(!mutationJSON.localizedCaseInsensitiveContains("section"))
     // The only actions are the existing six; none moves a reminder between sections.

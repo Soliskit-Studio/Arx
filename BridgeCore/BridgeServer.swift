@@ -35,16 +35,17 @@ public struct BridgeConfiguration: Sendable {
   }
 }
 
+private let webContentTypes: [String: String] = [
+  "/": "text/html; charset=utf-8",
+  "/app.js": "text/javascript; charset=utf-8",
+  "/apple-touch-icon.png": "image/png",
+  "/favicon-32.png": "image/png",
+  "/favicon.svg": "image/svg+xml",
+  "/logic.js": "text/javascript; charset=utf-8",
+  "/style.css": "text/css; charset=utf-8",
+]
+
 public struct BridgeServer: Sendable {
-  private static let webContentTypes: [String: String] = [
-    "/": "text/html; charset=utf-8",
-    "/app.js": "text/javascript; charset=utf-8",
-    "/apple-touch-icon.png": "image/png",
-    "/favicon-32.png": "image/png",
-    "/favicon.svg": "image/svg+xml",
-    "/logic.js": "text/javascript; charset=utf-8",
-    "/style.css": "text/css; charset=utf-8",
-  ]
   internal let sharing: SharingController
   public let configuration: BridgeConfiguration
 
@@ -57,7 +58,7 @@ public struct BridgeServer: Sendable {
   ) -> some ApplicationProtocol {
     let router: Router<BasicRequestContext> = Router()
     router.add(middleware: EnvelopeMiddleware(server: self))
-    for path in Self.webContentTypes.keys.sorted() + ["/api/session", "/api/lists"] {
+    for path in webContentTypes.keys.sorted() + ["/api/session", "/api/lists"] {
       router.get(RouterPath(path)) { request, _ in await handle(request) }
     }
     for path in ["/api/pair", "/api/read", "/api/mutate"] {
@@ -70,9 +71,11 @@ public struct BridgeServer: Sendable {
       configuration: .init(
         address: .hostname("127.0.0.1", port: configuration.port),
         backlog: listenBacklog,
-        reuseAddress: true),
+        reuseAddress: true
+      ),
       onServerRunning: { _ in await onRunning() },
-      logger: logger)
+      logger: logger
+    )
   }
   public func run(onRunning: @escaping @Sendable () async -> Void = {}) async throws {
     try await application(onRunning: onRunning).runService()
@@ -100,7 +103,7 @@ public struct BridgeServer: Sendable {
   private func handle(_ request: Request) async -> Response {
     do {
       let path: String = request.uri.path
-      if request.method == .get, let contentType = Self.webContentTypes[path] {
+      if request.method == .get, let contentType = webContentTypes[path] {
         let name: String = path == "/" ? "index.html" : String(path.dropFirst())
         guard
           let url = Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "Web"),
@@ -113,7 +116,10 @@ public struct BridgeServer: Sendable {
         let state: (token: String, csrf: String) = try await sharing.exchange(pair.secret)
         var result: Response = try json(
           SessionResponse(
-            rights: try await sharing.sessionState(state.token).rights, csrf: state.csrf))
+            rights: try await sharing.sessionState(state.token).rights,
+            csrf: state.csrf
+          )
+        )
         result.headers[.setCookie] =
           "__Host-arx=\(state.token); Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=86400"
         return result
@@ -138,16 +144,28 @@ public struct BridgeServer: Sendable {
         let input: ReadRequest = try await decode(request)
         return try json(
           try await sharing.read(
-            token, list: input.listID, after: input.after, before: input.before))
+            token,
+            list: input.listID,
+            after: input.after,
+            before: input.before
+          )
+        )
       }
       if path == "/api/mutate" {
         try await sharing.authorizeMutationEnvelope(
-          token, csrf: header("X-CSRF-Token", request) ?? "")
+          token,
+          csrf: header("X-CSRF-Token", request) ?? ""
+        )
         let command: Mutation = try await decode(request, limit: maxMutationBodyBytes)
         return try json(
           WriteResponse(
             reminder: try await sharing.mutate(
-              token, csrf: header("X-CSRF-Token", request) ?? "", command: command)))
+              token,
+              csrf: header("X-CSRF-Token", request) ?? "",
+              command: command
+            )
+          )
+        )
       }
       throw BridgeFailure.denied
     } catch { return failureResponse(error) }
@@ -173,7 +191,8 @@ public struct BridgeServer: Sendable {
     let server: BridgeServer
 
     func handle(
-      _ request: Request, context: Context,
+      _ request: Request,
+      context: Context,
       next: (Request, Context) async throws -> Response
     ) async throws -> Response {
       var result: Response
@@ -233,8 +252,12 @@ public struct BridgeServer: Sendable {
     return
       (try? json(
         ErrorResponse(
-          error: message, code: failure.map { String(describing: $0) } ?? "unavailable",
-          writeOutcome: writeFailure?.outcome ?? .unknown), status: status))
+          error: message,
+          code: failure.map { String(describing: $0) } ?? "unavailable",
+          writeOutcome: writeFailure?.outcome ?? .unknown
+        ),
+        status: status
+      ))
       ?? response(.internalServerError, data: Data())
   }
   private func decode<T: Decodable>(_ request: Request, limit: Int = 65_536) async throws -> T {

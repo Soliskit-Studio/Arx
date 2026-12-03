@@ -81,7 +81,9 @@ internal final class BridgeViewModel {
     guard !running, !starting, !stopping, serverTask == nil else { return }
     do {
       let config: BridgeConfiguration = try BridgeConfiguration(
-        origin: origin, port: Int(port) ?? 0)
+        origin: origin,
+        port: Int(port) ?? 0
+      )
       try sharing.start()
       starting = true
       let server: BridgeServer = BridgeServer(sharing: sharing, configuration: config)

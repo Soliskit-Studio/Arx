@@ -57,7 +57,8 @@ public final class SharingController {
     self.init(store: store, clock: clock, credentialDigest: Self.digest)
   }
   internal init(
-    store: any ReminderStore, clock: @escaping @Sendable () -> Date = { Date() },
+    store: any ReminderStore,
+    clock: @escaping @Sendable () -> Date = { Date() },
     credentialDigest: @escaping (String) -> String
   ) {
     self.store = store
@@ -216,7 +217,8 @@ public final class SharingController {
   private func sealCursor(_ boundary: String?, client: UUID, list: String) throws -> String? {
     guard let boundary else { return nil }
     let bytes: Data = try JSONEncoder().encode(
-      Cursor(client: client, list: list, boundary: boundary))
+      Cursor(client: client, list: list, boundary: boundary)
+    )
     guard let sealed = try AES.GCM.seal(bytes, using: cursorKey).combined else {
       throw BridgeFailure.unavailable
     }
@@ -241,17 +243,12 @@ public final class SharingController {
     // EventKit has no paged fetch API. Only identifiers survive its fetch; at
     // most one page is converted to wire snapshots. Cursors are not grants.
     let sorted: [String] = Set(identifiers).sorted()
-    let candidates: [String] = sorted.filter { key in
-      (afterID == nil || key > afterID!) && (beforeID == nil || key < beforeID!)
-    }
-    // A concurrent deletion may remove everything beyond a valid boundary.
-    // Recover the nearest remaining page rather than claiming the whole list is empty.
-    let page: [String]
-    if candidates.isEmpty, afterID != nil || beforeID != nil {
-      page = before == nil ? Array(sorted.suffix(100)) : Array(sorted.prefix(100))
-    } else {
-      page = before == nil ? Array(candidates.prefix(100)) : Array(candidates.suffix(100))
-    }
+    let page: [String] = pageWindow(
+      sorted: sorted,
+      afterID: afterID,
+      beforeID: beforeID,
+      before: before
+    )
     // Current store membership, not the asynchronous snapshot, is authoritative.
     let items: [SharedReminder] = page.compactMap { key -> SharedReminder? in
       guard let item = try? store.current(key), item.listID == list else { return nil }
@@ -278,10 +275,15 @@ public final class SharingController {
       sections: sections,
       next: try sealCursor(
         page.last.flatMap { last in sorted.last.map { $0 > last } == true ? last : nil },
-        client: id, list: list),
+        client: id,
+        list: list
+      ),
       previous: try sealCursor(
         page.first.flatMap { first in sorted.first.map { $0 < first } == true ? first : nil },
-        client: id, list: list))
+        client: id,
+        list: list
+      )
+    )
   }
   public func mutate(_ token: String, csrf: String, command: Mutation) throws -> SharedReminder? {
     var outcome: WriteOutcome = WriteOutcome.unknown
@@ -405,4 +407,19 @@ public final class SharingController {
   internal static func digest(_ value: String) -> String {
     SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
   }
+}
+
+// One page of identifiers around the open cursors. A concurrent deletion may
+// remove everything beyond a valid boundary; recover the nearest remaining
+// page rather than claiming the whole list is empty.
+private func pageWindow(
+  sorted: [String], afterID: String?, beforeID: String?, before: String?
+) -> [String] {
+  let candidates: [String] = sorted.filter { key in
+    (afterID == nil || key > afterID!) && (beforeID == nil || key < beforeID!)
+  }
+  if candidates.isEmpty, afterID != nil || beforeID != nil {
+    return before == nil ? Array(sorted.suffix(100)) : Array(sorted.prefix(100))
+  }
+  return before == nil ? Array(candidates.prefix(100)) : Array(candidates.suffix(100))
 }

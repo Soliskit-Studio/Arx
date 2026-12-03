@@ -22,7 +22,8 @@ internal struct EditBoundaryTests {
     rights.read = true
     rights.manage = true
     let state: (token: String, csrf: String) = try c.exchange(
-      c.pairClient(label: "Boundary fixture", rights: rights).1)
+      c.pairClient(label: "Boundary fixture", rights: rights).1
+    )
     return EditBoundaryFixture(store: store, controller: c, token: state.token, csrf: state.csrf)
   }
   @Test
@@ -43,14 +44,24 @@ internal struct EditBoundaryTests {
         }
         #expect(throws: WriteFailure(.invalid, outcome: .refused)) {
           try c.mutate(
-            token, csrf: csrf,
+            token,
+            csrf: csrf,
             command: .init(
-              action: .edit, listID: "inbox", itemID: "book", base: base, fields: fields))
+              action: .edit,
+              listID: "inbox",
+              itemID: "book",
+              base: base,
+              fields: fields
+            )
+          )
         }
         #expect(try store.current("book") == base)
         #expect(throws: WriteFailure(.invalid, outcome: .refused)) {
           try c.mutate(
-            token, csrf: csrf, command: .init(action: .create, listID: "inbox", fields: fields))
+            token,
+            csrf: csrf,
+            command: .init(action: .create, listID: "inbox", fields: fields)
+          )
         }
         #expect(store.rows.count == 2)
       }
@@ -65,22 +76,28 @@ internal struct EditBoundaryTests {
     let csrf: String = fixture.csrf
     store.rows["book"]!.fields.alarms = Array(repeating: .init(relativeOffset: -60), count: 11)
     store.rows["book"]!.fields.repeats = Array(
-      repeating: .init(frequency: "monthly", interval: 1, calendarIdentifier: "hebrew"), count: 11)
+      repeating: .init(frequency: "monthly", interval: 1, calendarIdentifier: "hebrew"),
+      count: 11
+    )
     let base: SharedReminder = try store.current("book")
     var fields: ReminderFields = base.fields
     fields.notes = "Only notes changed"
     let saved: SharedReminder = try #require(
       try c.mutate(
-        token, csrf: csrf,
-        command: .init(action: .edit, listID: "inbox", itemID: "book", base: base, fields: fields)))
+        token,
+        csrf: csrf,
+        command: .init(action: .edit, listID: "inbox", itemID: "book", base: base, fields: fields)
+      ))
     #expect(saved.fields.alarms == base.fields.alarms)
     #expect(saved.fields.repeats == base.fields.repeats)
     fields.alarms = Array(repeating: .init(relativeOffset: -120), count: 10)
     fields.repeats = Array(repeating: .init(frequency: "daily", interval: 1), count: 10)
     let bounded: SharedReminder = try #require(
       try c.mutate(
-        token, csrf: csrf,
-        command: .init(action: .edit, listID: "inbox", itemID: "book", base: saved, fields: fields))
+        token,
+        csrf: csrf,
+        command: .init(action: .edit, listID: "inbox", itemID: "book", base: saved, fields: fields)
+      )
     )
     #expect(bounded.fields.alarms.count == 10 && bounded.fields.repeats.count == 10)
   }
@@ -101,8 +118,11 @@ internal struct EditBoundaryTests {
       let removed: Range<Int> = forward ? 100..<105 : 0..<100
       for index in removed { store.rows.removeValue(forKey: String(format: "row-%03d", index)) }
       let recovered: ReminderPage = try await c.read(
-        token, list: "inbox", after: forward ? first.next : nil,
-        before: forward ? nil : second.previous)
+        token,
+        list: "inbox",
+        after: forward ? first.next : nil,
+        before: forward ? nil : second.previous
+      )
       #expect(recovered.items.count == (forward ? 100 : 5))
       #expect(Set(recovered.items.map(\.id)) == Set(store.rows.keys))
       #expect(recovered.next == nil && recovered.previous == nil)
@@ -112,11 +132,13 @@ internal struct EditBoundaryTests {
   internal func defaultHTTPSPortNormalizesButOtherPortsStayExplicit() throws {
     let plain: BridgeConfiguration = try BridgeConfiguration(origin: "https://bridge.example.com")
     let explicit: BridgeConfiguration = try BridgeConfiguration(
-      origin: "https://BRIDGE.example.com:443/")
+      origin: "https://BRIDGE.example.com:443/"
+    )
     #expect(explicit.host == plain.host)
     #expect(explicit.origin == plain.origin)
     let other: BridgeConfiguration = try BridgeConfiguration(
-      origin: "https://bridge.example.com:8443")
+      origin: "https://bridge.example.com:8443"
+    )
     #expect(other.host == "bridge.example.com:8443")
     #expect(other.origin == "https://bridge.example.com:8443")
   }
@@ -126,7 +148,8 @@ internal struct EditBoundaryTests {
     let sharing: SharingController = fixture.controller
     let server: BridgeServer = BridgeServer(
       sharing: sharing,
-      configuration: try .init(origin: "https://bridge.example.com:443", port: 18_801))
+      configuration: try .init(origin: "https://bridge.example.com:443", port: 18_801)
+    )
     try await server.application().test(.live) { live in
       let port: Int = try #require(live.port)
       try await TestClient.withClient(host: "localhost", port: port) { client in
@@ -134,15 +157,23 @@ internal struct EditBoundaryTests {
         headers[HTTPField.Name("X-Forwarded-Proto")!] = "https"
         headers[.origin] = "https://bridge.example.com"
         let good: TestClient.Response = try await client.execute(
-          .init("/", method: .get, authority: "bridge.example.com", headers: headers, body: nil))
+          .init("/", method: .get, authority: "bridge.example.com", headers: headers, body: nil)
+        )
         #expect(good.status == .ok)
         let wrongPort: TestClient.Response = try await client.execute(
           .init(
-            "/", method: .get, authority: "bridge.example.com:8443", headers: headers, body: nil))
+            "/",
+            method: .get,
+            authority: "bridge.example.com:8443",
+            headers: headers,
+            body: nil
+          )
+        )
         #expect(wrongPort.status == .forbidden)
         headers[.origin] = "https://elsewhere.example"
         let wrongOrigin: TestClient.Response = try await client.execute(
-          .init("/", method: .get, authority: "bridge.example.com", headers: headers, body: nil))
+          .init("/", method: .get, authority: "bridge.example.com", headers: headers, body: nil)
+        )
         #expect(wrongOrigin.status == .forbidden)
       }
     }

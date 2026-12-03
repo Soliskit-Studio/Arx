@@ -428,8 +428,12 @@ internal enum SectionsWorkerTransport {
   // Closed format only: fixed tokens and decimal counts computed by the parent.
   // No byte of the worker's output is copied into the summary.
   nonisolated internal static func transportSummary(
-    path: String, total: Int, body: Int, exitStatus: Int32? = nil,
-    startsWithBrace: Bool? = nil, stage: String? = nil
+    path: String,
+    total: Int,
+    body: Int,
+    exitStatus: Int32? = nil,
+    startsWithBrace: Bool? = nil,
+    stage: String? = nil
   ) -> String {
     var parts: [String] = ["path=" + path, "bytes=\(total)", "body=\(body)"]
     if let exitStatus { parts.append("exit=\(exitStatus)") }
@@ -445,70 +449,62 @@ internal enum SectionsWorkerTransport {
       return SectionsReply(state: "unknown", reason: "spawn_unavailable")
     }
     return callWithBuildContext(
-      executable: executable, action: action, fields: fields,
+      executable: executable,
+      action: action,
+      fields: fields,
       attributionEnabled: ARXSectionWorker.requiresAttribution(),
-      revision: ARXSectionWorker.sourceRevision(), manifest: ARXSectionWorker.sourceManifest(),
-      budgetSeconds: budgetSeconds)
+      revision: ARXSectionWorker.sourceRevision(),
+      manifest: ARXSectionWorker.sourceManifest(),
+      budgetSeconds: budgetSeconds
+    )
   }
 
   // Exact production orchestration, separately callable with disposable child
   // fixtures. No fixture uses the real app helper or a provider.
   nonisolated internal static func callWithBuildContext(
-    executable: URL, action: String, fields: [String: String],
-    attributionEnabled: Bool, revision: String, manifest: String,
+    executable: URL,
+    action: String,
+    fields: [String: String],
+    attributionEnabled: Bool,
+    revision: String,
+    manifest: String,
     budgetSeconds: UInt64 = 10
   ) -> SectionsReply {
     // All admission hashing and the child exchange share one budget. Batch
     // callers pass a budget above the worker's 30-second self-terminating
     // alarm; every other caller keeps the original 10 seconds.
-    let deadline: UInt64 =
-      DispatchTime.now().uptimeNanoseconds + budgetSeconds * nanosecondsPerSecond
-    let nonce: String = UUID().uuidString
     let stampsAdmitted: Bool =
       attributionEnabled
       && SectionsBuildAttribution.lowercaseHex(revision, count: gitRevisionHexLength)
       && SectionsBuildAttribution.lowercaseHex(manifest, count: manifestHexLength)
     if !stampsAdmitted {
-      // Preserve the ordinary one-read route without imposing source-stamp or
-      // helper-file admission. It reports no established build attribution.
-      var ordinary: SectionsReply = call(
-        executable: executable, arguments: [], action: action, fields: fields,
-        expectedNonce: nonce, deadline: deadline)
-      ordinary.requestNonce = nonce
-      return ordinary
+      return sectionsOrdinaryReply(
+        executable: executable,
+        action: action,
+        fields: fields,
+        budgetSeconds: budgetSeconds
+      )
     }
-    var result: SectionsReply = SectionsReply(
-      state: "unknown", reason: "helper_identity_unverified")
-    do {
-      let beforeHash: String = try SectionsBuildAttribution.helperDigest(
-        executable, deadline: deadline)
-      result = call(
-        executable: executable, arguments: [], action: action, fields: fields,
-        expectedNonce: nonce, expectedRevision: revision, expectedManifest: manifest,
-        deadline: deadline)
-      let afterHash: String = try SectionsBuildAttribution.helperDigest(
-        executable, deadline: deadline)
-      guard beforeHash == afterHash else {
-        throw SectionsBuildAttribution.AttributionFailure.unverified
-      }
-      result.helperFileSHA256 = beforeHash
-    } catch {
-      result = SectionsReply(
-        state: "unknown", reason: "helper_identity_unverified", stage: result.stage)
-    }
-    // These values originate in the parent, never from decoded worker text.
-    result.requestNonce = nonce
-    result.sourceRevision = revision
-    result.sourceManifest = manifest
-    return result
+    return sectionsVerifiedReply(
+      executable: executable,
+      action: action,
+      fields: fields,
+      stamps: (revision: revision, manifest: manifest),
+      budgetSeconds: budgetSeconds
+    )
   }
 
   // Synthetic tests substitute the child executable and arguments. The protocol,
   // 10-second deadline, output bound and exit-status rules below stay identical.
   nonisolated internal static func call(
-    executable: URL, arguments: [String], action: String, fields: [String: String],
-    expectedNonce: String? = nil, expectedRevision: String? = nil,
-    expectedManifest: String? = nil, deadline: UInt64? = nil
+    executable: URL,
+    arguments: [String],
+    action: String,
+    fields: [String: String],
+    expectedNonce: String? = nil,
+    expectedRevision: String? = nil,
+    expectedManifest: String? = nil,
+    deadline: UInt64? = nil
   ) -> SectionsReply {
     var input: [String: String] = fields
     input["action"] = action
@@ -654,47 +650,67 @@ internal enum SectionsWorkerTransport {
         process.waitUntilExit()
       }
       return SectionsReply(
-        state: "unknown", reason: "output_undecodable",
-        transport: transportSummary(path: "markers", total: total, body: split.rest.count))
+        state: "unknown",
+        reason: "output_undecodable",
+        transport: transportSummary(path: "markers", total: total, body: split.rest.count)
+      )
     }
     if process.isRunning {
       kill(process.processIdentifier, SIGKILL)
       process.waitUntilExit()
       return SectionsReply(
-        state: "unknown", reason: "timeout", stage: split.stage ?? noMarkerStage)
+        state: "unknown",
+        reason: "timeout",
+        stage: split.stage ?? noMarkerStage
+      )
     }
     process.waitUntilExit()
     if !sawEOF {
       // The child exited but its output stream never closed before the deadline.
       return SectionsReply(
-        state: "unknown", reason: "timeout", stage: split.stage ?? noMarkerStage)
+        state: "unknown",
+        reason: "timeout",
+        stage: split.stage ?? noMarkerStage
+      )
     }
     if process.terminationReason == .exit, process.terminationStatus == timeoutExitStatus {
       return SectionsReply(
-        state: "unknown", reason: "timeout", stage: split.stage ?? noMarkerStage)
+        state: "unknown",
+        reason: "timeout",
+        stage: split.stage ?? noMarkerStage
+      )
     }
     // Each transport leg names its own fixed stop reason; none of these tokens
     // carries worker output, only the failed leg and a tiny status number.
     guard writeComplete else { return SectionsReply(state: "unknown", reason: "write_failed") }
     guard process.terminationReason == .exit else {
       return SectionsReply(
-        state: "unknown", reason: "child_signaled_\(process.terminationStatus)",
-        stage: split.stage ?? noMarkerStage)
+        state: "unknown",
+        reason: "child_signaled_\(process.terminationStatus)",
+        stage: split.stage ?? noMarkerStage
+      )
     }
     guard [0, unavailableExitStatus, protocolExitStatus].contains(process.terminationStatus)
     else {
       return SectionsReply(
-        state: "unknown", reason: "child_exit_\(process.terminationStatus)",
-        stage: split.stage ?? noMarkerStage)
+        state: "unknown",
+        reason: "child_exit_\(process.terminationStatus)",
+        stage: split.stage ?? noMarkerStage
+      )
     }
     guard var result = try? JSONDecoder().decode(SectionsReply.self, from: split.rest) else {
       return SectionsReply(
-        state: "unknown", reason: "output_undecodable",
+        state: "unknown",
+        reason: "output_undecodable",
         transport: transportSummary(
-          path: "json", total: total, body: split.rest.count,
+          path: "json",
+          total: total,
+          body: split.rest.count,
           exitStatus: process.terminationStatus,
           startsWithBrace: split.rest.first == openBraceByte,
-          stage: split.stage))
+          stage: split.stage
+        )
+      )
     }
     // The worker's JSON is untrusted: the interval stage is never accepted from
     // the stream. A decoded reply always carries no stage; only the parent's
@@ -723,4 +739,80 @@ internal enum SectionsWorkerTransport {
     result.requestNonce = nil
     return result
   }
+}
+
+// Preserve the ordinary one-read route without imposing source-stamp or
+// helper-file admission. It reports no established build attribution.
+private func sectionsOrdinaryReply(
+  executable: URL,
+  action: String,
+  fields: [String: String],
+  budgetSeconds: UInt64
+) -> SectionsReply {
+  let nonce: String = UUID().uuidString
+  let deadline: UInt64 =
+    DispatchTime.now().uptimeNanoseconds + budgetSeconds * nanosecondsPerSecond
+  var ordinary: SectionsReply = SectionsWorkerTransport.call(
+    executable: executable,
+    arguments: [],
+    action: action,
+    fields: fields,
+    expectedNonce: nonce,
+    deadline: deadline
+  )
+  ordinary.requestNonce = nonce
+  return ordinary
+}
+
+// The source-stamped route: call with the expected stamps and trust the
+// reply only if the helper file did not change around the exchange.
+private func sectionsVerifiedReply(
+  executable: URL,
+  action: String,
+  fields: [String: String],
+  stamps: (revision: String, manifest: String),
+  budgetSeconds: UInt64
+) -> SectionsReply {
+  let nonce: String = UUID().uuidString
+  let deadline: UInt64 =
+    DispatchTime.now().uptimeNanoseconds + budgetSeconds * nanosecondsPerSecond
+  var result: SectionsReply = SectionsReply(
+    state: "unknown",
+    reason: "helper_identity_unverified"
+  )
+  do {
+    let beforeHash: String = try SectionsBuildAttribution.helperDigest(
+      executable,
+      deadline: deadline
+    )
+    result = SectionsWorkerTransport.call(
+      executable: executable,
+      arguments: [],
+      action: action,
+      fields: fields,
+      expectedNonce: nonce,
+      expectedRevision: stamps.revision,
+      expectedManifest: stamps.manifest,
+      deadline: deadline
+    )
+    let afterHash: String = try SectionsBuildAttribution.helperDigest(
+      executable,
+      deadline: deadline
+    )
+    guard beforeHash == afterHash else {
+      throw SectionsBuildAttribution.AttributionFailure.unverified
+    }
+    result.helperFileSHA256 = beforeHash
+  } catch {
+    result = SectionsReply(
+      state: "unknown",
+      reason: "helper_identity_unverified",
+      stage: result.stage
+    )
+  }
+  // These values originate in the parent, never from decoded worker text.
+  result.requestNonce = nonce
+  result.sourceRevision = stamps.revision
+  result.sourceManifest = stamps.manifest
+  return result
 }

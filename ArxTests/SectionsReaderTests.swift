@@ -13,7 +13,9 @@ import Testing
 
 internal struct SectionsReaderTests {
   private func row(
-    _ id: String?, _ name: String?, state: String = "section",
+    _ id: String?,
+    _ name: String?,
+    state: String = "section",
     reason: String = "exact_object_name"
   ) -> SectionsEntry {
     SectionsEntry(state: state, reason: reason, reminderID: id, actualSection: name)
@@ -23,7 +25,10 @@ internal struct SectionsReaderTests {
     _ rows: [SectionsEntry], bound: Bool? = true, build: Bool? = true
   ) -> SectionsReply {
     var value: SectionsReply = SectionsReply(
-      state: "sections", reason: "local_selection_only", results: rows)
+      state: "sections",
+      reason: "local_selection_only",
+      results: rows
+    )
     value.requestBound = bound
     value.buildBound = build
     return value
@@ -32,7 +37,9 @@ internal struct SectionsReaderTests {
   @Test
   internal func verifiedRowsAreNamed() {
     let out: [String: SectionLabel] = SectionsReader.labels(
-      from: reply([row("a", "Alpha"), row("b", "Bravo")]), ids: ["a", "b"])
+      from: reply([row("a", "Alpha"), row("b", "Bravo")]),
+      ids: ["a", "b"]
+    )
     #expect(out["a"] == .named("Alpha"))
     #expect(out["b"] == .named("Bravo"))
   }
@@ -45,7 +52,9 @@ internal struct SectionsReaderTests {
       row("c", ""),
     ]
     let out: [String: SectionLabel] = SectionsReader.labels(
-      from: reply(rows), ids: ["a", "b", "c", "missing"])
+      from: reply(rows),
+      ids: ["a", "b", "c", "missing"]
+    )
     for id in ["a", "b", "c", "missing"] {
       #expect(out[id]?.name == nil)
       #expect(out[id]?.unknownReason != nil)
@@ -65,10 +74,14 @@ internal struct SectionsReaderTests {
   @Test
   internal func unboundOrFailedRepliesAreAllUnknown() {
     let unbound: [String: SectionLabel] = SectionsReader.labels(
-      from: reply([row("a", "Alpha")], bound: nil), ids: ["a"])
+      from: reply([row("a", "Alpha")], bound: nil),
+      ids: ["a"]
+    )
     #expect(unbound["a"]?.name == nil)
     let failed: [String: SectionLabel] = SectionsReader.labels(
-      from: SectionsReply(state: "unknown", reason: "timeout"), ids: ["a", "b"])
+      from: SectionsReply(state: "unknown", reason: "timeout"),
+      ids: ["a", "b"]
+    )
     #expect(failed.count == 2)
     #expect(failed.values.allSatisfy { $0.name == nil && $0.unknownReason != nil })
   }
@@ -77,7 +90,9 @@ internal struct SectionsReaderTests {
   internal func missingBuildBindingIsAllUnknown() {
     for build in [nil, false] as [Bool?] {
       let out: [String: SectionLabel] = SectionsReader.labels(
-        from: reply([row("a", "Alpha")], build: build), ids: ["a"])
+        from: reply([row("a", "Alpha")], build: build),
+        ids: ["a"]
+      )
       #expect(out["a"]?.name == nil)
       #expect(out["a"]?.unknownReason != nil)
     }
@@ -87,7 +102,10 @@ internal struct SectionsReaderTests {
   internal func unattributedBuildsNeverReadSections() async {
     guard !SectionsReader.buildAttributed else { return }
     let out: [String: SectionLabel] = await SectionsReader.read(
-      sourceID: "s", listID: "l", ids: ["a", "b"])
+      sourceID: "s",
+      listID: "l",
+      ids: ["a", "b"]
+    )
     #expect(out.count == 2)
     #expect(out.values.allSatisfy { $0.name == nil && $0.unknownReason != nil })
   }
@@ -96,7 +114,9 @@ internal struct SectionsReaderTests {
   internal func overlongOrMultilineNamesAreUnknown() {
     let long: String = String(repeating: "x", count: 257)
     let out: [String: SectionLabel] = SectionsReader.labels(
-      from: reply([row("a", long), row("b", "two\nlines")]), ids: ["a", "b"])
+      from: reply([row("a", long), row("b", "two\nlines")]),
+      ids: ["a", "b"]
+    )
     #expect(out["a"]?.name == nil)
     #expect(out["b"]?.name == nil)
   }
@@ -104,7 +124,9 @@ internal struct SectionsReaderTests {
   @Test
   internal func repeatedIdsNeverTrapOnFailureOrOverLimitPaths() {
     let failed: [String: SectionLabel] = SectionsReader.labels(
-      from: SectionsReply(state: "unknown", reason: "timeout"), ids: ["a", "a", "b"])
+      from: SectionsReply(state: "unknown", reason: "timeout"),
+      ids: ["a", "a", "b"]
+    )
     #expect(failed.count == 2)
     #expect(failed.values.allSatisfy { $0.name == nil && $0.unknownReason != nil })
   }

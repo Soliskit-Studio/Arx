@@ -110,8 +110,13 @@ public struct ReminderAlarm: Codable, Equatable, Sendable {
   public var label: String?
 
   public init(
-    absoluteDate: Date? = nil, relativeOffset: Double? = nil, latitude: Double? = nil,
-    longitude: Double? = nil, radius: Double? = nil, proximity: String? = nil, label: String? = nil
+    absoluteDate: Date? = nil,
+    relativeOffset: Double? = nil,
+    latitude: Double? = nil,
+    longitude: Double? = nil,
+    radius: Double? = nil,
+    proximity: String? = nil,
+    label: String? = nil
   ) {
     self.absoluteDate = absoluteDate
     self.relativeOffset = relativeOffset
@@ -167,10 +172,18 @@ public struct ReminderRepeat: Codable, Equatable, Sendable {
   public var firstDayOfWeek: Int?
 
   public init(
-    frequency: String, interval: Int, daysOfWeek: [RepeatDay]? = nil, daysOfMonth: [Int]? = nil,
-    monthsOfYear: [Int]? = nil, weeksOfYear: [Int]? = nil, daysOfYear: [Int]? = nil,
-    positions: [Int]? = nil, endDate: Date? = nil, count: Int? = nil,
-    calendarIdentifier: String? = nil, firstDayOfWeek: Int? = nil
+    frequency: String,
+    interval: Int,
+    daysOfWeek: [RepeatDay]? = nil,
+    daysOfMonth: [Int]? = nil,
+    monthsOfYear: [Int]? = nil,
+    weeksOfYear: [Int]? = nil,
+    daysOfYear: [Int]? = nil,
+    positions: [Int]? = nil,
+    endDate: Date? = nil,
+    count: Int? = nil,
+    calendarIdentifier: String? = nil,
+    firstDayOfWeek: Int? = nil
   ) {
     self.frequency = frequency
     self.interval = interval
@@ -288,8 +301,13 @@ public struct Mutation: Codable, Sendable {
   public var confirmation: String?
 
   public init(
-    operationID: UUID = UUID(), action: Action, listID: String, itemID: String? = nil,
-    base: SharedReminder? = nil, fields: ReminderFields? = nil, destination: String? = nil,
+    operationID: UUID = UUID(),
+    action: Action,
+    listID: String,
+    itemID: String? = nil,
+    base: SharedReminder? = nil,
+    fields: ReminderFields? = nil,
+    destination: String? = nil,
     confirmation: String? = nil
   ) {
     self.operationID = operationID

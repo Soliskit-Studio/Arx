@@ -51,8 +51,10 @@ internal actor SectionsReadQueue {
       // 35 seconds covers the helper's own 30-second self-terminating alarm.
       await Task.detached {
         SectionsWorkerTransport.call(
-          action: "sections", fields: ["sourceID": key.sourceID, "listID": key.listID],
-          budgetSeconds: batchReadBudgetSeconds)
+          action: "sections",
+          fields: ["sourceID": key.sourceID, "listID": key.listID],
+          budgetSeconds: batchReadBudgetSeconds
+        )
       }.value
     }
   ) {

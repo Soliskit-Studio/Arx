@@ -44,7 +44,9 @@ internal struct ReviewFindingsTests {
     var tokens: [String] = []
     for index in 0..<20 {
       let (_, secret): (UUID, String) = try c.pairClient(
-        label: "Old \(index)", rights: ClientRights())
+        label: "Old \(index)",
+        rights: ClientRights()
+      )
       tokens.append(try c.exchange(secret).token)
     }
     clock.value.addTimeInterval(1_800)
@@ -105,7 +107,8 @@ internal struct ReviewFindingsTests {
         headers[.origin] = "https://bridge.example.com"
         headers[.contentType] = "application/json"
         let page: TestClient.Response = try await connection.execute(
-          .init("/", method: .get, authority: "bridge.example.com", headers: headers, body: nil))
+          .init("/", method: .get, authority: "bridge.example.com", headers: headers, body: nil)
+        )
         #expect(page.status == .ok)
         headers[.cookie] = "__Host-arx=\(state.token)"
         headers[HTTPField.Name("X-CSRF-Token")!] = state.csrf
@@ -113,44 +116,79 @@ internal struct ReviewFindingsTests {
         var stale: SharedReminder = base
         stale.fields.title = "Stale fixture snapshot"
         let conflictCommand: Mutation = Mutation(
-          action: .edit, listID: "inbox", itemID: base.id,
-          base: stale, fields: base.fields)
+          action: .edit,
+          listID: "inbox",
+          itemID: base.id,
+          base: stale,
+          fields: base.fields
+        )
         let conflict: TestClient.Response = try await connection.execute(
           .init(
-            "/api/mutate", method: .post, authority: "bridge.example.com", headers: headers,
-            body: .init(bytes: try JSONEncoder().encode(conflictCommand))))
+            "/api/mutate",
+            method: .post,
+            authority: "bridge.example.com",
+            headers: headers,
+            body: .init(bytes: try JSONEncoder().encode(conflictCommand))
+          )
+        )
         #expect(conflict.status == .conflict)
         let payload: [String: String] = try JSONDecoder().decode(
-          [String: String].self, from: Data(try #require(conflict.body).readableBytesView))
+          [String: String].self,
+          from: Data(try #require(conflict.body).readableBytesView)
+        )
         #expect(payload["writeOutcome"] == "refused")
         #expect(payload["code"] == "conflict")
         let bad: TestClient.Response = try await connection.execute(
           .init(
-            "/api/read", method: .post, authority: "bridge.example.com", headers: headers,
-            body: .init(string: "{not json")))
+            "/api/read",
+            method: .post,
+            authority: "bridge.example.com",
+            headers: headers,
+            body: .init(string: "{not json")
+          )
+        )
         #expect(bad.status == .badRequest)
         let session: TestClient.Response = try await connection.execute(
           .init(
-            "/api/session", method: .get, authority: "bridge.example.com", headers: headers,
-            body: nil))
+            "/api/session",
+            method: .get,
+            authority: "bridge.example.com",
+            headers: headers,
+            body: nil
+          )
+        )
         #expect(session.status == .ok)
         let replayCommand: Mutation = Mutation(
-          action: .create, listID: "inbox", fields: .init(title: "Private replay"))
+          action: .create,
+          listID: "inbox",
+          fields: .init(title: "Private replay")
+        )
         let replayData: Data = try JSONEncoder().encode(replayCommand)
         let saved: TestClient.Response = try await connection.execute(
           .init(
-            "/api/mutate", method: .post, authority: "bridge.example.com", headers: headers,
-            body: .init(bytes: replayData)))
+            "/api/mutate",
+            method: .post,
+            authority: "bridge.example.com",
+            headers: headers,
+            body: .init(bytes: replayData)
+          )
+        )
         #expect(saved.status == .ok)
         await MainActor.run { (sharing.store as! FixtureStore).authorized = false }
         let replay: TestClient.Response = try await connection.execute(
           .init(
-            "/api/mutate", method: .post, authority: "bridge.example.com", headers: headers,
-            body: .init(bytes: replayData)))
+            "/api/mutate",
+            method: .post,
+            authority: "bridge.example.com",
+            headers: headers,
+            body: .init(bytes: replayData)
+          )
+        )
         #expect(replay.status == .forbidden)
         let replayPayload: [String: String] = try JSONDecoder().decode(
           [String: String].self,
-          from: Data(try #require(replay.body).readableBytesView))
+          from: Data(try #require(replay.body).readableBytesView)
+        )
         #expect(replayPayload["writeOutcome"] == "committed")
         #expect(!replayPayload.values.contains { $0.contains("Private replay") })
 

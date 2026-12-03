@@ -25,20 +25,24 @@ private let geometryRetrySleepSeconds: Double = 0.1
 internal func withFixtureDisplay() throws -> Int32 {
   guard ProcessInfo.processInfo.environment["CI"] == "true" else {
     throw NSError(
-      domain: "FixtureDisplay", code: 1,
+      domain: "FixtureDisplay",
+      code: 1,
       userInfo: [
         NSLocalizedDescriptionKey: "Display setup is restricted to CI."
-      ])
+      ]
+    )
   }
   let display: CGDirectDisplayID = CGMainDisplayID()
   guard let original = CGDisplayCopyDisplayMode(display),
     let modes = CGDisplayCopyAllDisplayModes(display, nil) as? [CGDisplayMode]
   else {
     throw NSError(
-      domain: "FixtureDisplay", code: errorDisplayModesUnreadable,
+      domain: "FixtureDisplay",
+      code: errorDisplayModesUnreadable,
       userInfo: [
         NSLocalizedDescriptionKey: "Cannot read the CI display modes."
-      ])
+      ]
+    )
   }
   print("CI display \(display): bounds=\(CGDisplayBounds(display))")
   for screen in NSScreen.screens {
@@ -46,10 +50,12 @@ internal func withFixtureDisplay() throws -> Int32 {
   }
   guard NSScreen.screens.count == 1 else {
     throw NSError(
-      domain: "FixtureDisplay", code: errorMultipleScreens,
+      domain: "FixtureDisplay",
+      code: errorMultipleScreens,
       userInfo: [
         NSLocalizedDescriptionKey: "Fixture display setup requires one CI screen."
-      ])
+      ]
+    )
   }
   for mode in modes {
     print("Mode \(mode.ioDisplayModeID): \(mode.width)x\(mode.height)")
@@ -81,8 +87,10 @@ internal func withFixtureDisplay() throws -> Int32 {
     else {
       let tooSmall: String = "No advertised CI mode is large enough for the 1200x650 fixture."
       throw NSError(
-        domain: "FixtureDisplay", code: errorNoSuitableMode,
-        userInfo: [NSLocalizedDescriptionKey: tooSmall])
+        domain: "FixtureDisplay",
+        code: errorNoSuitableMode,
+        userInfo: [NSLocalizedDescriptionKey: tooSmall]
+      )
     }
     try configure(selected)
     print("Selected temporary CI mode \(selected.ioDisplayModeID)")
@@ -101,10 +109,12 @@ internal func withFixtureDisplay() throws -> Int32 {
       CGDisplayBounds(display).height >= CGFloat(minScreenHeight)
     else {
       throw NSError(
-        domain: "FixtureDisplay", code: errorGeometryNotReached,
+        domain: "FixtureDisplay",
+        code: errorGeometryNotReached,
         userInfo: [
           NSLocalizedDescriptionKey: "CI display did not reach the required geometry."
-        ])
+        ]
+      )
     }
     let child: Process = Process()
     child.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -122,10 +132,12 @@ internal func withFixtureDisplay() throws -> Int32 {
     try configure(original)
     guard CGDisplayCopyDisplayMode(display)?.ioDisplayModeID == original.ioDisplayModeID else {
       throw NSError(
-        domain: "FixtureDisplay", code: errorModeRestoreMismatch,
+        domain: "FixtureDisplay",
+        code: errorModeRestoreMismatch,
         userInfo: [
           NSLocalizedDescriptionKey: "CI display mode restoration did not match."
-        ])
+        ]
+      )
     }
     print("Restored CI mode \(original.ioDisplayModeID)")
   }

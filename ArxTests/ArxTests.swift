@@ -175,10 +175,14 @@ internal struct BridgeRestartTests {
         try await waitUntil { model.running || !model.starting }
         try #require(model.running)
         let (_, secret): (UUID, String) = try model.sharing.pairClient(
-          label: "Fixture", rights: ClientRights())
+          label: "Fixture",
+          rights: ClientRights()
+        )
         let session: (token: String, csrf: String) = try model.sharing.exchange(secret)
         let (_, unused): (UUID, String) = try model.sharing.pairClient(
-          label: "Pending fixture", rights: ClientRights())
+          label: "Pending fixture",
+          rights: ClientRights()
+        )
         model.stop()
         model.stop()
         #expect(model.stopping)
@@ -214,7 +218,8 @@ internal struct DraftGrantTests {
     model.rights.read = true
     model.rights.lists = ["inbox", "weekend"]
     let state: (token: String, csrf: String) = try model.sharing.exchange(
-      model.sharing.pairClient(label: "Existing fixture", rights: model.rights).1)
+      model.sharing.pairClient(label: "Existing fixture", rights: model.rights).1
+    )
     store.collections.removeAll { $0.id == "weekend" }
     // A same-named replacement never inherits selection or a grant.
     store.collections.append(.init(id: "replacement", title: "Weekend"))

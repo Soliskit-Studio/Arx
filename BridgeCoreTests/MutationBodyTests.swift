@@ -18,7 +18,8 @@ internal struct MutationBodyTests {
     rights.read = true
     rights.manage = true
     let state: (token: String, csrf: String) = try sharing.exchange(
-      sharing.pairClient(label: "Body fixture", rights: rights).1)
+      sharing.pairClient(label: "Body fixture", rights: rights).1
+    )
     let server: BridgeServer = BridgeServer(
       sharing: sharing, configuration: try .init(origin: "https://bridge.example.com", port: 18_768)
     )
@@ -36,24 +37,40 @@ internal struct MutationBodyTests {
           var fields: ReminderFields = ReminderFields(title: "Large notes")
           fields.notes = String(repeating: character, count: 32_768)
           let create: Data = try JSONEncoder().encode(
-            Mutation(action: .create, listID: "inbox", fields: fields))
+            Mutation(action: .create, listID: "inbox", fields: fields)
+          )
           let creation: TestClient.Response = try await connection.execute(
             .init(
-              "/api/mutate", method: .post, authority: "bridge.example.com", headers: headers,
-              body: .init(bytes: create)))
+              "/api/mutate",
+              method: .post,
+              authority: "bridge.example.com",
+              headers: headers,
+              body: .init(bytes: create)
+            )
+          )
           #expect(creation.status == .ok)
           let created: SharedReminder = await store.rows.values.first {
             $0.fields.notes == fields.notes
           }!
           fields.title = "Edited large notes"
           let command: Mutation = Mutation(
-            action: .edit, listID: "inbox", itemID: created.id, base: created, fields: fields)
+            action: .edit,
+            listID: "inbox",
+            itemID: created.id,
+            base: created,
+            fields: fields
+          )
           let data: Data = try JSONEncoder().encode(command)
           #expect(data.count < 1_048_576)
           let edited: TestClient.Response = try await connection.execute(
             .init(
-              "/api/mutate", method: .post, authority: "bridge.example.com", headers: headers,
-              body: .init(bytes: data)))
+              "/api/mutate",
+              method: .post,
+              authority: "bridge.example.com",
+              headers: headers,
+              body: .init(bytes: data)
+            )
+          )
           #expect(edited.status == .ok)
           let saved: SharedReminder = try await store.current(created.id)
           #expect(saved.fields == fields)
@@ -62,29 +79,50 @@ internal struct MutationBodyTests {
         let oversized: String = String(repeating: "x", count: 1_048_577)
         let rejected: TestClient.Response = try await connection.execute(
           .init(
-            "/api/mutate", method: .post, authority: "bridge.example.com", headers: headers,
-            body: .init(string: oversized)))
+            "/api/mutate",
+            method: .post,
+            authority: "bridge.example.com",
+            headers: headers,
+            body: .init(string: oversized)
+          )
+        )
         #expect(rejected.status == .contentTooLarge)
         let after: Int = await store.rows.count
         #expect(after == before)
         let session: TestClient.Response = try await connection.execute(
           .init(
-            "/api/session", method: .get, authority: "bridge.example.com", headers: headers,
-            body: nil))
+            "/api/session",
+            method: .get,
+            authority: "bridge.example.com",
+            headers: headers,
+            body: nil
+          )
+        )
         #expect(session.status == .ok)
         let small: Data = try JSONEncoder().encode(
-          Mutation(action: .create, listID: "inbox", fields: ReminderFields(title: "Boundary")))
+          Mutation(action: .create, listID: "inbox", fields: ReminderFields(title: "Boundary"))
+        )
         let exact: Data = Data(repeating: 32, count: 1_048_576 - small.count) + small
         let boundary: TestClient.Response = try await connection.execute(
           .init(
-            "/api/mutate", method: .post, authority: "bridge.example.com", headers: headers,
-            body: .init(bytes: exact)))
+            "/api/mutate",
+            method: .post,
+            authority: "bridge.example.com",
+            headers: headers,
+            body: .init(bytes: exact)
+          )
+        )
         #expect(boundary.status == .ok)
         headers[HTTPField.Name("X-CSRF-Token")!] = "wrong"
         let unauthorized: TestClient.Response = try await connection.execute(
           .init(
-            "/api/mutate", method: .post, authority: "bridge.example.com", headers: headers,
-            body: .init(string: oversized)))
+            "/api/mutate",
+            method: .post,
+            authority: "bridge.example.com",
+            headers: headers,
+            body: .init(string: oversized)
+          )
+        )
         #expect(unauthorized.status == .forbidden)
       }
     }

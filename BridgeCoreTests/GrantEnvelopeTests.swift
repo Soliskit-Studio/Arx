@@ -27,14 +27,16 @@ internal struct GrantEnvelopeTests {
             }
           } else {
             let state: (token: String, csrf: String) = try sharing.exchange(
-              sharing.pairClient(label: "Fixture", rights: rights).1)
+              sharing.pairClient(label: "Fixture", rights: rights).1
+            )
             #expect(try sharing.sessionState(state.token).rights == rights)
           }
         }
       }
     }
     let none: (token: String, csrf: String) = try sharing.exchange(
-      sharing.pairClient(label: "None", rights: ClientRights()).1)
+      sharing.pairClient(label: "None", rights: ClientRights()).1
+    )
     #expect(try sharing.sessionState(none.token).rights == ClientRights())
   }
   @Test
@@ -46,7 +48,8 @@ internal struct GrantEnvelopeTests {
     rights.read = true
     rights.lists = ["inbox"]
     let state: (token: String, csrf: String) = try sharing.exchange(
-      sharing.pairClient(label: "Envelope fixture", rights: rights).1)
+      sharing.pairClient(label: "Envelope fixture", rights: rights).1
+    )
     let server: BridgeServer = BridgeServer(
       sharing: sharing, configuration: try .init(origin: "https://bridge.example.com", port: 18_772)
     )
@@ -62,7 +65,13 @@ internal struct GrantEnvelopeTests {
         for (path, method) in [("/unknown", HTTPRequest.Method.get), ("/api/read", .put)] {
           let fallback: TestClient.Response = try await client.execute(
             .init(
-              path, method: method, authority: "bridge.example.com", headers: headers, body: nil))
+              path,
+              method: method,
+              authority: "bridge.example.com",
+              headers: headers,
+              body: nil
+            )
+          )
           #expect(fallback.status == .notFound)
           #expect(fallback.headers[.cacheControl] == "no-store")
           #expect(fallback.headers[HTTPField.Name("X-Frame-Options")!] == "DENY")
@@ -73,15 +82,25 @@ internal struct GrantEnvelopeTests {
           #expect(wrongHost.status == .forbidden)
           let query: TestClient.Response = try await client.execute(
             .init(
-              path + "?x=1", method: method, authority: "bridge.example.com", headers: headers,
-              body: nil))
+              path + "?x=1",
+              method: method,
+              authority: "bridge.example.com",
+              headers: headers,
+              body: nil
+            )
+          )
           #expect(query.status == .forbidden)
           var wrongOrigin: HTTPFields = headers
           wrongOrigin[.origin] = "https://wrong.example.com"
           let denied: TestClient.Response = try await client.execute(
             .init(
-              path, method: method, authority: "bridge.example.com", headers: wrongOrigin, body: nil
-            ))
+              path,
+              method: method,
+              authority: "bridge.example.com",
+              headers: wrongOrigin,
+              body: nil
+            )
+          )
           #expect(denied.status == .forbidden)
         }
         let valid: String = "{\"listID\":\"inbox\"}"
@@ -94,13 +113,23 @@ internal struct GrantEnvelopeTests {
         ] {
           let response: TestClient.Response = try await client.execute(
             .init(
-              "/api/read", method: .post, authority: "bridge.example.com", headers: headers,
-              body: .init(string: body)))
+              "/api/read",
+              method: .post,
+              authority: "bridge.example.com",
+              headers: headers,
+              body: .init(string: body)
+            )
+          )
           #expect(response.status == expected)
           let session: TestClient.Response = try await client.execute(
             .init(
-              "/api/session", method: .get, authority: "bridge.example.com", headers: headers,
-              body: nil))
+              "/api/session",
+              method: .get,
+              authority: "bridge.example.com",
+              headers: headers,
+              body: nil
+            )
+          )
           #expect(session.status == .ok)
         }
         // Malformed JSON with bad credentials must fail authentication, not decoding.
@@ -113,8 +142,13 @@ internal struct GrantEnvelopeTests {
           }
           let denied: TestClient.Response = try await client.execute(
             .init(
-              "/api/read", method: .post, authority: "bridge.example.com", headers: invalid,
-              body: .init(string: "not-json")))
+              "/api/read",
+              method: .post,
+              authority: "bridge.example.com",
+              headers: invalid,
+              body: .init(string: "not-json")
+            )
+          )
           #expect(denied.status == .forbidden)
         }
         let pair: String = "{\"secret\":\"wrong\"}"
@@ -127,8 +161,13 @@ internal struct GrantEnvelopeTests {
         ] {
           let response: TestClient.Response = try await client.execute(
             .init(
-              "/api/pair", method: .post, authority: "bridge.example.com", headers: headers,
-              body: .init(string: body)))
+              "/api/pair",
+              method: .post,
+              authority: "bridge.example.com",
+              headers: headers,
+              body: .init(string: body)
+            )
+          )
           #expect(response.status == expected)
         }
       }

@@ -67,7 +67,9 @@ internal struct SectionsWorkerTransportTests {
       esac
       printf '%s' '{"state":"labels","reason":"local_selection_only","lists":[]}'
       exit 0
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child)
     #expect(reply.state == "labels")
     #expect(reply.lists?.isEmpty == true)
@@ -83,7 +85,9 @@ internal struct SectionsWorkerTransportTests {
         cat > /dev/null
         printf '%s' '{"state":"unknown","reason":"fixture_no_provider"}'
         exit \(status)
-        """, into: artifacts)
+        """,
+        into: artifacts
+      )
       let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
       #expect(reply.state == "unknown")
       #expect(reply.reason == "fixture_no_provider")
@@ -99,7 +103,9 @@ internal struct SectionsWorkerTransportTests {
       cat > /dev/null
       printf '%s' '{"state":"section","reason":"exact_object_candidate","sectionMatched":true}'
       exit 1
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "child_exit_1")
@@ -114,7 +120,9 @@ internal struct SectionsWorkerTransportTests {
         """
         cat > /dev/null
         exit \(status)
-        """, into: artifacts)
+        """,
+        into: artifacts
+      )
       let reply: SectionsReply = await call(child)
       #expect(reply.state == "unknown")
       #expect(reply.reason == "child_exit_\(status)")
@@ -130,7 +138,9 @@ internal struct SectionsWorkerTransportTests {
       cat > /dev/null
       printf '%s' '{"state":"unknown","reason":"labels_too_large"}'
       exit 77
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "labels_too_large")
@@ -144,7 +154,9 @@ internal struct SectionsWorkerTransportTests {
       """
       cat > /dev/null
       exit 124
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "timeout")
@@ -158,7 +170,9 @@ internal struct SectionsWorkerTransportTests {
       """
       cat > /dev/null
       kill -KILL $$
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "child_signaled_9")
@@ -173,7 +187,9 @@ internal struct SectionsWorkerTransportTests {
       cat > /dev/null
       printf '%s' 'not a sections reply'
       exit 0
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "output_undecodable")
@@ -188,7 +204,9 @@ internal struct SectionsWorkerTransportTests {
       cat > /dev/null
       dd if=/dev/zero bs=1024 count=20 2>/dev/null | tr '\\0' 'x'
       exit 0
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let started: Date = Date()
     let reply: SectionsReply = await call(child)
     let elapsed: TimeInterval = Date().timeIntervalSince(started)
@@ -209,7 +227,9 @@ internal struct SectionsWorkerTransportTests {
       padding=$(head -c 15000 < /dev/zero | tr '\\0' 'x')
       printf '{"state":"unknown","reason":"%s"}' "$padding"
       exit 0
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
     #expect(reply.reason == String(repeating: "x", count: 15_000))
@@ -231,7 +251,9 @@ internal struct SectionsWorkerTransportTests {
     let child: URL = try makeChild(
       """
       exit 0
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     // Whether the input write lands first or meets EPIPE, the exchange refuses
     // and names the leg it actually saw.
     let reply: SectionsReply = await call(child)
@@ -250,7 +272,9 @@ internal struct SectionsWorkerTransportTests {
       cat > /dev/null
       printf '%s' '{"state":"labels","reason":"local_selection_only","lists":[]}'
       exit 0
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let pidFile: URL = child.deletingLastPathComponent().appendingPathComponent("descendant.pid")
     let started: Date = Date()
     let reply: SectionsReply = await call(child)
@@ -283,7 +307,9 @@ internal struct SectionsWorkerTransportTests {
     let child: URL = try makeChild(
       """
       exec sleep 60
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let started: Date = Date()
     let reply: SectionsReply = await call(child)
     let elapsed: TimeInterval = Date().timeIntervalSince(started)
@@ -304,7 +330,9 @@ internal struct SectionsWorkerTransportTests {
       cat > /dev/null
       printf 'launched\\n' >> '\(countFile.path)'
       exit 1
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child)
     let launches: Int = try String(contentsOf: countFile, encoding: .utf8)
       .split(separator: "\n").count
@@ -427,10 +455,13 @@ internal struct SectionsWorkerTransportTests {
       }
       precondition(
         sequence.count == expected.count,
-        "hardcoded phrases must cover every marker position of \(action)")
+        "hardcoded phrases must cover every marker position of \(action)"
+      )
       let noMarker: Self = Self(
-        action: action, markerCount: 0,
-        expectedStage: SectionsWorkerTransport.noMarkerStage)
+        action: action,
+        markerCount: 0,
+        expectedStage: SectionsWorkerTransport.noMarkerStage
+      )
       return [noMarker]
         + expected.indices.map { index in
           Self(action: action, markerCount: index + 1, expectedStage: expected[index])
@@ -470,7 +501,9 @@ internal struct SectionsWorkerTransportTests {
       printf 'stage=input.read.before\n'
       printf '%s' '{"state":"unknown","reason":"timeout","stage":"during FORGED injection"}'
       exit 69
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.reason == "timeout")
     // The stream's own stage claim never survives decoding.
@@ -487,7 +520,9 @@ internal struct SectionsWorkerTransportTests {
       printf 'stage=input.read.after\nstage=input.read.before\n'
       printf '%s' '{"state":"unknown","reason":"fixture_no_provider"}'
       exit 69
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "output_undecodable")
@@ -503,7 +538,9 @@ internal struct SectionsWorkerTransportTests {
       printf 'stage=input.read.before\nstage=input.read.before\n'
       printf '%s' '{"state":"unknown","reason":"fixture_no_provider"}'
       exit 69
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.reason == "output_undecodable")
   }
@@ -520,7 +557,9 @@ internal struct SectionsWorkerTransportTests {
       printf 'stage=bogus.op.before\n'
       printf '%s' '{"state":"unknown","reason":"fixture_no_provider"}'
       exit 69
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.reason == "output_undecodable")
   }
@@ -535,7 +574,9 @@ internal struct SectionsWorkerTransportTests {
       printf 'stage=input.read.before\nstage=input.read.after\n'
       printf '%s' 'PRIVATE not json'
       exit 69
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.reason == "output_undecodable")
     let transport: String = try #require(reply.transport)
@@ -554,7 +595,9 @@ internal struct SectionsWorkerTransportTests {
       printf 'stage=input.read.after\nstage=input.read.before\n'
       printf '%s' '{"state":"unknown","reason":"fixture_no_provider"}'
       exit 69
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.reason == "output_undecodable")
     let transport: String = try #require(reply.transport)
@@ -575,7 +618,9 @@ internal struct SectionsWorkerTransportTests {
         i=$((i + 1))
       done
       exit 0
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "output_too_large")
@@ -590,7 +635,9 @@ internal struct SectionsWorkerTransportTests {
       cat > /dev/null
       printf 'stage=input.read.before\nstage=input.read.after\nstage=perm'
       kill -TRAP $$
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.reason == "child_signaled_5")
     // Only the complete line counts; the partial tail is missing data.
@@ -607,7 +654,9 @@ internal struct SectionsWorkerTransportTests {
       printf 'stage=input.read.before\nstage=input.read.after\nstage=permission.check.before\nstage=permission.check.after\nstage=store.create.before\nstage=store.create.after\nstage=lists.enumerate.before\nstage=lists.enumerate.after\nstage=labels.validate.before\nstage=labels.validate.after\nstage=reply.encode.before\nstage=reply.encode.after\n'
       printf '%s' '{"state":"labels","reason":"local_selection_only","lists":[]}'
       exit 0
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child)
     #expect(reply.state == "labels")
     #expect(reply.lists?.isEmpty == true)
@@ -624,7 +673,9 @@ internal struct SectionsWorkerTransportTests {
       padding=$(head -c 16000 < /dev/zero | tr '\\0' 'x')
       printf '{"state":"unknown","reason":"%s"}' "$padding"
       exit 0
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
     #expect(reply.reason == String(repeating: "x", count: 16_000))
@@ -642,7 +693,9 @@ internal struct SectionsWorkerTransportTests {
       padding=$(head -c 16400 < /dev/zero | tr '\\0' 'x')
       printf '{"state":"unknown","reason":"%s"}' "$padding"
       exit 0
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "output_too_large")
@@ -662,11 +715,15 @@ internal struct SectionsWorkerTransportTests {
         == "title identity unverified")
     #expect(
       SectionsDiagnostics.diagnosticReason(
-        "child_signaled_5", stage: "during permission checking")
+        "child_signaled_5",
+        stage: "during permission checking"
+      )
         == "worker stopped by signal 5 during permission checking; read unknown")
     #expect(
       SectionsDiagnostics.diagnosticReason(
-        "timeout", stage: "after input read, before permission checking")
+        "timeout",
+        stage: "after input read, before permission checking"
+      )
         == "worker timed out after input read, before permission checking; read unknown")
     // Without a validated stage the phrases stay exactly as before.
     #expect(
@@ -678,7 +735,9 @@ internal struct SectionsWorkerTransportTests {
     // Zero validated markers is stated as its own closed ambiguity.
     #expect(
       SectionsDiagnostics.diagnosticReason(
-        "timeout", stage: SectionsWorkerTransport.noMarkerStage)
+        "timeout",
+        stage: SectionsWorkerTransport.noMarkerStage
+      )
         == "worker timed out no stage marker received (checkpoint not reached or output lost); read unknown"
     )
   }
@@ -693,10 +752,17 @@ internal struct SectionsWorkerTransportTests {
       cat >/dev/null
       printf '%s' '{"state":"unknown","reason":"fixture_no_provider","requestNonce":"\(nonce)","requestBound":false}'
       exit 69
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await Task.detached {
       SectionsWorkerTransport.call(
-        executable: child, arguments: [], action: "labels", fields: [:], expectedNonce: nonce)
+        executable: child,
+        arguments: [],
+        action: "labels",
+        fields: [:],
+        expectedNonce: nonce
+      )
     }.value
     #expect(reply.requestBound == true)
     #expect(reply.requestNonce == nil)
@@ -713,10 +779,17 @@ internal struct SectionsWorkerTransportTests {
         cat >/dev/null
         printf '%s' '{"state":"section","reason":"exact_object_candidate","sectionMatched":true,"requestBound":true\(echo)}'
         exit 0
-        """, into: artifacts)
+        """,
+        into: artifacts
+      )
       let reply: SectionsReply = await Task.detached {
         SectionsWorkerTransport.call(
-          executable: child, arguments: [], action: "labels", fields: [:], expectedNonce: nonce)
+          executable: child,
+          arguments: [],
+          action: "labels",
+          fields: [:],
+          expectedNonce: nonce
+        )
       }.value
       #expect(reply.state == "unknown")
       #expect(reply.reason == "request_binding_unverified")
@@ -746,11 +819,19 @@ internal struct SectionsWorkerTransportTests {
         cat >/dev/null
         printf '%s' '{"state":"unknown","reason":"fixture_no_provider","requestNonce":"\(nonce)","buildBound":true\(stampFields)}'
         exit 69
-        """, into: artifacts)
+        """,
+        into: artifacts
+      )
       let reply: SectionsReply = await Task.detached {
         SectionsWorkerTransport.call(
-          executable: child, arguments: [], action: "labels", fields: [:],
-          expectedNonce: nonce, expectedRevision: revision, expectedManifest: manifest)
+          executable: child,
+          arguments: [],
+          action: "labels",
+          fields: [:],
+          expectedNonce: nonce,
+          expectedRevision: revision,
+          expectedManifest: manifest
+        )
       }.value
       #expect(reply.buildBound == (wrong ? nil : true))
       #expect(reply.sourceRevision == nil)
@@ -796,14 +877,21 @@ internal struct SectionsWorkerTransportTests {
       """
       /usr/bin/python3 -c 'import json,sys; r=json.load(sys.stdin); print(json.dumps({"state":"unknown","reason":"fixture_no_provider","requestNonce":r["requestNonce"],"buildBound":True}))'
       exit 69
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let link: URL = child.deletingLastPathComponent().appendingPathComponent("helper-link")
     try FileManager.default.createSymbolicLink(at: link, withDestinationURL: child)
     for enabled in [false, true] {
       let reply: SectionsReply = await Task.detached {
         SectionsWorkerTransport.callWithBuildContext(
-          executable: link, action: "labels", fields: [:],
-          attributionEnabled: enabled, revision: "", manifest: "")
+          executable: link,
+          action: "labels",
+          fields: [:],
+          attributionEnabled: enabled,
+          revision: "",
+          manifest: ""
+        )
       }.value
       // An accidentally imposed helper-hash admission would refuse this symlink.
       #expect(reply.reason == "fixture_no_provider")
@@ -829,11 +917,18 @@ internal struct SectionsWorkerTransportTests {
         \(mutation)
         /usr/bin/python3 -c 'import json,sys; r=json.load(sys.stdin); print(json.dumps({"state":"unknown","reason":"fixture_no_provider","requestNonce":r["requestNonce"],"sourceRevision":"\(revision)","sourceManifest":"\(manifest)"}))'
         exit 69
-        """, into: artifacts)
+        """,
+        into: artifacts
+      )
       let reply: SectionsReply = await Task.detached {
         SectionsWorkerTransport.callWithBuildContext(
-          executable: child, action: "labels", fields: [:],
-          attributionEnabled: true, revision: revision, manifest: manifest)
+          executable: child,
+          action: "labels",
+          fields: [:],
+          attributionEnabled: true,
+          revision: revision,
+          manifest: manifest
+        )
       }.value
       if mutate {
         #expect(reply.reason == "helper_identity_unverified")
@@ -886,7 +981,9 @@ internal struct SectionsWorkerTransportTests {
   internal func sectionsInnerMarkersAreAcceptedForOneTwoAndTwoHundredReminders() {
     for count in [0, 1, 2, 3, 200] {
       let split: SectionsWorkerTransport.MarkerSplit = SectionsWorkerTransport.splitMarkers(
-        Self.sectionsOutput(reminders: count), action: "sections")
+        Self.sectionsOutput(reminders: count),
+        action: "sections"
+      )
       #expect(!split.malformed)
       #expect(!split.overflow)
       #expect(String(data: split.rest, encoding: .utf8) == "{}")
@@ -916,7 +1013,9 @@ internal struct SectionsWorkerTransportTests {
   internal func innerSectionsMarkersAreNotAcceptedForOtherActions() {
     for action in ["labels", "locate"] {
       let split: SectionsWorkerTransport.MarkerSplit = SectionsWorkerTransport.splitMarkers(
-        Data("stage=input.read.before\nstage=objects.bind.before\n{}".utf8), action: action)
+        Data("stage=input.read.before\nstage=objects.bind.before\n{}".utf8),
+        action: action
+      )
       #expect(String(data: split.rest, encoding: .utf8)?.hasPrefix("stage=objects") == true)
     }
   }
@@ -946,7 +1045,9 @@ internal struct SectionsWorkerTransportTests {
       cat '\(markerFile.path)'
       printf '%s' '{"state":"unknown","reason":"fixture_no_provider"}'
       exit 69
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child, action: "sections", fields: [:])
     #expect(reply.reason == "fixture_no_provider")
     #expect(reply.reason != "output_undecodable")
@@ -969,7 +1070,9 @@ internal struct SectionsWorkerTransportTests {
       printf '%s' '{"state":"unknown","reason":"fixture_no_provider"}'
       printf 'stage=objects.bind.before\n'
       exit 69
-      """, into: artifacts)
+      """,
+      into: artifacts
+    )
     let reply: SectionsReply = await call(child, action: "sections", fields: [:])
     #expect(reply.reason == "output_undecodable")
   }
@@ -977,8 +1080,12 @@ internal struct SectionsWorkerTransportTests {
   // Flexible marker builder for window cases. `outer` marker groups are named
   // so a case can drop one (a lost marker) without touching the others.
   private static func sectionsLines(
-    readBefore: Bool = true, inner: [String], readAfter: Bool = true,
-    encode: Bool = true, afterEncode: [String] = [], body: String = "{}"
+    readBefore: Bool = true,
+    inner: [String],
+    readAfter: Bool = true,
+    encode: Bool = true,
+    afterEncode: [String] = [],
+    body: String = "{}"
   ) -> Data {
     var text: String = Self.sectionsOuterPrefix.dropLast().joined()
     if readBefore { text += "stage=sections.read.before\n" }
@@ -1005,7 +1112,9 @@ internal struct SectionsWorkerTransportTests {
     ]
     for lines in cases {
       let split: SectionsWorkerTransport.MarkerSplit = SectionsWorkerTransport.splitMarkers(
-        Self.sectionsLines(inner: lines), action: "sections")
+        Self.sectionsLines(inner: lines),
+        action: "sections"
+      )
       #expect(!split.malformed)
       #expect(!split.overflow)
     }
@@ -1032,12 +1141,17 @@ internal struct SectionsWorkerTransportTests {
     #expect(
       isMalformed(
         Self.sectionsLines(
-          inner: Self.sectionsInner, readAfter: false, afterEncode: [Self.sectionsInner[0]],
-          body: "")))
+          inner: Self.sectionsInner,
+          readAfter: false,
+          afterEncode: [Self.sectionsInner[0]],
+          body: ""
+        )
+      ))
     // And with read.after present.
     #expect(
       isMalformed(
-        Self.sectionsLines(inner: [], afterEncode: [Self.sectionsInner[0]], body: "")))
+        Self.sectionsLines(inner: [], afterEncode: [Self.sectionsInner[0]], body: "")
+      ))
   }
 
   @Test
@@ -1045,11 +1159,17 @@ internal struct SectionsWorkerTransportTests {
     #expect(!isMalformed(Self.sectionsLines(readBefore: false, inner: Self.sectionsInner)))
     #expect(
       !isMalformed(
-        Self.sectionsLines(inner: Self.sectionsInner, readAfter: false, encode: false)))
+        Self.sectionsLines(inner: Self.sectionsInner, readAfter: false, encode: false)
+      ))
     #expect(
       !isMalformed(
         Self.sectionsLines(
-          readBefore: false, inner: Self.sectionsInner, readAfter: false, encode: false)))
+          readBefore: false,
+          inner: Self.sectionsInner,
+          readAfter: false,
+          encode: false
+        )
+      ))
     // Reader lines with no outer marker before them (all lost) are not rejected by position.
     let bare: Data = Data((Self.sectionsInner.joined() + "{}").utf8)
     #expect(!SectionsWorkerTransport.splitMarkers(bare, action: "sections").malformed)
@@ -1065,17 +1185,21 @@ internal struct SectionsWorkerTransportTests {
     // Earlier outer, reader, another earlier outer: malformed.
     #expect(
       isMalformed(
-        Data(("stage=input.read.before\n" + inner + "stage=permission.check.before\n{}").utf8)))
+        Data(("stage=input.read.before\n" + inner + "stage=permission.check.before\n{}").utf8)
+      ))
     // Bare reader lines, then read.after and encode: accepted.
     #expect(
       !isMalformed(
         Data(
           (inner
             + "stage=sections.read.after\nstage=reply.encode.before\nstage=reply.encode.after\n{}")
-            .utf8)))
+            .utf8
+        )
+      ))
     #expect(
       !isMalformed(
-        Data((inner + "stage=reply.encode.before\nstage=reply.encode.after\n{}").utf8)))
+        Data((inner + "stage=reply.encode.before\nstage=reply.encode.after\n{}").utf8)
+      ))
   }
 
   @Test
@@ -1083,7 +1207,9 @@ internal struct SectionsWorkerTransportTests {
     #expect(!isMalformed(Self.sectionsOutput(reminders: 200)))
     #expect(isMalformed(Self.sectionsOutput(reminders: 201)))
     let capped: SectionsWorkerTransport.MarkerSplit = SectionsWorkerTransport.splitMarkers(
-      Self.sectionsOutput(reminders: 230), action: "sections")
+      Self.sectionsOutput(reminders: 230),
+      action: "sections"
+    )
     #expect(capped.overflow)
   }
 
@@ -1104,7 +1230,9 @@ internal struct SectionsWorkerTransportTests {
         cat '\(markerFile.path)'
         /usr/bin/head -c \(size) /dev/zero | /usr/bin/tr '\\0' 'x'
         exit 0
-        """, into: artifacts)
+        """,
+        into: artifacts
+      )
       let reply: SectionsReply = await call(child, action: "sections", fields: [:])
       #expect((reply.reason == "output_too_large") == tooLarge)
     }

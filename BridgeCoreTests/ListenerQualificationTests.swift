@@ -23,7 +23,9 @@ internal struct ListenerQualificationTests {
     let sharing: SharingController = SharingController(store: FixtureStore())
     try sharing.start()
     let server: BridgeServer = BridgeServer(
-      sharing: sharing, configuration: try .init(origin: "https://bridge.example.com", port: port))
+      sharing: sharing,
+      configuration: try .init(origin: "https://bridge.example.com", port: port)
+    )
     let state: ListenerState = ListenerState()
     let task: Task<(), Never> = Task { @MainActor in
       do {
@@ -77,7 +79,13 @@ internal struct ListenerQualificationTests {
         opened.connect()
         let response: TestClient.Response = try await opened.execute(
           .init(
-            "/", method: .get, authority: "bridge.example.com", headers: headers(), body: nil))
+            "/",
+            method: .get,
+            authority: "bridge.example.com",
+            headers: headers(),
+            body: nil
+          )
+        )
         #expect(response.status == .ok)
         if connection == "closed-client" {
           try await opened.shutdown()
@@ -99,7 +107,13 @@ internal struct ListenerQualificationTests {
         try await TestClient.withClient(host: "127.0.0.1", port: port) { fresh in
           let response: TestClient.Response = try await fresh.execute(
             .init(
-              "/", method: .get, authority: "bridge.example.com", headers: headers(), body: nil))
+              "/",
+              method: .get,
+              authority: "bridge.example.com",
+              headers: headers(),
+              body: nil
+            )
+          )
           #expect(response.status == .ok)
         }
       } catch {

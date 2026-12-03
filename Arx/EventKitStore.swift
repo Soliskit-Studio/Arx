@@ -25,8 +25,11 @@ internal final class EventKitStore: ReminderStore {
     try access()
     return store.calendars(for: .reminder).map {
       ReminderList(
-        id: $0.calendarIdentifier, title: $0.title, source: $0.source.title,
-        writable: $0.allowsContentModifications)
+        id: $0.calendarIdentifier,
+        title: $0.title,
+        source: $0.source.title,
+        writable: $0.allowsContentModifications
+      )
     }
   }
   internal func reminderIDs(in list: String) async throws -> [String] {
@@ -52,7 +55,10 @@ internal final class EventKitStore: ReminderStore {
       ) { first, _ in first }
     }
     return await SectionsReader.read(
-      sourceID: calendar.source.sourceIdentifier, listID: calendar.calendarIdentifier, ids: ids)
+      sourceID: calendar.source.sourceIdentifier,
+      listID: calendar.calendarIdentifier,
+      ids: ids
+    )
   }
   internal func current(_ id: String) throws -> SharedReminder { snapshot(try object(id)) }
   internal func create(in list: String, fields: ReminderFields) throws -> SharedReminder {
@@ -133,72 +139,6 @@ internal final class EventKitStore: ReminderStore {
     }
     return r
   }
-  private func dateValue(_ c: DateComponents?) -> ReminderDate? {
-    guard let c, let year = c.year, let month = c.month, let day = c.day else { return nil }
-    return ReminderDate(
-      year: year, month: month, day: day, hour: c.hour, minute: c.minute,
-      timeZone: c.timeZone?.identifier)
-  }
-  private func components(_ value: ReminderDate?) -> DateComponents? {
-    guard let value else { return nil }
-    return DateComponents(
-      calendar: Calendar(identifier: .gregorian),
-      timeZone: value.timeZone.flatMap(TimeZone.init(identifier:)), year: value.year,
-      month: value.month, day: value.day, hour: value.hour, minute: value.minute)
-  }
-  // The wire format exposes second-resolution ISO dates. Compare at the same
-  // resolution while leaving unchanged native alarms/rules untouched.
-  private func canonicalDate(_ date: Date) -> Date {
-    Date(timeIntervalSince1970: floor(date.timeIntervalSince1970))
-  }
-  private func snapshot(_ r: EKReminder) -> SharedReminder {
-    var f: ReminderFields = ReminderFields(title: r.title ?? "")
-    f.notes = r.notes
-    f.url = r.url?.absoluteString
-    f.location = r.location
-    f.priority = r.priority
-    f.start = dateValue(r.startDateComponents)
-    f.due = dateValue(r.dueDateComponents)
-    f.completed = r.isCompleted
-    var unsupported: Bool = false
-    f.alarms = (r.alarms ?? []).compactMap { alarm in
-      guard alarm.type == .display || alarm.type == .audio else {
-        unsupported = true
-        return nil
-      }
-      if let geo = alarm.structuredLocation?.geoLocation {
-        return ReminderAlarm(
-          absoluteDate: nil, relativeOffset: nil, latitude: geo.coordinate.latitude,
-          longitude: geo.coordinate.longitude, radius: alarm.structuredLocation?.radius ?? 0,
-          proximity: alarm.proximity == .enter ? "enter" : "leave",
-          label: alarm.structuredLocation?.title)
-      }
-      return ReminderAlarm(
-        absoluteDate: alarm.absoluteDate.map(canonicalDate),
-        relativeOffset: alarm.absoluteDate == nil ? alarm.relativeOffset : nil, latitude: nil,
-        longitude: nil, radius: nil, proximity: nil, label: nil)
-    }
-    f.repeats = (r.recurrenceRules ?? []).map { rule in
-      ReminderRepeat(
-        frequency: ["daily", "weekly", "monthly", "yearly"][rule.frequency.rawValue],
-        interval: rule.interval,
-        daysOfWeek: rule.daysOfTheWeek?.map {
-          RepeatDay(day: $0.dayOfTheWeek.rawValue, week: $0.weekNumber)
-        },
-        daysOfMonth: rule.daysOfTheMonth?.map(\.intValue),
-        monthsOfYear: rule.monthsOfTheYear?.map(\.intValue),
-        weeksOfYear: rule.weeksOfTheYear?.map(\.intValue),
-        daysOfYear: rule.daysOfTheYear?.map(\.intValue),
-        positions: rule.setPositions?.map(\.intValue),
-        endDate: rule.recurrenceEnd?.endDate.map(canonicalDate),
-        count: (rule.recurrenceEnd?.occurrenceCount ?? 0) > 0
-          ? rule.recurrenceEnd!.occurrenceCount : nil,
-        calendarIdentifier: rule.calendarIdentifier, firstDayOfWeek: rule.firstDayOfTheWeek)
-    }
-    return SharedReminder(
-      id: r.calendarItemIdentifier, listID: r.calendar.calendarIdentifier, fields: f,
-      unsupportedAlarms: unsupported)
-  }
   internal func apply(
     _ f: ReminderFields, to r: EKReminder, preserving base: SharedReminder?
   ) throws {
@@ -218,44 +158,11 @@ internal final class EventKitStore: ReminderStore {
       for value in f.repeats { try value.validate() }
     }
     if f.alarms != base?.fields.alarms {
-      r.alarms = f.alarms.map { value in
-        let a: EKAlarm
-        if let absolute = value.absoluteDate {
-          a = EKAlarm(absoluteDate: absolute)
-        } else {
-          a = EKAlarm(relativeOffset: value.relativeOffset ?? 0)
-        }
-        if let lat = value.latitude, let lon = value.longitude {
-          let location: EKStructuredLocation = EKStructuredLocation(
-            title: value.label ?? "Location")
-          location.geoLocation = CLLocation(latitude: lat, longitude: lon)
-          location.radius = value.radius ?? 0
-          a.structuredLocation = location
-          a.proximity = value.proximity == "enter" ? .enter : .leave
-        }
-        return a
-      }
+      r.alarms = f.alarms.map(ekAlarm)
     }
     if f.repeats != base?.fields.repeats {
       for value in f.repeats { try value.validate() }
-      r.recurrenceRules = f.repeats.map { value in
-        let frequency: EKRecurrenceFrequency = [
-          "daily": .daily, "weekly": .weekly, "monthly": .monthly, "yearly": .yearly,
-        ][value.frequency]!
-        let end: EKRecurrenceEnd? =
-          value.endDate.map(EKRecurrenceEnd.init(end:))
-          ?? value.count.map(EKRecurrenceEnd.init(occurrenceCount:))
-        return EKRecurrenceRule(
-          recurrenceWith: frequency, interval: value.interval,
-          daysOfTheWeek: value.daysOfWeek?.map {
-            EKRecurrenceDayOfWeek(EKWeekday(rawValue: $0.day)!, weekNumber: $0.week)
-          },
-          daysOfTheMonth: value.daysOfMonth?.map(NSNumber.init(value:)),
-          monthsOfTheYear: value.monthsOfYear?.map(NSNumber.init(value:)),
-          weeksOfTheYear: value.weeksOfYear?.map(NSNumber.init(value:)),
-          daysOfTheYear: value.daysOfYear?.map(NSNumber.init(value:)),
-          setPositions: value.positions?.map(NSNumber.init(value:)), end: end)
-      }
+      r.recurrenceRules = f.repeats.map(ekRecurrenceRule)
     }
     if base == nil || f.title != base?.fields.title { r.title = f.title }
     if base == nil || f.notes != base?.fields.notes { r.notes = f.notes }
@@ -266,4 +173,137 @@ internal final class EventKitStore: ReminderStore {
     if f.due != base?.fields.due { r.dueDateComponents = components(f.due) }
     if r.isCompleted != f.completed { r.isCompleted = f.completed }
   }
+}
+
+// EventKit conversion helpers, split out of the class body.
+private func dateValue(_ c: DateComponents?) -> ReminderDate? {
+  guard let c, let year = c.year, let month = c.month, let day = c.day else { return nil }
+  return ReminderDate(
+    year: year,
+    month: month,
+    day: day,
+    hour: c.hour,
+    minute: c.minute,
+    timeZone: c.timeZone?.identifier
+  )
+}
+private func components(_ value: ReminderDate?) -> DateComponents? {
+  guard let value else { return nil }
+  return DateComponents(
+    calendar: Calendar(identifier: .gregorian),
+    timeZone: value.timeZone.flatMap(TimeZone.init(identifier:)),
+    year: value.year,
+    month: value.month,
+    day: value.day,
+    hour: value.hour,
+    minute: value.minute
+  )
+}
+// The wire format exposes second-resolution ISO dates. Compare at the same
+// resolution while leaving unchanged native alarms/rules untouched.
+private func canonicalDate(_ date: Date) -> Date {
+  Date(timeIntervalSince1970: floor(date.timeIntervalSince1970))
+}
+private func snapshot(_ r: EKReminder) -> SharedReminder {
+  var f: ReminderFields = ReminderFields(title: r.title ?? "")
+  f.notes = r.notes
+  f.url = r.url?.absoluteString
+  f.location = r.location
+  f.priority = r.priority
+  f.start = dateValue(r.startDateComponents)
+  f.due = dateValue(r.dueDateComponents)
+  f.completed = r.isCompleted
+  var unsupported: Bool = false
+  f.alarms = (r.alarms ?? []).compactMap { alarmSnapshot($0, unsupported: &unsupported) }
+  f.repeats = (r.recurrenceRules ?? []).map(repeatSnapshot)
+  return SharedReminder(
+    id: r.calendarItemIdentifier,
+    listID: r.calendar.calendarIdentifier,
+    fields: f,
+    unsupportedAlarms: unsupported
+  )
+}
+private func alarmSnapshot(_ alarm: EKAlarm, unsupported: inout Bool) -> ReminderAlarm? {
+  guard alarm.type == .display || alarm.type == .audio else {
+    unsupported = true
+    return nil
+  }
+  if let geo = alarm.structuredLocation?.geoLocation {
+    return ReminderAlarm(
+      absoluteDate: nil,
+      relativeOffset: nil,
+      latitude: geo.coordinate.latitude,
+      longitude: geo.coordinate.longitude,
+      radius: alarm.structuredLocation?.radius ?? 0,
+      proximity: alarm.proximity == .enter ? "enter" : "leave",
+      label: alarm.structuredLocation?.title
+    )
+  }
+  return ReminderAlarm(
+    absoluteDate: alarm.absoluteDate.map(canonicalDate),
+    relativeOffset: alarm.absoluteDate == nil ? alarm.relativeOffset : nil,
+    latitude: nil,
+    longitude: nil,
+    radius: nil,
+    proximity: nil,
+    label: nil
+  )
+}
+private func repeatSnapshot(_ rule: EKRecurrenceRule) -> ReminderRepeat {
+  ReminderRepeat(
+    frequency: ["daily", "weekly", "monthly", "yearly"][rule.frequency.rawValue],
+    interval: rule.interval,
+    daysOfWeek: rule.daysOfTheWeek?.map {
+      RepeatDay(day: $0.dayOfTheWeek.rawValue, week: $0.weekNumber)
+    },
+    daysOfMonth: rule.daysOfTheMonth?.map(\.intValue),
+    monthsOfYear: rule.monthsOfTheYear?.map(\.intValue),
+    weeksOfYear: rule.weeksOfTheYear?.map(\.intValue),
+    daysOfYear: rule.daysOfTheYear?.map(\.intValue),
+    positions: rule.setPositions?.map(\.intValue),
+    endDate: rule.recurrenceEnd?.endDate.map(canonicalDate),
+    count: (rule.recurrenceEnd?.occurrenceCount ?? 0) > 0
+      ? rule.recurrenceEnd!.occurrenceCount : nil,
+    calendarIdentifier: rule.calendarIdentifier,
+    firstDayOfWeek: rule.firstDayOfTheWeek
+  )
+}
+private func ekAlarm(from value: ReminderAlarm) -> EKAlarm {
+  let a: EKAlarm
+  if let absolute = value.absoluteDate {
+    a = EKAlarm(absoluteDate: absolute)
+  } else {
+    a = EKAlarm(relativeOffset: value.relativeOffset ?? 0)
+  }
+  if let lat = value.latitude, let lon = value.longitude {
+    let location: EKStructuredLocation = EKStructuredLocation(
+      title: value.label ?? "Location"
+    )
+    location.geoLocation = CLLocation(latitude: lat, longitude: lon)
+    location.radius = value.radius ?? 0
+    a.structuredLocation = location
+    a.proximity = value.proximity == "enter" ? .enter : .leave
+  }
+  return a
+}
+private func ekRecurrenceRule(from value: ReminderRepeat) -> EKRecurrenceRule {
+  let frequency: EKRecurrenceFrequency = [
+    "daily": .daily, "weekly": .weekly, "monthly": .monthly, "yearly": .yearly,
+  ][value.frequency]!
+  let end: EKRecurrenceEnd? =
+    value.endDate.map(EKRecurrenceEnd.init(end:))
+    ?? value.count.map(EKRecurrenceEnd.init(occurrenceCount:))
+  return EKRecurrenceRule(
+    recurrenceWith: frequency,
+    interval: value.interval,
+    daysOfTheWeek: value.daysOfWeek?.map {
+      EKRecurrenceDayOfWeek(EKWeekday(rawValue: $0.day)!, weekNumber: $0.week)
+    },
+    daysOfTheMonth: value.daysOfMonth?.map(NSNumber.init(value:)),
+    monthsOfTheYear: value.monthsOfYear?.map(NSNumber.init(value:)),
+    weeksOfTheYear: value.weeksOfYear?.map(NSNumber.init(value:)),
+    daysOfTheYear: value.daysOfYear?.map(NSNumber.init(value:)),
+    setPositions: value.positions?.map(NSNumber.init(value:)),
+    end: end
+  )
 }

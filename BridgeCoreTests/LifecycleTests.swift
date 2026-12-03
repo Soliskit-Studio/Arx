@@ -86,7 +86,10 @@ internal struct LifecycleTests {
     try controller.start()
     let state: (token: String, csrf: String) = try controller.exchange(grant(controller))
     let command: Mutation = Mutation(
-      action: .create, listID: "inbox", fields: .init(title: "Uncertain fixture"))
+      action: .create,
+      listID: "inbox",
+      fields: .init(title: "Uncertain fixture")
+    )
     let before: Int = store.fixture.rows.count
     #expect(throws: WriteFailure(.ambiguous, outcome: .unknown)) {
       try controller.mutate(state.token, csrf: state.csrf, command: command)
@@ -119,12 +122,19 @@ internal struct LifecycleTests {
     for index in 0..<510 {
       #expect(
         throws: WriteFailure(
-          index < 500 ? .ambiguous : .sessionFull, outcome: index < 500 ? .unknown : .refused)
+          index < 500 ? .ambiguous : .sessionFull,
+          outcome: index < 500 ? .unknown : .refused
+        )
       ) {
         try controller.mutate(
-          state.token, csrf: state.csrf,
+          state.token,
+          csrf: state.csrf,
           command: .init(
-            action: .create, listID: "inbox", fields: .init(title: "Uncertain fixture")))
+            action: .create,
+            listID: "inbox",
+            fields: .init(title: "Uncertain fixture")
+          )
+        )
       }
     }
     #expect(store.fixture.rows.count == 502)

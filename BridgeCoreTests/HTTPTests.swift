@@ -45,7 +45,8 @@ internal struct HTTPTests {
           #expect(response.headers[.cacheControl] == "no-store")
           #expect(
             response.headers[HTTPField.Name("Content-Security-Policy")!]?.contains(
-              "frame-ancestors 'none'") == true)
+              "frame-ancestors 'none'"
+            ) == true)
         }
         try await client.execute(uri: "/api/lists", method: .get, headers: headers) { response in
           #expect(response.status == .forbidden)
@@ -53,14 +54,18 @@ internal struct HTTPTests {
         var wrongOrigin: HTTPFields = headers
         wrongOrigin[.origin] = "https://attacker.example"
         try await client.execute(
-          uri: "/api/pair", method: .post, headers: wrongOrigin,
+          uri: "/api/pair",
+          method: .post,
+          headers: wrongOrigin,
           body: "{\"secret\":\"\(secret)\"}"
         ) { response in #expect(response.status == .forbidden) }
         var pairHeaders: HTTPFields = headers
         var cookie: String = ""
         var csrf: String = ""
         try await client.execute(
-          uri: "/api/pair", method: .post, headers: headers,
+          uri: "/api/pair",
+          method: .post,
+          headers: headers,
           body: "{\"secret\":\"\(secret)\"}"
         ) { response in
           #expect(response.status == .ok)
@@ -79,7 +84,9 @@ internal struct HTTPTests {
           #expect(!String(buffer: response.body ?? .init()).contains("Weekend"))
         }
         try await client.execute(
-          uri: "/api/read", method: .post, headers: pairHeaders,
+          uri: "/api/read",
+          method: .post,
+          headers: pairHeaders,
           body: "{\"listID\":\"inbox\"}"
         ) { response in #expect(response.status == .forbidden) }
         try await client.execute(
@@ -93,7 +100,9 @@ internal struct HTTPTests {
         var readHeaders: HTTPFields = pairHeaders
         readHeaders[HTTPField.Name("X-CSRF-Token")!] = csrf
         try await client.execute(
-          uri: "/api/read", method: .post, headers: readHeaders,
+          uri: "/api/read",
+          method: .post,
+          headers: readHeaders,
           body: "{\"listID\":\"inbox\"}"
         ) { response in
           #expect(response.status == .ok)
@@ -120,8 +129,11 @@ private struct WireFixture {
   let connection: TestClient
 
   func execute(
-    uri: String, method: HTTPRequest.Method, headers: HTTPFields,
-    body: String? = nil, duplicateHost: String? = nil,
+    uri: String,
+    method: HTTPRequest.Method,
+    headers: HTTPFields,
+    body: String? = nil,
+    duplicateHost: String? = nil,
     testCallback: (TestClient.Response) async throws -> Void
   ) async throws {
     var fields: HTTPFields = headers
@@ -129,8 +141,12 @@ private struct WireFixture {
     let authority: String? = fields[host]
     fields[host] = duplicateHost
     let request: TestClient.Request = TestClient.Request(
-      uri, method: method, authority: authority,
-      headers: fields, body: body.map { .init(string: $0) })
+      uri,
+      method: method,
+      authority: authority,
+      headers: fields,
+      body: body.map { .init(string: $0) }
+    )
     let response: TestClient.Response = try await connection.execute(request)
     try await testCallback(response)
   }

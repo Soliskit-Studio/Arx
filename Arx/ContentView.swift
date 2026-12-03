@@ -40,7 +40,8 @@ internal struct ContentView: View {
                   } else {
                     model.rights.lists.remove(list.id)
                   }
-                })
+                }
+              )
             ) {
               VStack(alignment: .leading) {
                 Text(list.title)
@@ -58,7 +59,8 @@ internal struct ContentView: View {
             "Apple grants full Reminders access. Arx shares only the lists and actions you select for each paired client. Clients that can read a list also see its section names."
           )
           Button("Connect Reminders") { Task { await model.connect() } }.buttonStyle(
-            .borderedProminent)
+            .borderedProminent
+          )
         }
       }.padding().navigationTitle("Lists to share")
         .accessibilityElement(children: .contain)
@@ -80,7 +82,8 @@ internal struct ContentView: View {
               TextField("Exact remote HTTPS origin", text: $model.origin).textContentType(.URL)
                 .disabled(model.running || model.starting || model.stopping)
               TextField("Local port", text: $model.port).disabled(
-                model.running || model.starting || model.stopping)
+                model.running || model.starting || model.stopping
+              )
               Text(
                 "Keep the Mac, Arx and your connector running."
               ).font(.caption).foregroundStyle(.primary)
@@ -112,7 +115,8 @@ internal struct ContentView: View {
                 "Select this new client's access. To change an existing client, revoke and pair again."
               ).font(.caption).foregroundStyle(.secondary)
               Button("Create single-use pairing secret") { model.pair() }.disabled(
-                !model.running && !model.starting)
+                !model.running && !model.starting
+              )
               if !model.pairingSecret.isEmpty {
                 SecureField("Pairing secret", text: $model.pairingSecret).privacySensitive()
                 Button("Copy pairing secret") {

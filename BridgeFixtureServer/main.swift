@@ -30,7 +30,10 @@ internal struct FixtureServer {
     for index in 0..<pagedFixtureRowCount {
       let id: String = String(format: "page-%03d", index)
       store.rows[id] = SharedReminder(
-        id: id, listID: "pages", fields: .init(title: "Page fixture \(index)"))
+        id: id,
+        listID: "pages",
+        fields: .init(title: "Page fixture \(index)")
+      )
     }
     // One reminder has a verified section name; every other fixture reminder
     // stays Unknown, so the browser proof sees both display paths.
@@ -43,21 +46,27 @@ internal struct FixtureServer {
     rights.delete = true
     rights.lists = ["inbox", "weekend", "pages"]
     let (_, secret): (UUID, String) = try controller.pairClient(
-      label: "Browser fixture", rights: rights)
+      label: "Browser fixture",
+      rights: rights
+    )
     let (_, noneSecret): (UUID, String) = try controller.pairClient(
-      label: "No-access browser fixture", rights: ClientRights())
-    try Data(noneSecret.utf8).write(
-      to: directory.appendingPathComponent("pairing-none"), options: .atomic)
-    try FileManager.default.setAttributes(
-      [.posixPermissions: 0o600],
-      ofItemAtPath: directory.appendingPathComponent("pairing-none").path)
+      label: "No-access browser fixture",
+      rights: ClientRights()
+    )
+    try writeSecret(noneSecret, named: "pairing-none", in: directory)
     let server: BridgeServer = BridgeServer(
-      sharing: controller, configuration: try .init(origin: origin, port: port))
-    try Data(secret.utf8).write(to: directory.appendingPathComponent("pairing"), options: .atomic)
-    try FileManager.default.setAttributes(
-      [.posixPermissions: 0o600], ofItemAtPath: directory.appendingPathComponent("pairing").path)
+      sharing: controller,
+      configuration: try .init(origin: origin, port: port)
+    )
+    try writeSecret(secret, named: "pairing", in: directory)
     try await server.run {
       try? Data().write(to: directory.appendingPathComponent("ready"), options: .atomic)
     }
+  }
+
+  private static func writeSecret(_ secret: String, named name: String, in directory: URL) throws {
+    let file: URL = directory.appendingPathComponent(name)
+    try Data(secret.utf8).write(to: file, options: .atomic)
+    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
   }
 }

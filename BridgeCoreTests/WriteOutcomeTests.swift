@@ -45,7 +45,8 @@ internal struct WriteOutcomeTests {
     rights.read = true
     rights.manage = true
     let state: (token: String, csrf: String) = try c.exchange(
-      c.pairClient(label: "Outcome fixture", rights: rights).1)
+      c.pairClient(label: "Outcome fixture", rights: rights).1
+    )
     return OutcomeFixture(store: store, controller: c, token: state.token, csrf: state.csrf)
   }
   @Test
@@ -59,16 +60,20 @@ internal struct WriteOutcomeTests {
     for _ in 0..<600 {
       #expect(throws: WriteFailure(.denied, outcome: .refused)) {
         try c.mutate(
-          token, csrf: csrf,
-          command: .init(action: .create, listID: "inbox", fields: .init(title: "Refused")))
+          token,
+          csrf: csrf,
+          command: .init(action: .create, listID: "inbox", fields: .init(title: "Refused"))
+        )
       }
     }
     #expect(store.writes == 0)
     store.mode = "normal"
     #expect(
       try c.mutate(
-        token, csrf: csrf,
-        command: .init(action: .create, listID: "inbox", fields: .init(title: "Allowed"))) != nil)
+        token,
+        csrf: csrf,
+        command: .init(action: .create, listID: "inbox", fields: .init(title: "Allowed"))
+      ) != nil)
   }
   @Test
   internal func unknownReplayStaysUnknownAfterPayloadAndRightsChangeAndAtCap() throws {
@@ -79,21 +84,28 @@ internal struct WriteOutcomeTests {
     let csrf: String = fixture.csrf
     store.mode = "throw-after-write"
     let command: Mutation = Mutation(
-      action: .create, listID: "inbox", fields: .init(title: "Uncertain"))
+      action: .create,
+      listID: "inbox",
+      fields: .init(title: "Uncertain")
+    )
     #expect(throws: WriteFailure(.denied, outcome: .unknown)) {
       try c.mutate(token, csrf: csrf, command: command)
     }
     for _ in 1..<500 {
       #expect(throws: WriteFailure(.denied, outcome: .unknown)) {
         try c.mutate(
-          token, csrf: csrf,
-          command: .init(action: .create, listID: "inbox", fields: .init(title: "Fill cap")))
+          token,
+          csrf: csrf,
+          command: .init(action: .create, listID: "inbox", fields: .init(title: "Fill cap"))
+        )
       }
     }
     #expect(throws: WriteFailure(.sessionFull, outcome: .refused)) {
       try c.mutate(
-        token, csrf: csrf,
-        command: .init(action: .create, listID: "inbox", fields: .init(title: "Over cap")))
+        token,
+        csrf: csrf,
+        command: .init(action: .create, listID: "inbox", fields: .init(title: "Over cap"))
+      )
     }
     var changed: Mutation = command
     changed.fields?.title = "Changed retry"
@@ -111,7 +123,10 @@ internal struct WriteOutcomeTests {
     let token: String = fixture.token
     let csrf: String = fixture.csrf
     let command: Mutation = Mutation(
-      action: .create, listID: "inbox", fields: .init(title: "Private"))
+      action: .create,
+      listID: "inbox",
+      fields: .init(title: "Private")
+    )
     let item: SharedReminder = try #require(try c.mutate(token, csrf: csrf, command: command))
     var changed: Mutation = command
     changed.fields?.title = "Changed retry"
@@ -133,7 +148,10 @@ internal struct WriteOutcomeTests {
     let token: String = fixture.token
     let csrf: String = fixture.csrf
     let command: Mutation = Mutation(
-      action: .create, listID: "inbox", fields: .init(title: "Private"))
+      action: .create,
+      listID: "inbox",
+      fields: .init(title: "Private")
+    )
     _ = try c.mutate(token, csrf: csrf, command: command)
     store.fixture.authorized = false
     #expect(throws: WriteFailure(.denied, outcome: .committed)) {
