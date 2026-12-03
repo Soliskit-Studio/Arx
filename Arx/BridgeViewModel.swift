@@ -166,4 +166,8 @@ internal final class BridgeViewModel {
     pairingSecret = ""
     clients = sharing.clientInfo
   }
+
+  deinit {
+    // Observation ends with the view model; no teardown is required.
+  }
 }

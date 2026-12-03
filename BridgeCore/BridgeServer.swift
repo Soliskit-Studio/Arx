@@ -42,14 +42,12 @@ public struct BridgeServer: Sendable {
   private struct WriteResponse: Encodable { var reminder: SharedReminder? }
 
   private struct EnvelopeMiddleware: RouterMiddleware {
-    typealias Context = BasicRequestContext
-
     let server: BridgeServer
 
     func handle(
       _ request: Request,
-      context: Context,
-      next: (Request, Context) async throws -> Response
+      context: BasicRequestContext,
+      next: (Request, BasicRequestContext) async throws -> Response
     ) async throws -> Response {
       var result: Response
       do {

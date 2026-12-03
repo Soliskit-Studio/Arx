@@ -28,4 +28,8 @@ internal final class OutcomeStore: ReminderStore {
     try fixture.save(item, replacing: base)
   }
   internal func remove(_ item: SharedReminder) throws { try fixture.remove(item) }
+
+  deinit {
+    // The wrapped fixture releases itself; no teardown is required.
+  }
 }

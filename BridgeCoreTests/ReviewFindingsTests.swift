@@ -197,7 +197,13 @@ private func verifyReplayAfterAuthLoss(
     )
   )
   #expect(saved.status == .ok)
-  await MainActor.run { (sharing.store as! FixtureStore).authorized = false }
+  await MainActor.run {
+    guard let fixtureStore = sharing.store as? FixtureStore else {
+      Issue.record("Expected a FixtureStore behind the sharing controller")
+      return
+    }
+    fixtureStore.authorized = false
+  }
   let replay: TestClient.Response = try await connection.execute(
     .init(
       "/api/mutate",

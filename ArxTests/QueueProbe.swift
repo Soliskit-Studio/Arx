@@ -29,4 +29,8 @@ nonisolated internal final class QueueProbe: @unchecked Sendable {
     inFlight -= 1
     lock.unlock()
   }
+
+  deinit {
+    // Lock-protected counters need no teardown.
+  }
 }

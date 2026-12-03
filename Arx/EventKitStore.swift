@@ -187,6 +187,10 @@ internal final class EventKitStore: ReminderStore {
     if fields.due != base?.fields.due { reminder.dueDateComponents = components(fields.due) }
     if reminder.isCompleted != fields.completed { reminder.isCompleted = fields.completed }
   }
+
+  deinit {
+    // The wrapped EKEventStore releases itself; no teardown is required.
+  }
 }
 
 // EventKit conversion helpers, split out of the class body.

@@ -79,4 +79,8 @@ public final class FixtureStore: ReminderStore {
       throw BridgeFailure.denied
     }
   }
+
+  deinit {
+    // Fixture rows are value types; no teardown is required.
+  }
 }

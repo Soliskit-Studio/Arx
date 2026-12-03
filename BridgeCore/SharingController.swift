@@ -456,6 +456,10 @@ public final class SharingController {
       throw WriteFailure(error as? BridgeFailure ?? .ambiguous, outcome: outcome)
     }
   }
+
+  deinit {
+    // Clients and sessions live in memory only; no teardown is required.
+  }
 }
 
 // One page of identifiers around the open cursors. A concurrent deletion may

@@ -14,7 +14,7 @@ private let portArgumentIndex: Int = 3
 private let pagedFixtureRowCount: Int = 105
 
 @main
-internal struct FixtureServer {
+internal enum FixtureServer {
   @MainActor
   internal static func main() async throws {
     // This executable never constructs EventKitStore or requests Apple access.

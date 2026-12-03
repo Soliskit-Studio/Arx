@@ -13,4 +13,8 @@ internal final class ReviewClock: @unchecked Sendable {
   internal var value: Date = Date(timeIntervalSince1970: testClockStart)
 
   nonisolated internal func now() -> Date { MainActor.assumeIsolated { value } }
+
+  deinit {
+    // The clock value needs no teardown.
+  }
 }

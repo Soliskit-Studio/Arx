@@ -25,6 +25,10 @@ internal struct SectionsWorkerTransportTests {
         try? FileManager.default.removeItem(at: path)
       }
     }
+
+    deinit {
+      // Test callers invoke removeAll; the deinit stays explicit for the lint contract.
+    }
   }
 
   // One crash point per marker position of every action, plus the zero-marker
