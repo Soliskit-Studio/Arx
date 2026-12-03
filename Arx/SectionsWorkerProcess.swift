@@ -150,7 +150,7 @@ nonisolated internal func makeChildProcess(
   return SectionsWorkerTransport.ChildChannels(process: process, input: stdin, output: stdout)
 }
 
-nonisolated private func classifyOutcome(
+nonisolated internal func classifyOutcome(
   process: Process,
   writeComplete: Bool,
   output: SectionsWorkerTransport.ExchangeOutcome,
@@ -257,7 +257,7 @@ nonisolated private func decodeOutcome(
   return result
 }
 
-nonisolated private func exchangeDeadline(_ deadline: UInt64?) -> UInt64? {
+nonisolated internal func exchangeDeadline(_ deadline: UInt64?) -> UInt64? {
   let until: UInt64 =
     deadline ?? (DispatchTime.now().uptimeNanoseconds + defaultDeadlineNanoseconds)
   guard DispatchTime.now().uptimeNanoseconds < until else {
@@ -266,7 +266,7 @@ nonisolated private func exchangeDeadline(_ deadline: UInt64?) -> UInt64? {
   return until
 }
 
-nonisolated private func killIfRunning(_ process: Process) {
+nonisolated internal func killIfRunning(_ process: Process) {
   if process.isRunning {
     kill(process.processIdentifier, SIGKILL)
     process.waitUntilExit()
@@ -298,7 +298,7 @@ nonisolated private func transportSummary(
   return parts.joined(separator: "; ")
 }
 
-nonisolated private func preparePipes(
+nonisolated internal func preparePipes(
   _ child: SectionsWorkerTransport.ChildChannels, process: Process
 ) -> (output: Int32, input: Int32)? {
   let descriptor: Int32 = child.output.fileHandleForReading.fileDescriptor
