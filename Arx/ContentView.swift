@@ -8,13 +8,24 @@
 import BridgeCore
 import SwiftUI
 
+private let sidebarSpacing: CGFloat = 12
+private let columnMin: CGFloat = 220
+private let columnIdeal: CGFloat = 260
+private let columnMax: CGFloat = 360
+private let detailSpacing: CGFloat = 20
+private let formSpacing: CGFloat = 10
+private let groupBoxPadding: CGFloat = 6
+private let clientListSpacing: CGFloat = 8
+private let detailPadding: CGFloat = 24
+private let detailMaxWidth: CGFloat = 760
+
 internal struct ContentView: View {
   internal let model: BridgeViewModel
   @State private var highlighted: String?
   internal var body: some View {
     @Bindable var model: BridgeViewModel = model
     NavigationSplitView {
-      VStack(alignment: .leading, spacing: 12) {
+      VStack(alignment: .leading, spacing: sidebarSpacing) {
         if model.fixture {
           Text("Fixture data - no real Reminders access").font(.caption).foregroundStyle(.primary)
         }
@@ -52,10 +63,10 @@ internal struct ContentView: View {
       }.padding().navigationTitle("Lists to share")
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Lists to share")
-        .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 360)
+        .navigationSplitViewColumnWidth(min: columnMin, ideal: columnIdeal, max: columnMax)
     } detail: {
       ScrollView {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: detailSpacing) {
           Text("Arx bridge").font(.largeTitle)
           Text(model.message).accessibilityIdentifier("bridge-status")
           Text(
@@ -65,7 +76,7 @@ internal struct ContentView: View {
           .font(.caption).foregroundStyle(.secondary)
           .accessibilityIdentifier("sections-status")
           GroupBox("Connection") {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: formSpacing) {
               TextField("Exact remote HTTPS origin", text: $model.origin).textContentType(.URL)
                 .disabled(model.running || model.starting || model.stopping)
               TextField("Local port", text: $model.port).disabled(
@@ -87,10 +98,10 @@ internal struct ContentView: View {
                   .accessibilityIdentifier("bridge-stop")
                   .disabled(!model.running)
               }
-            }.padding(6)
+            }.padding(groupBoxPadding)
           }
           GroupBox("New client") {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: formSpacing) {
               TextField("Client label", text: $model.label)
               Toggle("Read selected lists", isOn: $model.rights.read)
               Toggle("Create, edit, move, complete and reopen", isOn: $model.rights.manage)
@@ -110,10 +121,10 @@ internal struct ContentView: View {
                 }
                 Button("Hide secret") { model.pairingSecret = "" }
               }
-            }.padding(6)
+            }.padding(groupBoxPadding)
           }
           GroupBox("Clients") {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: clientListSpacing) {
               Button("Refresh client status") { model.clients = model.sharing.clientInfo }
               if model.clients.isEmpty { Text("No client has access.").foregroundStyle(.secondary) }
               ForEach(model.clients) { client in
@@ -128,12 +139,12 @@ internal struct ContentView: View {
                   Button("Revoke", role: .destructive) { model.revoke(client) }
                 }
               }
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(6)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(groupBoxPadding)
           }
           Text(
             "Revoke stops new requests. Data already viewed and changes already saved remain."
           ).font(.caption).foregroundStyle(.secondary)
-        }.padding(24).frame(maxWidth: 760, alignment: .leading)
+        }.padding(detailPadding).frame(maxWidth: detailMaxWidth, alignment: .leading)
       }.navigationTitle("Sharing")
     }
     .onChange(of: model.rights.read) { _, enabled in

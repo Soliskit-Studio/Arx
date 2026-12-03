@@ -9,6 +9,32 @@
 import Darwin
 import Foundation
 
+// Fixed-shape rows in a batch reply, 64 KiB.
+nonisolated private let sectionsRowByteCap: Int = 65_536
+// Marker prefix and framing on top of the rows.
+nonisolated private let sectionsReplySlackBytes: Int = 64
+// A line still open at 33+ bytes is never a marker.
+nonisolated private let markerScanPrefixBytes: Int = 33
+// Longest valid marker line, newline included.
+nonisolated private let maxMarkerLineBytes: Int = 32
+nonisolated private let newlineByte: UInt8 = 0x0A
+nonisolated private let stagePrefixLength: Int = 6  // "stage=".
+nonisolated private let beforeSuffix: Int = 7  // ".before".
+nonisolated private let afterSuffix: Int = 6  // ".after".
+nonisolated private let nanosecondsPerSecond: UInt64 = 1_000_000_000
+nonisolated private let gitRevisionHexLength: Int = 40
+nonisolated private let manifestHexLength: Int = 64
+nonisolated private let maxInputBytes: Int = 4_096
+// 10 seconds.
+nonisolated private let defaultDeadlineNanoseconds: UInt64 = 10_000_000_000
+nonisolated private let pipeRetrySleepSeconds: Double = 0.025
+nonisolated private let readChunkBytes: Int = 8_192
+// The worker's self-terminating alarm.
+nonisolated private let timeoutExitStatus: Int32 = 124
+nonisolated private let unavailableExitStatus: Int32 = 69  // EX_UNAVAILABLE.
+nonisolated private let protocolExitStatus: Int32 = 77  // EX_PROTOCOL.
+nonisolated private let openBraceByte: UInt8 = 0x7B  // '{'.
+
 nonisolated internal struct SectionsList: Codable, Identifiable, Sendable {
   internal let id: String
   internal let sourceID: String
@@ -262,7 +288,9 @@ internal enum SectionsWorkerTransport {
     nonMarker: Int, aggregate: Int
   ) {
     action == "sections"
-      ? (65_536, 65_536 + sectionsMarkerByteCap + 64) : (nonMarkerByteCap, aggregateByteCap)
+      ? (
+        sectionsRowByteCap, sectionsRowByteCap + sectionsMarkerByteCap + sectionsReplySlackBytes
+      ) : (nonMarkerByteCap, aggregateByteCap)
   }
   // Zero validated markers is its own closed wording, stated as-is: the child
   // died before the first marker, or the marker output was lost. It is never
@@ -323,13 +351,13 @@ internal enum SectionsWorkerTransport {
     let inner: [String] = action == "sections" ? sectionsInnerStages : []
     // A line still open at 33+ bytes can never be a valid marker and stays in
     // the non-marker rest; a partial line at the end likewise stays behind.
-    while let newline = rest.prefix(33).firstIndex(of: 0x0A) {
+    while let newline = rest.prefix(markerScanPrefixBytes).firstIndex(of: newlineByte) {
       let line: Data = rest[...newline]
-      guard line.count <= 32,
+      guard line.count <= maxMarkerLineBytes,
         let text = String(data: line, encoding: .utf8),
         text.hasPrefix("stage="), text.hasSuffix("\n")
       else { break }
-      let token: String = String(text.dropFirst(6).dropLast(1))
+      let token: String = String(text.dropFirst(stagePrefixLength).dropLast(1))
       guard expected.contains(token) || inner.contains(token) else { break }
       markers.append(token)
       markerBytes += line.count
@@ -383,7 +411,7 @@ internal enum SectionsWorkerTransport {
     var stage: String?
     if let last = markers.last {
       let isBefore: Bool = last.hasSuffix(".before")
-      let operation: String = String(last.dropLast(isBefore ? 7 : 6))
+      let operation: String = String(last.dropLast(isBefore ? beforeSuffix : afterSuffix))
       let phrase: String = stagePhrases[operation] ?? operation
       if isBefore {
         stage = "during " + phrase
@@ -433,12 +461,13 @@ internal enum SectionsWorkerTransport {
     // All admission hashing and the child exchange share one budget. Batch
     // callers pass a budget above the worker's 30-second self-terminating
     // alarm; every other caller keeps the original 10 seconds.
-    let deadline: UInt64 = DispatchTime.now().uptimeNanoseconds + budgetSeconds * 1_000_000_000
+    let deadline: UInt64 =
+      DispatchTime.now().uptimeNanoseconds + budgetSeconds * nanosecondsPerSecond
     let nonce: String = UUID().uuidString
     let stampsAdmitted: Bool =
       attributionEnabled
-      && SectionsBuildAttribution.lowercaseHex(revision, count: 40)
-      && SectionsBuildAttribution.lowercaseHex(manifest, count: 64)
+      && SectionsBuildAttribution.lowercaseHex(revision, count: gitRevisionHexLength)
+      && SectionsBuildAttribution.lowercaseHex(manifest, count: manifestHexLength)
     if !stampsAdmitted {
       // Preserve the ordinary one-read route without imposing source-stamp or
       // helper-file admission. It reports no established build attribution.
@@ -489,7 +518,7 @@ internal enum SectionsWorkerTransport {
       }
       input["requestNonce"] = expectedNonce
     }
-    guard let bytes = try? JSONEncoder().encode(input), bytes.count <= 4_096 else {
+    guard let bytes = try? JSONEncoder().encode(input), bytes.count <= maxInputBytes else {
       return SectionsReply(state: "unknown", reason: "input_unavailable")
     }
     let process: Process = Process()
@@ -520,7 +549,8 @@ internal enum SectionsWorkerTransport {
     // One deadline bounds everything that waits on the child: the input write,
     // the run and the output drain. Launch itself is a single spawn call that
     // refuses fast on a missing child. The worker enforces SIGALRM at entry.
-    let until: UInt64 = deadline ?? (DispatchTime.now().uptimeNanoseconds + 10_000_000_000)
+    let until: UInt64 =
+      deadline ?? (DispatchTime.now().uptimeNanoseconds + defaultDeadlineNanoseconds)
     guard DispatchTime.now().uptimeNanoseconds < until else {
       return SectionsReply(state: "unknown", reason: "timeout")
     }
@@ -556,7 +586,7 @@ internal enum SectionsWorkerTransport {
         written += count
         writeComplete = written == bytes.count
       } else if count < 0, errno == EAGAIN || errno == EWOULDBLOCK {
-        Thread.sleep(forTimeInterval: 0.025)
+        Thread.sleep(forTimeInterval: pipeRetrySleepSeconds)
       } else {
         // EPIPE from a fast refusal, or another write error: the child never got
         // the full input, so the exchange cannot produce an accepted reply.
@@ -573,7 +603,7 @@ internal enum SectionsWorkerTransport {
     var total: Int = 0
     var sawEOF: Bool = false
     var readFailed: Bool = false
-    var chunk: [UInt8] = [UInt8](repeating: 0, count: 8_192)
+    var chunk: [UInt8] = [UInt8](repeating: 0, count: readChunkBytes)
     drain: while DispatchTime.now().uptimeNanoseconds < until {
       while DispatchTime.now().uptimeNanoseconds < until {
         let count: Int = chunk.withUnsafeMutableBytes { read(descriptor, $0.baseAddress, $0.count) }
@@ -598,7 +628,7 @@ internal enum SectionsWorkerTransport {
       if sawEOF, !process.isRunning { break }
       // A descendant holding stdout open after the child exits reaches this same
       // deadline; the parent never blocks on a post-exit read again.
-      Thread.sleep(forTimeInterval: 0.025)
+      Thread.sleep(forTimeInterval: pipeRetrySleepSeconds)
     }
     if readFailed {
       if process.isRunning {
@@ -639,7 +669,7 @@ internal enum SectionsWorkerTransport {
       return SectionsReply(
         state: "unknown", reason: "timeout", stage: split.stage ?? noMarkerStage)
     }
-    if process.terminationReason == .exit, process.terminationStatus == 124 {
+    if process.terminationReason == .exit, process.terminationStatus == timeoutExitStatus {
       return SectionsReply(
         state: "unknown", reason: "timeout", stage: split.stage ?? noMarkerStage)
     }
@@ -651,7 +681,8 @@ internal enum SectionsWorkerTransport {
         state: "unknown", reason: "child_signaled_\(process.terminationStatus)",
         stage: split.stage ?? noMarkerStage)
     }
-    guard [0, 69, 77].contains(process.terminationStatus) else {
+    guard [0, unavailableExitStatus, protocolExitStatus].contains(process.terminationStatus)
+    else {
       return SectionsReply(
         state: "unknown", reason: "child_exit_\(process.terminationStatus)",
         stage: split.stage ?? noMarkerStage)
@@ -661,7 +692,8 @@ internal enum SectionsWorkerTransport {
         state: "unknown", reason: "output_undecodable",
         transport: transportSummary(
           path: "json", total: total, body: split.rest.count,
-          exitStatus: process.terminationStatus, startsWithBrace: split.rest.first == 0x7B,
+          exitStatus: process.terminationStatus,
+          startsWithBrace: split.rest.first == openBraceByte,
           stage: split.stage))
     }
     // The worker's JSON is untrusted: the interval stage is never accepted from

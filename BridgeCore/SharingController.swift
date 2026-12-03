@@ -7,6 +7,22 @@
 
 import Foundation
 
+private let maxClients: Int = 20
+private let maxLabelLength: Int = 80
+private let pairingSecretBytes: Int = 16
+private let pairingExpiryInterval: TimeInterval = 120
+private let failedPairingWindowSeconds: TimeInterval = 60
+private let maxSecretBytes: Int = 128  // Longest accepted secret or token, in UTF-8 bytes.
+private let maxFailedPairings: Int = 10
+private let sessionTokenBytes: Int = 32
+private let sessionAge: TimeInterval = 86_400  // One day.
+private let sessionIdle: TimeInterval = 1_800  // 30 minutes.
+private let maxCursorBytes: Int = 8_192
+private let maxReadsPerClient: Int = 4
+private let maxRecordedOps: Int = 500
+private let maxAlarmsPerReminder: Int = 10
+private let maxRepeatRules: Int = 10
+
 #if canImport(CryptoKit)
   import CryptoKit
 #else
@@ -73,15 +89,17 @@ public final class SharingController {
   }
   public func pairClient(label: String, rights: ClientRights) throws -> (UUID, String) {
     prune()
-    guard running, clients.count < 20, !label.isEmpty, label.count <= 80,
+    guard running, clients.count < maxClients, !label.isEmpty, label.count <= maxLabelLength,
       rights.read || (!rights.manage && !rights.delete),
       rights.lists.isSubset(of: Set(try inventory().map(\.id)))
     else { throw BridgeFailure.invalid }
     let id: UUID = UUID()
-    let secret: String = Self.secret(bytes: 16)
+    let secret: String = Self.secret(bytes: pairingSecretBytes)
     clients[id] = Client(
       info: ClientInfo(id: id, label: label, rights: rights, paired: false),
-      pairingHash: Self.digest(secret), pairingExpiry: clock().addingTimeInterval(120))
+      pairingHash: Self.digest(secret),
+      pairingExpiry: clock().addingTimeInterval(pairingExpiryInterval)
+    )
     return (id, secret)
   }
   public func exchange(_ secret: String) throws -> (token: String, csrf: String) {
@@ -90,20 +108,20 @@ public final class SharingController {
       throw BridgeFailure.denied
     }
     let now: Date = clock()
-    failedPairings.removeAll { now.timeIntervalSince($0) > 60 }
+    failedPairings.removeAll { now.timeIntervalSince($0) > failedPairingWindowSeconds }
     // A correct secret is never refused because strangers guessed wrongly first.
-    let presented: String? = secret.utf8.count <= 128 ? credentialDigest(secret) : nil
+    let presented: String? = secret.utf8.count <= maxSecretBytes ? credentialDigest(secret) : nil
     guard let presented,
       let id = clients.first(where: {
         $0.value.pairingHash == presented && $0.value.pairingExpiry > now
       })?.key, var client = clients[id]
     else {
-      guard failedPairings.count < 10 else { throw BridgeFailure.rateLimited }
+      guard failedPairings.count < maxFailedPairings else { throw BridgeFailure.rateLimited }
       failedPairings.append(now)
       throw BridgeFailure.denied
     }
-    let token: String = Self.secret(bytes: 32)
-    let csrf: String = Self.secret(bytes: 32)
+    let token: String = Self.secret(bytes: sessionTokenBytes)
+    let csrf: String = Self.secret(bytes: sessionTokenBytes)
     client.pairingHash = nil
     client.sessionHash = Self.digest(token)
     client.csrf = csrf
@@ -119,7 +137,8 @@ public final class SharingController {
     clients = clients.filter { _, client in
       guard client.info.paired else { return client.pairingExpiry > now }
       guard let issued = client.issued, let seen = client.lastSeen else { return false }
-      return now.timeIntervalSince(issued) < 86_400 && now.timeIntervalSince(seen) < 1_800
+      return now.timeIntervalSince(issued) < sessionAge
+        && now.timeIntervalSince(seen) < sessionIdle
     }
   }
   /// Validates client identity without opening or authorizing provider data.
@@ -128,12 +147,12 @@ public final class SharingController {
     _ = try identity(token, csrf: csrf)
   }
   private func identity(_ token: String, csrf: String? = nil) throws -> UUID {
-    guard running, token.utf8.count <= 128 else { throw BridgeFailure.denied }
+    guard running, token.utf8.count <= maxSecretBytes else { throw BridgeFailure.denied }
     let presented: String = credentialDigest(token)
     let now: Date = clock()
     guard let id = clients.first(where: { $0.value.sessionHash == presented })?.key,
       let client = clients[id], let issued = client.issued, let seen = client.lastSeen,
-      now.timeIntervalSince(issued) < 86_400, now.timeIntervalSince(seen) < 1_800,
+      now.timeIntervalSince(issued) < sessionAge, now.timeIntervalSince(seen) < sessionIdle,
       csrf == nil || csrf == client.csrf
     else { throw BridgeFailure.denied }
     return id
@@ -184,7 +203,7 @@ public final class SharingController {
   }
   private func openCursor(_ value: String?, client: UUID, list: String) throws -> String? {
     guard let value else { return nil }
-    guard value.utf8.count <= 8_192, let data = Data(base64Encoded: value) else {
+    guard value.utf8.count <= maxCursorBytes, let data = Data(base64Encoded: value) else {
       throw BridgeFailure.invalid
     }
     do {
@@ -211,7 +230,9 @@ public final class SharingController {
     guard after == nil || before == nil else { throw BridgeFailure.invalid }
     let afterID: String? = try openCursor(after, client: id, list: list)
     let beforeID: String? = try openCursor(before, client: id, list: list)
-    guard activeReads.count < 4, !activeReads.contains(id) else { throw BridgeFailure.rateLimited }
+    guard activeReads.count < maxReadsPerClient, !activeReads.contains(id) else {
+      throw BridgeFailure.rateLimited
+    }
     activeReads.insert(id)
     defer { activeReads.remove(id) }
     let identifiers: [String] = try await store.reminderIDs(in: list)
@@ -292,7 +313,7 @@ public final class SharingController {
       outcome = .refused
       _ = try require(id, list: command.listID, action: command.action)
       // The replay record is never evicted: a session past the cap must pair again.
-      guard clients[id]!.operations.count + clients[id]!.uncertain.count < 500 else {
+      guard clients[id]!.operations.count + clients[id]!.uncertain.count < maxRecordedOps else {
         throw BridgeFailure.sessionFull
       }
       if let fields = command.fields {
@@ -301,11 +322,11 @@ public final class SharingController {
         basic.repeats = []
         try basic.validate()
         if fields.alarms != command.base?.fields.alarms {
-          guard fields.alarms.count <= 10 else { throw BridgeFailure.invalid }
+          guard fields.alarms.count <= maxAlarmsPerReminder else { throw BridgeFailure.invalid }
           for alarm in fields.alarms { try alarm.validate() }
         }
         if fields.repeats != command.base?.fields.repeats {
-          guard fields.repeats.count <= 10 else { throw BridgeFailure.invalid }
+          guard fields.repeats.count <= maxRepeatRules else { throw BridgeFailure.invalid }
           for rule in fields.repeats { try rule.validate() }
         }
       }

@@ -2,19 +2,28 @@ import CryptoKit
 import Darwin
 import Foundation
 
+nonisolated private let asciiDigitFirst: UInt8 = 48  // '0'
+nonisolated private let asciiDigitLast: UInt8 = 57  // '9'
+nonisolated private let asciiLowerHexFirst: UInt8 = 97  // 'a'
+nonisolated private let asciiLowerHexLast: UInt8 = 102  // 'f'
+nonisolated private let maxHelperFileBytes: Int = 16_777_216  // 16 MiB.
+nonisolated private let fileReadBufferSize: Int = 65_536  // 64 KiB.
+
+nonisolated private func isLowerHexByte(_ byte: UInt8) -> Bool {
+  (asciiDigitFirst...asciiDigitLast).contains(byte)
+    || (asciiLowerHexFirst...asciiLowerHexLast).contains(byte)
+}
+
 // The file hash identifies
 // bytes observed at the embedded-helper path, not the image the kernel ran.
 nonisolated internal struct SectionsBuildAttribution: Sendable {
 
   internal static func lowercaseHex(_ value: String, count: Int) -> Bool {
-    value.utf8.count == count
-      && value.utf8.allSatisfy {
-        ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102)
-      }
+    value.utf8.count == count && value.utf8.allSatisfy(isLowerHexByte)
   }
 
   internal static func helperDigest(_ helper: URL, deadline: UInt64) throws -> String {
-    let bytes: Data = try boundedFile(helper, maximum: 16 * 1_024 * 1_024, deadline: deadline)
+    let bytes: Data = try boundedFile(helper, maximum: maxHelperFileBytes, deadline: deadline)
     guard DispatchTime.now().uptimeNanoseconds < deadline else {
       throw AttributionFailure.unverified
     }
@@ -37,7 +46,7 @@ nonisolated internal struct SectionsBuildAttribution: Sendable {
       initial.st_size >= 0, initial.st_size <= maximum
     else { throw AttributionFailure.unverified }
     var result: Data = Data()
-    var buffer: [UInt8] = [UInt8](repeating: 0, count: 65_536)
+    var buffer: [UInt8] = [UInt8](repeating: 0, count: fileReadBufferSize)
     while true {
       guard DispatchTime.now().uptimeNanoseconds < deadline else {
         throw AttributionFailure.unverified

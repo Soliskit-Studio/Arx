@@ -10,6 +10,12 @@ import HTTPTypes
 import Hummingbird
 import Logging
 
+private let minimumPort: Int = 1_024  // Listener ports stay out of the privileged range.
+private let maximumPort: Int = 65_535
+private let defaultHTTPSPort: Int = 443  // Implicit in an https origin, so it is omitted.
+private let listenBacklog: Int = 32
+private let maxMutationBodyBytes: Int = 1_048_576  // 1 MiB.
+
 public struct BridgeConfiguration: Sendable {
   public let origin: String
   public let host: String
@@ -18,10 +24,10 @@ public struct BridgeConfiguration: Sendable {
   public init(origin: String, port: Int = 8_765) throws {
     guard let url = URL(string: origin), url.scheme == "https", let host = url.host,
       url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
-      url.path.isEmpty || url.path == "/", (1_024...65_535).contains(port),
+      url.path.isEmpty || url.path == "/", (minimumPort...maximumPort).contains(port),
       !host.contains(":"), !host.contains("localhost"), host != "127.0.0.1"
     else { throw BridgeFailure.invalid }
-    let portSuffix: String = url.port.flatMap { $0 == 443 ? nil : ":\($0)" } ?? ""
+    let portSuffix: String = url.port.flatMap { $0 == defaultHTTPSPort ? nil : ":\($0)" } ?? ""
     let authority: String = host.lowercased() + portSuffix
     self.origin = "https://" + authority
     self.host = authority
@@ -62,8 +68,11 @@ public struct BridgeServer: Sendable {
     return Application(
       router: router,
       configuration: .init(
-        address: .hostname("127.0.0.1", port: configuration.port), backlog: 32, reuseAddress: true),
-      onServerRunning: { _ in await onRunning() }, logger: logger)
+        address: .hostname("127.0.0.1", port: configuration.port),
+        backlog: listenBacklog,
+        reuseAddress: true),
+      onServerRunning: { _ in await onRunning() },
+      logger: logger)
   }
   public func run(onRunning: @escaping @Sendable () async -> Void = {}) async throws {
     try await application(onRunning: onRunning).runService()
@@ -134,7 +143,7 @@ public struct BridgeServer: Sendable {
       if path == "/api/mutate" {
         try await sharing.authorizeMutationEnvelope(
           token, csrf: header("X-CSRF-Token", request) ?? "")
-        let command: Mutation = try await decode(request, limit: 1_048_576)
+        let command: Mutation = try await decode(request, limit: maxMutationBodyBytes)
         return try json(
           WriteResponse(
             reminder: try await sharing.mutate(

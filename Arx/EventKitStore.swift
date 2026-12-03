@@ -10,6 +10,9 @@ import CoreLocation
 @preconcurrency import EventKit
 import Foundation
 
+private let maxAlarmsPerReminder: Int = 10
+private let maxRepeatRulesPerReminder: Int = 10
+
 @MainActor
 internal final class EventKitStore: ReminderStore {
   private let store: EKEventStore = EKEventStore()
@@ -206,12 +209,12 @@ internal final class EventKitStore: ReminderStore {
     try basic.validate()
     // Validate every changed advanced field before touching the EventKit object.
     if f.alarms != base?.fields.alarms {
-      guard f.alarms.count <= 10 else { throw BridgeFailure.invalid }
+      guard f.alarms.count <= maxAlarmsPerReminder else { throw BridgeFailure.invalid }
       guard base?.unsupportedAlarms != true else { throw BridgeFailure.invalid }
       for value in f.alarms { try value.validate() }
     }
     if f.repeats != base?.fields.repeats {
-      guard f.repeats.count <= 10 else { throw BridgeFailure.invalid }
+      guard f.repeats.count <= maxRepeatRulesPerReminder else { throw BridgeFailure.invalid }
       for value in f.repeats { try value.validate() }
     }
     if f.alarms != base?.fields.alarms {

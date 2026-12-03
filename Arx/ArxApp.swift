@@ -7,6 +7,9 @@
 
 import SwiftUI
 
+private let mainWindowMinWidth: CGFloat = 680
+private let mainWindowMinHeight: CGFloat = 420
+
 @main
 internal struct ArxApp: App {
   @State private var model: BridgeViewModel?
@@ -27,7 +30,7 @@ internal struct ArxApp: App {
       if let model {
         #if os(macOS)
           ContentView(model: model)
-            .frame(minWidth: 680, minHeight: 420)
+            .frame(minWidth: mainWindowMinWidth, minHeight: mainWindowMinHeight)
         #else
           ContentView(model: model)
         #endif

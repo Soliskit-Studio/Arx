@@ -10,9 +10,11 @@ import Testing
 
 @testable import BridgeCore
 
+private let testClockStart: TimeInterval = 1_900_000_000  // Fixed clock for deterministic tests.
+
 @MainActor
 private final class TestClock: @unchecked Sendable {
-  var value: Date = Date(timeIntervalSince1970: 1_900_000_000)
+  var value: Date = Date(timeIntervalSince1970: testClockStart)
 
   nonisolated func now() -> Date { MainActor.assumeIsolated { value } }
 }
