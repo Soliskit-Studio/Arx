@@ -114,7 +114,8 @@ internal struct ReviewFindingsTests {
       guard let port = live.port else { throw BridgeFailure.unavailable }
       try await TestClient.withClient(host: "localhost", port: port) { connection in
         var headers: HTTPFields = HTTPFields()
-        headers[HTTPField.Name("X-Forwarded-Proto")!] = "https"
+        let forwardedProto: HTTPField.Name = try #require(HTTPField.Name("X-Forwarded-Proto"))
+        headers[forwardedProto] = "https"
         headers[.origin] = "https://bridge.example.com"
         headers[.contentType] = "application/json"
         let page: TestClient.Response = try await connection.execute(
@@ -122,7 +123,8 @@ internal struct ReviewFindingsTests {
         )
         #expect(page.status == .ok)
         headers[.cookie] = "__Host-arx=\(state.token)"
-        headers[HTTPField.Name("X-CSRF-Token")!] = state.csrf
+        let csrfTokenName: HTTPField.Name = try #require(HTTPField.Name("X-CSRF-Token"))
+        headers[csrfTokenName] = state.csrf
         let base: SharedReminder = try await MainActor.run { try sharing.store.current("book") }
         var stale: SharedReminder = base
         stale.fields.title = "Stale fixture snapshot"

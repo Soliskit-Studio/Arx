@@ -57,11 +57,13 @@ internal struct GrantEnvelopeTests {
       let port: Int = try #require(live.port)
       try await TestClient.withClient(host: "localhost", port: port) { client in
         var headers: HTTPFields = HTTPFields()
-        headers[HTTPField.Name("X-Forwarded-Proto")!] = "https"
+        let forwardedProto: HTTPField.Name = try #require(HTTPField.Name("X-Forwarded-Proto"))
+        headers[forwardedProto] = "https"
         headers[.origin] = "https://bridge.example.com"
         headers[.contentType] = "application/json"
         headers[.cookie] = "__Host-arx=\(state.token)"
-        headers[HTTPField.Name("X-CSRF-Token")!] = state.csrf
+        let csrfTokenName: HTTPField.Name = try #require(HTTPField.Name("X-CSRF-Token"))
+        headers[csrfTokenName] = state.csrf
         for (path, method) in [("/unknown", HTTPRequest.Method.get), ("/api/read", .put)] {
           let fallback: TestClient.Response = try await client.execute(
             .init(
@@ -74,8 +76,9 @@ internal struct GrantEnvelopeTests {
           )
           #expect(fallback.status == .notFound)
           #expect(fallback.headers[.cacheControl] == "no-store")
-          #expect(fallback.headers[HTTPField.Name("X-Frame-Options")!] == "DENY")
-          #expect(fallback.headers[HTTPField.Name("Content-Security-Policy")!] != nil)
+          let frameOptions: HTTPField.Name = try #require(HTTPField.Name("X-Frame-Options"))
+          #expect(fallback.headers[frameOptions] == "DENY")
+          #expect(fallback.headers[.contentSecurityPolicy] != nil)
           let wrongHost: TestClient.Response = try await client.execute(
             .init(path, method: method, authority: "wrong.example.com", headers: headers, body: nil)
           )
@@ -138,7 +141,7 @@ internal struct GrantEnvelopeTests {
           if badCookie {
             invalid[.cookie] = "__Host-arx=wrong"
           } else {
-            invalid[HTTPField.Name("X-CSRF-Token")!] = "wrong"
+            invalid[csrfTokenName] = "wrong"
           }
           let denied: TestClient.Response = try await client.execute(
             .init(

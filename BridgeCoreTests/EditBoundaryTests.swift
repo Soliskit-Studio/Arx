@@ -79,11 +79,13 @@ internal struct EditBoundaryTests {
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
     let csrf: String = fixture.csrf
-    store.rows["book"]!.fields.alarms = Array(repeating: .init(relativeOffset: -60), count: 11)
-    store.rows["book"]!.fields.repeats = Array(
+    var bookReminder: SharedReminder = try #require(store.rows["book"])
+    bookReminder.fields.alarms = Array(repeating: .init(relativeOffset: -60), count: 11)
+    bookReminder.fields.repeats = Array(
       repeating: .init(frequency: "monthly", interval: 1, calendarIdentifier: "hebrew"),
       count: 11
     )
+    store.rows["book"] = bookReminder
     let base: SharedReminder = try store.current("book")
     var fields: ReminderFields = base.fields
     fields.notes = "Only notes changed"
@@ -159,7 +161,8 @@ internal struct EditBoundaryTests {
       let port: Int = try #require(live.port)
       try await TestClient.withClient(host: "localhost", port: port) { client in
         var headers: HTTPFields = HTTPFields()
-        headers[HTTPField.Name("X-Forwarded-Proto")!] = "https"
+        let forwardedProto: HTTPField.Name = try #require(HTTPField.Name("X-Forwarded-Proto"))
+        headers[forwardedProto] = "https"
         headers[.origin] = "https://bridge.example.com"
         let good: TestClient.Response = try await client.execute(
           .init("/", method: .get, authority: "bridge.example.com", headers: headers, body: nil)

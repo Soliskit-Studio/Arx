@@ -183,16 +183,18 @@ public final class SharingController {
       throw BridgeFailure.denied
     }
     let id: UUID = try identity(token, csrf: csrf)
-    clients[id]!.lastSeen = clock()
+    clients[id]?.lastSeen = clock()
     return id
   }
   public func sessionState(_ token: String) throws -> (rights: ClientRights, csrf: String) {
     let id: UUID = try session(token)
-    return (clients[id]!.info.rights, clients[id]!.csrf!)
+    guard let client = clients[id], let csrf = client.csrf else { throw BridgeFailure.denied }
+    return (client.info.rights, csrf)
   }
   public func sharedLists(_ token: String) throws -> [ReminderList] {
     let id: UUID = try session(token)
-    let rights: ClientRights = clients[id]!.info.rights
+    guard let client = clients[id] else { throw BridgeFailure.denied }
+    let rights: ClientRights = client.info.rights
     guard rights.read else { throw BridgeFailure.denied }
     // Never return source/account inventory to a client.
     return try inventory().filter { rights.lists.contains($0.id) }.map {
@@ -301,17 +303,18 @@ public final class SharingController {
     var outcome: WriteOutcome = WriteOutcome.unknown
     do {
       let id: UUID = try identity(token, csrf: csrf)
+      guard clients[id] != nil else { throw BridgeFailure.denied }
       // Preserve certainty before provider loss can invalidate all clients.
-      if clients[id]!.operations[command.operationID] != nil { outcome = .committed }
+      if clients[id]?.operations[command.operationID] != nil { outcome = .committed }
       guard store.authorized else {
         stop()
         throw BridgeFailure.denied
       }
-      clients[id]!.lastSeen = clock()
+      clients[id]?.lastSeen = clock()
       let encoder: JSONEncoder = JSONEncoder()
       encoder.outputFormatting = .sortedKeys
       let encoded: Data = try encoder.encode(command)
-      if let previous = clients[id]!.operations[command.operationID] {
+      if let previous = clients[id]?.operations[command.operationID] {
         outcome = .committed
         guard previous.0 == encoded else { throw BridgeFailure.conflict }
         _ = try require(id, list: command.listID, action: command.action)
@@ -321,13 +324,15 @@ public final class SharingController {
         _ = try require(id, list: current.listID)
         return current
       }
-      guard !clients[id]!.uncertain.contains(command.operationID) else {
+      guard clients[id]?.uncertain.contains(command.operationID) != true else {
         throw BridgeFailure.ambiguous
       }
       outcome = .refused
       _ = try require(id, list: command.listID, action: command.action)
       // The replay record is never evicted: a session past the cap must pair again.
-      guard clients[id]!.operations.count + clients[id]!.uncertain.count < maxRecordedOps else {
+      let recordedOps: Int =
+        (clients[id]?.operations.count ?? 0) + (clients[id]?.uncertain.count ?? 0)
+      guard recordedOps < maxRecordedOps else {
         throw BridgeFailure.sessionFull
       }
       if let fields = command.fields {
@@ -352,7 +357,7 @@ public final class SharingController {
             throw BridgeFailure.invalid
           }
           outcome = .unknown
-          clients[id]!.uncertain.insert(command.operationID)
+          clients[id]?.uncertain.insert(command.operationID)
           result = try store.create(in: command.listID, fields: fields)
         } else {
           guard let itemID = command.itemID, let base = command.base,
@@ -372,7 +377,7 @@ public final class SharingController {
             }
             current.fields = fields
             outcome = .unknown
-            clients[id]!.uncertain.insert(command.operationID)
+            clients[id]?.uncertain.insert(command.operationID)
             result = try store.save(current, replacing: base)
 
           case .move:
@@ -380,29 +385,29 @@ public final class SharingController {
             _ = try require(id, list: destination, action: .move)
             current.listID = destination
             outcome = .unknown
-            clients[id]!.uncertain.insert(command.operationID)
+            clients[id]?.uncertain.insert(command.operationID)
             result = try store.save(current, replacing: base)
 
           case .complete, .reopen:
             current.fields.completed = command.action == .complete
             outcome = .unknown
-            clients[id]!.uncertain.insert(command.operationID)
+            clients[id]?.uncertain.insert(command.operationID)
             result = try store.save(current, replacing: base)
 
           case .delete:
             guard command.confirmation == current.fields.title else { throw BridgeFailure.invalid }
             outcome = .unknown
-            clients[id]!.uncertain.insert(command.operationID)
+            clients[id]?.uncertain.insert(command.operationID)
             try store.remove(current)
             result = nil
           }
         }
       } catch let refusal as PrecommitRefusal {
-        clients[id]!.uncertain.remove(command.operationID)
+        clients[id]?.uncertain.remove(command.operationID)
         throw WriteFailure(refusal.failure, outcome: .refused)
       }
-      clients[id]!.operations[command.operationID] = (encoded, result)
-      clients[id]!.uncertain.remove(command.operationID)
+      clients[id]?.operations[command.operationID] = (encoded, result)
+      clients[id]?.uncertain.remove(command.operationID)
       return result
     } catch let failure as WriteFailure {
       throw failure
@@ -419,7 +424,13 @@ private func pageWindow(
   sorted: [String], afterID: String?, beforeID: String?, before: String?
 ) -> [String] {
   let candidates: [String] = sorted.filter { key in
-    (afterID == nil || key > afterID!) && (beforeID == nil || key < beforeID!)
+    if let afterID, key <= afterID {
+      return false
+    }
+    if let beforeID, key >= beforeID {
+      return false
+    }
+    return true
   }
   if candidates.isEmpty, afterID != nil || beforeID != nil {
     return before == nil ? Array(sorted.suffix(100)) : Array(sorted.prefix(100))

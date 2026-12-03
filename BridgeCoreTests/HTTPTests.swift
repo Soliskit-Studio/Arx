@@ -34,8 +34,10 @@ internal struct HTTPTests {
       try await TestClient.withClient(host: "localhost", port: port) { connection in
         let client: WireFixture = WireFixture(connection: connection)
         var headers: HTTPFields = HTTPFields()
-        headers[HTTPField.Name("Host")!] = "bridge.example.com"
-        headers[HTTPField.Name("X-Forwarded-Proto")!] = "https"
+        let forwardedProto: HTTPField.Name = try #require(HTTPField.Name("X-Forwarded-Proto"))
+        let hostName: HTTPField.Name = try #require(HTTPField.Name("Host"))
+        headers[hostName] = "bridge.example.com"
+        headers[forwardedProto] = "https"
         headers[.origin] = "https://bridge.example.com"
         headers[.contentType] = "application/json"
         try await client.execute(uri: "/", method: .get, headers: headers) { response in
@@ -44,7 +46,7 @@ internal struct HTTPTests {
           #expect(!String(buffer: response.body ?? .init()).contains("Return the library book"))
           #expect(response.headers[.cacheControl] == "no-store")
           #expect(
-            response.headers[HTTPField.Name("Content-Security-Policy")!]?.contains(
+            response.headers[.contentSecurityPolicy]?.contains(
               "frame-ancestors 'none'"
             ) == true)
         }
@@ -93,12 +95,13 @@ internal struct HTTPTests {
           uri: "/api/session?token=forbidden", method: .get, headers: pairHeaders
         ) { response in #expect(response.status == .forbidden) }
         var wrongHost: HTTPFields = headers
-        wrongHost[HTTPField.Name("Host")!] = "attacker.example"
+        wrongHost[hostName] = "attacker.example"
         try await client.execute(uri: "/", method: .get, headers: wrongHost) { response in
           #expect(response.status == .forbidden)
         }
         var readHeaders: HTTPFields = pairHeaders
-        readHeaders[HTTPField.Name("X-CSRF-Token")!] = csrf
+        let csrfTokenName: HTTPField.Name = try #require(HTTPField.Name("X-CSRF-Token"))
+        readHeaders[csrfTokenName] = csrf
         try await client.execute(
           uri: "/api/read",
           method: .post,
@@ -137,7 +140,7 @@ private struct WireFixture {
     testCallback: (TestClient.Response) async throws -> Void
   ) async throws {
     var fields: HTTPFields = headers
-    let host: HTTPField.Name = HTTPField.Name("Host")!
+    let host: HTTPField.Name = try #require(HTTPField.Name("Host"))
     let authority: String? = fields[host]
     fields[host] = duplicateHost
     let request: TestClient.Request = TestClient.Request(

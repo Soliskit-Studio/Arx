@@ -162,7 +162,7 @@ internal struct SharingTests {
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
-    store.beforeFetch = { store.rows["book"]!.listID = "weekend" }
+    store.beforeFetch = { store.rows["book"]?.listID = "weekend" }
     #expect(try await controller.read(token, list: "inbox").items.isEmpty)
   }
   @Test
@@ -240,7 +240,7 @@ internal struct SharingTests {
     }
     store.beforeFetch = {
       for index in 0..<100 {
-        store.rows[String(format: "private-boundary-%06d", index)]!.listID = "weekend"
+        store.rows[String(format: "private-boundary-%06d", index)]?.listID = "weekend"
       }
     }
     let first: ReminderPage = try await controller.read(token, list: "inbox")
@@ -398,9 +398,11 @@ internal struct SharingTests {
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
     let csrf: String = fixture.csrf
-    store.rows["book"]!.fields.repeats = [
+    var bookReminder: SharedReminder = try #require(store.rows["book"])
+    bookReminder.fields.repeats = [
       .init(frequency: "monthly", interval: 1, calendarIdentifier: "hebrew", firstDayOfWeek: 2)
     ]
+    store.rows["book"] = bookReminder
     let base: SharedReminder = try store.current("book")
     var fields: ReminderFields = base.fields
     fields.notes = "Only notes changed"
@@ -517,7 +519,9 @@ internal struct SharingTests {
     let token: String = fixture.token
     let csrf: String = fixture.csrf
     let base: SharedReminder = try store.current("book")
-    store.rows["book"]!.fields.notes = "External edit"
+    var bookReminder: SharedReminder = try #require(store.rows["book"])
+    bookReminder.fields.notes = "External edit"
+    store.rows["book"] = bookReminder
     #expect(throws: WriteFailure(.conflict, outcome: .refused)) {
       try controller.mutate(
         token,
@@ -585,7 +589,9 @@ internal struct SharingTests {
     )
     let created: SharedReminder = try #require(
       try controller.mutate(token, csrf: csrf, command: command))
-    store.rows[created.id]!.listID = "weekend"
+    var createdReminder: SharedReminder = try #require(store.rows[created.id])
+    createdReminder.listID = "weekend"
+    store.rows[created.id] = createdReminder
     #expect(throws: WriteFailure(.denied, outcome: .committed)) {
       try controller.mutate(token, csrf: csrf, command: command)
     }

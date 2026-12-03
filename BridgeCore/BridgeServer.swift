@@ -80,9 +80,9 @@ public struct BridgeServer: Sendable {
       } catch let error as any HTTPResponseError {
         result = try error.response(from: request, context: context)
       } catch {
-        result = server.failureResponse(error)
+        result = try server.failureResponse(error)
       }
-      for field in server.securityHeaders() { result.headers[field.name] = field.value }
+      for field in try server.securityHeaders() { result.headers[field.name] = field.value }
       return result
     }
   }
@@ -100,10 +100,10 @@ public struct BridgeServer: Sendable {
     let router: Router<BasicRequestContext> = Router()
     router.add(middleware: EnvelopeMiddleware(server: self))
     for path in webContentTypes.keys.sorted() + ["/api/session", "/api/lists"] {
-      router.get(RouterPath(path)) { request, _ in await handle(request) }
+      router.get(RouterPath(path)) { request, _ in try await handle(request) }
     }
     for path in ["/api/pair", "/api/read", "/api/mutate"] {
-      router.post(RouterPath(path)) { request, _ in await handle(request) }
+      router.post(RouterPath(path)) { request, _ in try await handle(request) }
     }
     var logger: Logger = Logger(label: "ArxBridge")
     logger.logLevel = .critical  // no request/body/auth data in routine logs
@@ -126,7 +126,7 @@ public struct BridgeServer: Sendable {
     guard let field = HTTPField.Name(name) else { return nil }
     return request.headers[field]
   }
-  private func handle(_ request: Request) async -> Response {
+  private func handle(_ request: Request) async throws -> Response {
     do {
       let path: String = request.uri.path
       if request.method == .get, let contentType = webContentTypes[path] {
@@ -135,7 +135,7 @@ public struct BridgeServer: Sendable {
           let url = Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "Web"),
           let data = try? Data(contentsOf: url)
         else { throw BridgeFailure.unavailable }
-        return response(.ok, data: data, contentType: contentType)
+        return try response(.ok, data: data, contentType: contentType)
       }
       if path == "/api/pair" {
         let pair: PairRequest = try await decode(request)
@@ -194,7 +194,7 @@ public struct BridgeServer: Sendable {
         )
       }
       throw BridgeFailure.denied
-    } catch { return failureResponse(error) }
+    } catch { return try failureResponse(error) }
   }
   private func validateEnvelope(_ request: Request) throws {
     guard request.head.authority?.lowercased() == configuration.host,
@@ -212,7 +212,7 @@ public struct BridgeServer: Sendable {
     }
   }
 
-  private func failureResponse(_ error: any Error) -> Response {
+  private func failureResponse(_ error: any Error) throws -> Response {
     let status: HTTPResponse.Status
     let message: String
     let writeFailure: WriteFailure? = error as? WriteFailure
@@ -253,16 +253,17 @@ public struct BridgeServer: Sendable {
       status = .forbidden
       message = "Access unavailable. Refresh or pair again."
     }
-    return
-      (try? json(
-        ErrorResponse(
-          error: message,
-          code: failure.map { String(describing: $0) } ?? "unavailable",
-          writeOutcome: writeFailure?.outcome ?? .unknown
-        ),
-        status: status
-      ))
-      ?? response(.internalServerError, data: Data())
+    if let rendered = try? json(
+      ErrorResponse(
+        error: message,
+        code: failure.map { String(describing: $0) } ?? "unavailable",
+        writeOutcome: writeFailure?.outcome ?? .unknown
+      ),
+      status: status
+    ) {
+      return rendered
+    }
+    return try response(.internalServerError, data: Data())
   }
   private func decode<T: Decodable>(_ request: Request, limit: Int = 65_536) async throws -> T {
     let body: ByteBuffer
@@ -286,26 +287,26 @@ public struct BridgeServer: Sendable {
   ) throws -> Response {
     let encoder: JSONEncoder = JSONEncoder()
     encoder.dateEncodingStrategy = .iso8601
-    return response(status, data: try encoder.encode(value))
+    return try response(status, data: try encoder.encode(value))
   }
   private func response(
     _ status: HTTPResponse.Status, data: Data, contentType: String = "application/json"
-  ) -> Response {
-    var fields: HTTPFields = securityHeaders()
+  ) throws -> Response {
+    var fields: HTTPFields = try securityHeaders()
     fields[.contentType] = contentType
     return Response(status: status, headers: fields, body: .init(byteBuffer: .init(bytes: data)))
   }
-  private func securityHeaders() -> HTTPFields {
+  private func securityHeaders() throws -> HTTPFields {
     var fields: HTTPFields = HTTPFields()
-    for (name, value) in [
-      ("Cache-Control", "no-store"),
-      ("X-Content-Type-Options", "nosniff"),
-      (
-        "Content-Security-Policy",
-        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
-      ),
-      ("Referrer-Policy", "no-referrer"), ("X-Frame-Options", "DENY"),
-    ] { fields[HTTPField.Name(name)!] = value }
+    fields[.cacheControl] = "no-store"
+    fields[.xContentTypeOptions] = "nosniff"
+    fields[.contentSecurityPolicy] =
+      "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    guard let referrerPolicy = HTTPField.Name("Referrer-Policy"),
+      let frameOptions = HTTPField.Name("X-Frame-Options")
+    else { throw BridgeFailure.unavailable }
+    fields[referrerPolicy] = "no-referrer"
+    fields[frameOptions] = "DENY"
     return fields
   }
 }

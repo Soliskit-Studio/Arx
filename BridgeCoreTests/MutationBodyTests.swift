@@ -26,12 +26,9 @@ internal struct MutationBodyTests {
     try await server.application().test(.live) { live in
       guard let port = live.port else { throw BridgeFailure.unavailable }
       try await TestClient.withClient(host: "localhost", port: port) { connection in
-        var headers: HTTPFields = HTTPFields()
-        headers[HTTPField.Name("X-Forwarded-Proto")!] = "https"
-        headers[.origin] = "https://bridge.example.com"
-        headers[.contentType] = "application/json"
-        headers[.cookie] = "__Host-arx=\(state.token)"
-        headers[HTTPField.Name("X-CSRF-Token")!] = state.csrf
+        var headers: HTTPFields = try baseHeaders(state)
+        let csrfTokenName: HTTPField.Name = try #require(HTTPField.Name("X-CSRF-Token"))
+        headers[csrfTokenName] = state.csrf
         // Full character-limit notes, both one-byte and multibyte, including original edit copy.
         for character in ["a", "界"] {
           var fields: ReminderFields = ReminderFields(title: "Large notes")
@@ -49,9 +46,8 @@ internal struct MutationBodyTests {
             )
           )
           #expect(creation.status == .ok)
-          let created: SharedReminder = await store.rows.values.first {
-            $0.fields.notes == fields.notes
-          }!
+          let created: SharedReminder = try #require(
+            await store.rows.values.first { $0.fields.notes == fields.notes })
           fields.title = "Edited large notes"
           let command: Mutation = Mutation(
             action: .edit,
@@ -113,7 +109,7 @@ internal struct MutationBodyTests {
           )
         )
         #expect(boundary.status == .ok)
-        headers[HTTPField.Name("X-CSRF-Token")!] = "wrong"
+        headers[csrfTokenName] = "wrong"
         let unauthorized: TestClient.Response = try await connection.execute(
           .init(
             "/api/mutate",
@@ -128,4 +124,14 @@ internal struct MutationBodyTests {
     }
     sharing.stop()
   }
+}
+
+private func baseHeaders(_ state: (token: String, csrf: String)) throws -> HTTPFields {
+  var headers: HTTPFields = HTTPFields()
+  let forwardedProto: HTTPField.Name = try #require(HTTPField.Name("X-Forwarded-Proto"))
+  headers[forwardedProto] = "https"
+  headers[.origin] = "https://bridge.example.com"
+  headers[.contentType] = "application/json"
+  headers[.cookie] = "__Host-arx=\(state.token)"
+  return headers
 }

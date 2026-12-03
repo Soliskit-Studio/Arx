@@ -40,9 +40,10 @@ internal struct ListenerQualificationTests {
       try await Task.sleep(for: .milliseconds(50))
     }
   }
-  private func headers() -> HTTPFields {
+  private func headers() throws -> HTTPFields {
     var fields: HTTPFields = HTTPFields()
-    fields[HTTPField.Name("X-Forwarded-Proto")!] = "https"
+    let forwardedProto: HTTPField.Name = try #require(HTTPField.Name("X-Forwarded-Proto"))
+    fields[forwardedProto] = "https"
     return fields
   }
   @Test(arguments: ["no-client", "closed-client", "open-client"])
@@ -82,7 +83,7 @@ internal struct ListenerQualificationTests {
             "/",
             method: .get,
             authority: "bridge.example.com",
-            headers: headers(),
+            headers: try headers(),
             body: nil
           )
         )
@@ -110,7 +111,7 @@ internal struct ListenerQualificationTests {
               "/",
               method: .get,
               authority: "bridge.example.com",
-              headers: headers(),
+              headers: try headers(),
               body: nil
             )
           )

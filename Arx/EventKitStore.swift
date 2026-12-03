@@ -168,7 +168,7 @@ internal final class EventKitStore: ReminderStore {
     }
     if fields.repeats != base?.fields.repeats {
       for value in fields.repeats { try value.validate() }
-      reminder.recurrenceRules = fields.repeats.map(ekRecurrenceRule)
+      reminder.recurrenceRules = try fields.repeats.map(ekRecurrenceRule)
     }
     if base == nil || fields.title != base?.fields.title { reminder.title = fields.title }
     if base == nil || fields.notes != base?.fields.notes { reminder.notes = fields.notes }
@@ -281,7 +281,7 @@ private func repeatSnapshot(_ rule: EKRecurrenceRule) -> ReminderRepeat {
     positions: rule.setPositions?.map(\.intValue),
     endDate: rule.recurrenceEnd?.endDate.map(canonicalDate),
     count: (rule.recurrenceEnd?.occurrenceCount ?? 0) > 0
-      ? rule.recurrenceEnd!.occurrenceCount : nil,
+      ? rule.recurrenceEnd?.occurrenceCount : nil,
     calendarIdentifier: rule.calendarIdentifier,
     firstDayOfWeek: rule.firstDayOfTheWeek
   )
@@ -304,18 +304,21 @@ private func ekAlarm(from value: ReminderAlarm) -> EKAlarm {
   }
   return alarm
 }
-private func ekRecurrenceRule(from value: ReminderRepeat) -> EKRecurrenceRule {
-  let frequency: EKRecurrenceFrequency = [
-    "daily": .daily, "weekly": .weekly, "monthly": .monthly, "yearly": .yearly,
-  ][value.frequency]!
+private func ekRecurrenceRule(from value: ReminderRepeat) throws -> EKRecurrenceRule {
+  guard
+    let frequency: EKRecurrenceFrequency = [
+      "daily": .daily, "weekly": .weekly, "monthly": .monthly, "yearly": .yearly,
+    ][value.frequency]
+  else { throw BridgeFailure.invalid }
   let end: EKRecurrenceEnd? =
     value.endDate.map(EKRecurrenceEnd.init(end:))
     ?? value.count.map(EKRecurrenceEnd.init(occurrenceCount:))
   return EKRecurrenceRule(
     recurrenceWith: frequency,
     interval: value.interval,
-    daysOfTheWeek: value.daysOfWeek?.map {
-      EKRecurrenceDayOfWeek(EKWeekday(rawValue: $0.day)!, weekNumber: $0.week)
+    daysOfTheWeek: try value.daysOfWeek?.map { day in
+      guard let weekday = EKWeekday(rawValue: day.day) else { throw BridgeFailure.invalid }
+      return EKRecurrenceDayOfWeek(weekday, weekNumber: day.week)
     },
     daysOfTheMonth: value.daysOfMonth?.map(NSNumber.init(value:)),
     monthsOfTheYear: value.monthsOfYear?.map(NSNumber.init(value:)),

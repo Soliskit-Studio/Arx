@@ -92,7 +92,8 @@ public struct ReminderDate: Codable, Equatable, Sendable {
       timeZone.map({ TimeZone(identifier: $0) != nil }) ?? true
     else { throw BridgeFailure.invalid }
     var calendar: Calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    guard let gmtTimeZone = TimeZone(secondsFromGMT: 0) else { throw BridgeFailure.invalid }
+    calendar.timeZone = gmtTimeZone
     let parts: DateComponents = DateComponents(year: year, month: month, day: day)
     guard let date = calendar.date(from: parts),
       calendar.dateComponents([.year, .month, .day], from: date) == parts
