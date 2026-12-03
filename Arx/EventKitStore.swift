@@ -125,68 +125,82 @@ internal final class EventKitStore: ReminderStore {
   private func access() throws { guard authorized else { throw BridgeFailure.unavailable } }
   private func calendar(_ id: String) throws -> EKCalendar {
     try access()
-    guard let c = store.calendars(for: .reminder).first(where: { $0.calendarIdentifier == id })
+    guard
+      let reminderCalendar = store.calendars(for: .reminder).first(where: { candidate in
+        candidate.calendarIdentifier == id
+      })
     else { throw BridgeFailure.denied }
-    return c
+    return reminderCalendar
   }
   private func writable(_ id: String) throws -> EKCalendar {
-    let c: EKCalendar = try calendar(id)
-    guard c.allowsContentModifications else { throw BridgeFailure.denied }
-    return c
+    let reminderCalendar: EKCalendar = try calendar(id)
+    guard reminderCalendar.allowsContentModifications else { throw BridgeFailure.denied }
+    return reminderCalendar
   }
   private func object(_ id: String) throws -> EKReminder {
     try access()
-    guard let r = store.calendarItem(withIdentifier: id) as? EKReminder, r.refresh() else {
+    guard let reminder = store.calendarItem(withIdentifier: id) as? EKReminder, reminder.refresh()
+    else {
       throw BridgeFailure.denied
     }
-    return r
+    return reminder
   }
   internal func apply(
-    _ f: ReminderFields, to r: EKReminder, preserving base: SharedReminder?
+    _ fields: ReminderFields, to reminder: EKReminder, preserving base: SharedReminder?
   ) throws {
     // Unchanged advanced fields are not reconstructed, preserving unsupported patterns.
-    var basic: ReminderFields = f
+    var basic: ReminderFields = fields
     basic.repeats = []
     basic.alarms = []
     try basic.validate()
     // Validate every changed advanced field before touching the EventKit object.
-    if f.alarms != base?.fields.alarms {
-      guard f.alarms.count <= maxAlarmsPerReminder else { throw BridgeFailure.invalid }
+    if fields.alarms != base?.fields.alarms {
+      guard fields.alarms.count <= maxAlarmsPerReminder else { throw BridgeFailure.invalid }
       guard base?.unsupportedAlarms != true else { throw BridgeFailure.invalid }
-      for value in f.alarms { try value.validate() }
+      for value in fields.alarms { try value.validate() }
     }
-    if f.repeats != base?.fields.repeats {
-      guard f.repeats.count <= maxRepeatRulesPerReminder else { throw BridgeFailure.invalid }
-      for value in f.repeats { try value.validate() }
+    if fields.repeats != base?.fields.repeats {
+      guard fields.repeats.count <= maxRepeatRulesPerReminder else { throw BridgeFailure.invalid }
+      for value in fields.repeats { try value.validate() }
     }
-    if f.alarms != base?.fields.alarms {
-      r.alarms = f.alarms.map(ekAlarm)
+    if fields.alarms != base?.fields.alarms {
+      reminder.alarms = fields.alarms.map(ekAlarm)
     }
-    if f.repeats != base?.fields.repeats {
-      for value in f.repeats { try value.validate() }
-      r.recurrenceRules = f.repeats.map(ekRecurrenceRule)
+    if fields.repeats != base?.fields.repeats {
+      for value in fields.repeats { try value.validate() }
+      reminder.recurrenceRules = fields.repeats.map(ekRecurrenceRule)
     }
-    if base == nil || f.title != base?.fields.title { r.title = f.title }
-    if base == nil || f.notes != base?.fields.notes { r.notes = f.notes }
-    if base == nil || f.url != base?.fields.url { r.url = f.url.flatMap(URL.init(string:)) }
-    if base == nil || f.location != base?.fields.location { r.location = f.location }
-    if base == nil || f.priority != base?.fields.priority { r.priority = f.priority }
-    if f.start != base?.fields.start { r.startDateComponents = components(f.start) }
-    if f.due != base?.fields.due { r.dueDateComponents = components(f.due) }
-    if r.isCompleted != f.completed { r.isCompleted = f.completed }
+    if base == nil || fields.title != base?.fields.title { reminder.title = fields.title }
+    if base == nil || fields.notes != base?.fields.notes { reminder.notes = fields.notes }
+    if base == nil || fields.url != base?.fields.url {
+      reminder.url = fields.url.flatMap(URL.init(string:))
+    }
+    if base == nil || fields.location != base?.fields.location {
+      reminder.location = fields.location
+    }
+    if base == nil || fields.priority != base?.fields.priority {
+      reminder.priority = fields.priority
+    }
+    if fields.start != base?.fields.start {
+      reminder.startDateComponents = components(fields.start)
+    }
+    if fields.due != base?.fields.due { reminder.dueDateComponents = components(fields.due) }
+    if reminder.isCompleted != fields.completed { reminder.isCompleted = fields.completed }
   }
 }
 
 // EventKit conversion helpers, split out of the class body.
-private func dateValue(_ c: DateComponents?) -> ReminderDate? {
-  guard let c, let year = c.year, let month = c.month, let day = c.day else { return nil }
+private func dateValue(_ dateComponents: DateComponents?) -> ReminderDate? {
+  guard let dateComponents, let year = dateComponents.year,
+    let month = dateComponents.month, let day = dateComponents.day
+  else { return nil }
   return ReminderDate(
     year: year,
     month: month,
     day: day,
-    hour: c.hour,
-    minute: c.minute,
-    timeZone: c.timeZone?.identifier
+    hour: dateComponents.hour,
+    minute: dateComponents.minute,
+    timeZone: dateComponents.timeZone?.identifier
   )
 }
 private func components(_ value: ReminderDate?) -> DateComponents? {
@@ -206,22 +220,24 @@ private func components(_ value: ReminderDate?) -> DateComponents? {
 private func canonicalDate(_ date: Date) -> Date {
   Date(timeIntervalSince1970: floor(date.timeIntervalSince1970))
 }
-private func snapshot(_ r: EKReminder) -> SharedReminder {
-  var f: ReminderFields = ReminderFields(title: r.title ?? "")
-  f.notes = r.notes
-  f.url = r.url?.absoluteString
-  f.location = r.location
-  f.priority = r.priority
-  f.start = dateValue(r.startDateComponents)
-  f.due = dateValue(r.dueDateComponents)
-  f.completed = r.isCompleted
+private func snapshot(_ reminder: EKReminder) -> SharedReminder {
+  var fields: ReminderFields = ReminderFields(title: reminder.title ?? "")
+  fields.notes = reminder.notes
+  fields.url = reminder.url?.absoluteString
+  fields.location = reminder.location
+  fields.priority = reminder.priority
+  fields.start = dateValue(reminder.startDateComponents)
+  fields.due = dateValue(reminder.dueDateComponents)
+  fields.completed = reminder.isCompleted
   var unsupported: Bool = false
-  f.alarms = (r.alarms ?? []).compactMap { alarmSnapshot($0, unsupported: &unsupported) }
-  f.repeats = (r.recurrenceRules ?? []).map(repeatSnapshot)
+  fields.alarms = (reminder.alarms ?? []).compactMap { alarm in
+    alarmSnapshot(alarm, unsupported: &unsupported)
+  }
+  fields.repeats = (reminder.recurrenceRules ?? []).map(repeatSnapshot)
   return SharedReminder(
-    id: r.calendarItemIdentifier,
-    listID: r.calendar.calendarIdentifier,
-    fields: f,
+    id: reminder.calendarItemIdentifier,
+    listID: reminder.calendar.calendarIdentifier,
+    fields: fields,
     unsupportedAlarms: unsupported
   )
 }
@@ -271,11 +287,11 @@ private func repeatSnapshot(_ rule: EKRecurrenceRule) -> ReminderRepeat {
   )
 }
 private func ekAlarm(from value: ReminderAlarm) -> EKAlarm {
-  let a: EKAlarm
+  let alarm: EKAlarm
   if let absolute = value.absoluteDate {
-    a = EKAlarm(absoluteDate: absolute)
+    alarm = EKAlarm(absoluteDate: absolute)
   } else {
-    a = EKAlarm(relativeOffset: value.relativeOffset ?? 0)
+    alarm = EKAlarm(relativeOffset: value.relativeOffset ?? 0)
   }
   if let lat = value.latitude, let lon = value.longitude {
     let location: EKStructuredLocation = EKStructuredLocation(
@@ -283,10 +299,10 @@ private func ekAlarm(from value: ReminderAlarm) -> EKAlarm {
     )
     location.geoLocation = CLLocation(latitude: lat, longitude: lon)
     location.radius = value.radius ?? 0
-    a.structuredLocation = location
-    a.proximity = value.proximity == "enter" ? .enter : .leave
+    alarm.structuredLocation = location
+    alarm.proximity = value.proximity == "enter" ? .enter : .leave
   }
-  return a
+  return alarm
 }
 private func ekRecurrenceRule(from value: ReminderRepeat) -> EKRecurrenceRule {
   let frequency: EKRecurrenceFrequency = [

@@ -563,9 +563,9 @@ internal enum SectionsWorkerTransport {
     // parent past the deadline; failing to set that refuses the exchange closed.
     let descriptor: Int32 = stdout.fileHandleForReading.fileDescriptor
     let writeDescriptor: Int32 = stdin.fileHandleForWriting.fileDescriptor
-    func makeNonblocking(_ fd: Int32) -> Bool {
-      let flags: Int32 = fcntl(fd, F_GETFL)
-      return flags >= 0 && fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0
+    func makeNonblocking(_ fileDescriptor: Int32) -> Bool {
+      let flags: Int32 = fcntl(fileDescriptor, F_GETFL)
+      return flags >= 0 && fcntl(fileDescriptor, F_SETFL, flags | O_NONBLOCK) == 0
     }
     guard makeNonblocking(descriptor), makeNonblocking(writeDescriptor) else {
       kill(process.processIdentifier, SIGKILL)

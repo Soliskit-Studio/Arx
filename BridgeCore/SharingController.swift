@@ -200,17 +200,18 @@ public final class SharingController {
     }
   }
   private func require(_ id: UUID, list: String, action: Mutation.Action? = nil) throws -> UInt64 {
-    guard running, store.authorized, let c = clients[id], c.info.rights.lists.contains(list),
+    guard running, store.authorized, let client = clients[id],
+      client.info.rights.lists.contains(list),
       try store.lists().contains(where: { $0.id == list })
     else { throw BridgeFailure.denied }
     if let action {
-      guard action == .delete ? c.info.rights.delete : c.info.rights.manage,
+      guard action == .delete ? client.info.rights.delete : client.info.rights.manage,
         try store.lists().contains(where: { $0.id == list && $0.writable })
       else { throw BridgeFailure.denied }
-    } else if !c.info.rights.read {
+    } else if !client.info.rights.read {
       throw BridgeFailure.denied
     }
-    return c.revision
+    return client.revision
   }
 
   private func openCursor(_ value: String?, client: UUID, list: String) throws -> String? {

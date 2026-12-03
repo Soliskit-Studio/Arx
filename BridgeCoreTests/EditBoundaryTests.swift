@@ -15,22 +15,27 @@ private struct EditBoundaryFixture {
 internal struct EditBoundaryTests {
   private func setup() throws -> EditBoundaryFixture {
     let store: FixtureStore = FixtureStore()
-    let c: SharingController = SharingController(store: store)
-    try c.start()
+    let controller: SharingController = SharingController(store: store)
+    try controller.start()
     var rights: ClientRights = ClientRights()
     rights.lists = ["inbox"]
     rights.read = true
     rights.manage = true
-    let state: (token: String, csrf: String) = try c.exchange(
-      c.pairClient(label: "Boundary fixture", rights: rights).1
+    let state: (token: String, csrf: String) = try controller.exchange(
+      controller.pairClient(label: "Boundary fixture", rights: rights).1
     )
-    return EditBoundaryFixture(store: store, controller: c, token: state.token, csrf: state.csrf)
+    return EditBoundaryFixture(
+      store: store,
+      controller: controller,
+      token: state.token,
+      csrf: state.csrf
+    )
   }
   @Test
   internal func changedAdvancedCountsAreRefusedBeforeStore() throws {
     let fixture: EditBoundaryFixture = try setup()
     let store: FixtureStore = fixture.store
-    let c: SharingController = fixture.controller
+    let controller: SharingController = fixture.controller
     let token: String = fixture.token
     let csrf: String = fixture.csrf
     for count in [11, 5_000] {
@@ -43,7 +48,7 @@ internal struct EditBoundaryTests {
           fields.repeats = Array(repeating: .init(frequency: "daily", interval: 1), count: count)
         }
         #expect(throws: WriteFailure(.invalid, outcome: .refused)) {
-          try c.mutate(
+          try controller.mutate(
             token,
             csrf: csrf,
             command: .init(
@@ -57,7 +62,7 @@ internal struct EditBoundaryTests {
         }
         #expect(try store.current("book") == base)
         #expect(throws: WriteFailure(.invalid, outcome: .refused)) {
-          try c.mutate(
+          try controller.mutate(
             token,
             csrf: csrf,
             command: .init(action: .create, listID: "inbox", fields: fields)
@@ -71,7 +76,7 @@ internal struct EditBoundaryTests {
   internal func unchangedLargeNativeArraysArePreservedButChangesAreBounded() throws {
     let fixture: EditBoundaryFixture = try setup()
     let store: FixtureStore = fixture.store
-    let c: SharingController = fixture.controller
+    let controller: SharingController = fixture.controller
     let token: String = fixture.token
     let csrf: String = fixture.csrf
     store.rows["book"]!.fields.alarms = Array(repeating: .init(relativeOffset: -60), count: 11)
@@ -83,7 +88,7 @@ internal struct EditBoundaryTests {
     var fields: ReminderFields = base.fields
     fields.notes = "Only notes changed"
     let saved: SharedReminder = try #require(
-      try c.mutate(
+      try controller.mutate(
         token,
         csrf: csrf,
         command: .init(action: .edit, listID: "inbox", itemID: "book", base: base, fields: fields)
@@ -93,7 +98,7 @@ internal struct EditBoundaryTests {
     fields.alarms = Array(repeating: .init(relativeOffset: -120), count: 10)
     fields.repeats = Array(repeating: .init(frequency: "daily", interval: 1), count: 10)
     let bounded: SharedReminder = try #require(
-      try c.mutate(
+      try controller.mutate(
         token,
         csrf: csrf,
         command: .init(action: .edit, listID: "inbox", itemID: "book", base: saved, fields: fields)
@@ -106,18 +111,18 @@ internal struct EditBoundaryTests {
     for forward in [true, false] {
       let fixture: EditBoundaryFixture = try setup()
       let store: FixtureStore = fixture.store
-      let c: SharingController = fixture.controller
+      let controller: SharingController = fixture.controller
       let token: String = fixture.token
       store.rows.removeAll()
       for index in 0..<105 {
         let id: String = String(format: "row-%03d", index)
         store.rows[id] = SharedReminder(id: id, listID: "inbox", fields: .init(title: id))
       }
-      let first: ReminderPage = try await c.read(token, list: "inbox")
-      let second: ReminderPage = try await c.read(token, list: "inbox", after: first.next)
+      let first: ReminderPage = try await controller.read(token, list: "inbox")
+      let second: ReminderPage = try await controller.read(token, list: "inbox", after: first.next)
       let removed: Range<Int> = forward ? 100..<105 : 0..<100
       for index in removed { store.rows.removeValue(forKey: String(format: "row-%03d", index)) }
-      let recovered: ReminderPage = try await c.read(
+      let recovered: ReminderPage = try await controller.read(
         token,
         list: "inbox",
         after: forward ? first.next : nil,

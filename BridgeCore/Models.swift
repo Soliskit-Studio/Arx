@@ -91,11 +91,11 @@ public struct ReminderDate: Codable, Equatable, Sendable {
       minute.map({ (0...maxMinute).contains($0) }) ?? true,
       timeZone.map({ TimeZone(identifier: $0) != nil }) ?? true
     else { throw BridgeFailure.invalid }
-    var c: Calendar = Calendar(identifier: .gregorian)
-    c.timeZone = TimeZone(secondsFromGMT: 0)!
+    var calendar: Calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
     let parts: DateComponents = DateComponents(year: year, month: month, day: day)
-    guard let date = c.date(from: parts),
-      c.dateComponents([.year, .month, .day], from: date) == parts
+    guard let date = calendar.date(from: parts),
+      calendar.dateComponents([.year, .month, .day], from: date) == parts
     else { throw BridgeFailure.invalid }
   }
 }
@@ -137,11 +137,11 @@ public struct ReminderAlarm: Codable, Equatable, Sendable {
       }
     }
     if geo {
-      guard let lat = latitude, let lon = longitude, let r = radius, let p = proximity,
-        lat.isFinite, lon.isFinite, r.isFinite,
+      guard let lat = latitude, let lon = longitude, let radius = radius, let proximity = proximity,
+        lat.isFinite, lon.isFinite, radius.isFinite,
         (-maxLatitudeDegrees...maxLatitudeDegrees).contains(lat),
         (-maxLongitudeDegrees...maxLongitudeDegrees).contains(lon),
-        (0...maxRadiusMeters).contains(r), ["enter", "leave"].contains(p)
+        (0...maxRadiusMeters).contains(radius), ["enter", "leave"].contains(proximity)
       else { throw BridgeFailure.invalid }
     }
     guard (label?.count ?? 0) <= maxLabelLength else { throw BridgeFailure.invalid }
@@ -245,14 +245,15 @@ public struct ReminderFields: Codable, Equatable, Sendable {
       repeats.count <= maxRepeatRulesPerReminder
     else { throw BridgeFailure.invalid }
     if let url {
-      guard let u = URL(string: url), ["http", "https"].contains(u.scheme?.lowercased() ?? ""),
-        u.host != nil, u.user == nil, u.password == nil
+      guard let urlValue = URL(string: url),
+        ["http", "https"].contains(urlValue.scheme?.lowercased() ?? ""),
+        urlValue.host != nil, urlValue.user == nil, urlValue.password == nil
       else { throw BridgeFailure.invalid }
     }
     try start?.validate()
     try due?.validate()
-    for a in alarms { try a.validate() }
-    for r in repeats { try r.validate() }
+    for alarm in alarms { try alarm.validate() }
+    for rule in repeats { try rule.validate() }
   }
 }
 

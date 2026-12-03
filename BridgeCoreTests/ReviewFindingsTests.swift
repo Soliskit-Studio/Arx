@@ -19,72 +19,83 @@ private final class ReviewClock: @unchecked Sendable {
 internal struct ReviewFindingsTests {
   @Test
   internal func validSecretIsNotBlockedByStrangersWrongGuesses() throws {
-    let c: SharingController = SharingController(store: FixtureStore())
-    try c.start()
-    let (_, secret): (UUID, String) = try c.pairClient(label: "Owner", rights: ClientRights())
-    for _ in 0..<10 { #expect(throws: BridgeFailure.denied) { try c.exchange("wrong") } }
-    #expect(throws: BridgeFailure.rateLimited) { try c.exchange("wrong") }
-    _ = try c.exchange(secret)
+    let controller: SharingController = SharingController(store: FixtureStore())
+    try controller.start()
+    let (_, secret): (UUID, String) = try controller.pairClient(
+      label: "Owner",
+      rights: ClientRights()
+    )
+    for _ in 0..<10 { #expect(throws: BridgeFailure.denied) { try controller.exchange("wrong") } }
+    #expect(throws: BridgeFailure.rateLimited) { try controller.exchange("wrong") }
+    _ = try controller.exchange(secret)
   }
   @Test
   internal func expiredUnusedPairingsDoNotConsumeClientSlots() throws {
     let clock: ReviewClock = ReviewClock()
-    let c: SharingController = SharingController(store: FixtureStore(), clock: clock.now)
-    try c.start()
-    for index in 0..<20 { _ = try c.pairClient(label: "Old \(index)", rights: ClientRights()) }
+    let controller: SharingController = SharingController(store: FixtureStore(), clock: clock.now)
+    try controller.start()
+    for index in 0..<20 {
+      _ = try controller.pairClient(label: "Old \(index)", rights: ClientRights())
+    }
     clock.value.addTimeInterval(121)
-    _ = try c.pairClient(label: "New", rights: ClientRights())
-    #expect(c.clientInfo.map(\.label) == ["New"])
+    _ = try controller.pairClient(label: "New", rights: ClientRights())
+    #expect(controller.clientInfo.map(\.label) == ["New"])
   }
   @Test
   internal func idleExpiredSessionsAreRemovedOnStatusRefresh() throws {
     let clock: ReviewClock = ReviewClock()
-    let c: SharingController = SharingController(store: FixtureStore(), clock: clock.now)
-    try c.start()
+    let controller: SharingController = SharingController(store: FixtureStore(), clock: clock.now)
+    try controller.start()
     var tokens: [String] = []
     for index in 0..<20 {
-      let (_, secret): (UUID, String) = try c.pairClient(
+      let (_, secret): (UUID, String) = try controller.pairClient(
         label: "Old \(index)",
         rights: ClientRights()
       )
-      tokens.append(try c.exchange(secret).token)
+      tokens.append(try controller.exchange(secret).token)
     }
     clock.value.addTimeInterval(1_800)
-    #expect(c.clientInfo.isEmpty)
-    _ = try c.pairClient(label: "New", rights: ClientRights())
+    #expect(controller.clientInfo.isEmpty)
+    _ = try controller.pairClient(label: "New", rights: ClientRights())
     for token in tokens {
-      #expect(throws: BridgeFailure.denied) { try c.sessionState(token) }
+      #expect(throws: BridgeFailure.denied) { try controller.sessionState(token) }
     }
   }
   @Test
   internal func absoluteExpiredActiveSessionIsRemoved() throws {
     let clock: ReviewClock = ReviewClock()
-    let c: SharingController = SharingController(store: FixtureStore(), clock: clock.now)
-    try c.start()
-    let (_, secret): (UUID, String) = try c.pairClient(label: "Active", rights: ClientRights())
-    let token: String = try c.exchange(secret).token
+    let controller: SharingController = SharingController(store: FixtureStore(), clock: clock.now)
+    try controller.start()
+    let (_, secret): (UUID, String) = try controller.pairClient(
+      label: "Active",
+      rights: ClientRights()
+    )
+    let token: String = try controller.exchange(secret).token
     for _ in 0..<86 {
       clock.value.addTimeInterval(1_000)
-      _ = try c.sessionState(token)
+      _ = try controller.sessionState(token)
     }
     clock.value.addTimeInterval(400)
-    #expect(c.clientInfo.isEmpty)
-    #expect(throws: BridgeFailure.denied) { try c.sessionState(token) }
+    #expect(controller.clientInfo.isEmpty)
+    #expect(throws: BridgeFailure.denied) { try controller.sessionState(token) }
   }
   @Test
   internal func validSessionSurvivesExpiredPairingCleanup() throws {
     let clock: ReviewClock = ReviewClock()
-    let c: SharingController = SharingController(store: FixtureStore(), clock: clock.now)
-    try c.start()
-    let (_, secret): (UUID, String) = try c.pairClient(label: "Valid", rights: ClientRights())
-    let token: String = try c.exchange(secret).token
-    _ = try c.pairClient(label: "Unused", rights: ClientRights())
+    let controller: SharingController = SharingController(store: FixtureStore(), clock: clock.now)
+    try controller.start()
+    let (_, secret): (UUID, String) = try controller.pairClient(
+      label: "Valid",
+      rights: ClientRights()
+    )
+    let token: String = try controller.exchange(secret).token
+    _ = try controller.pairClient(label: "Unused", rights: ClientRights())
     clock.value.addTimeInterval(121)
-    #expect(c.clientInfo.map(\.label) == ["Valid"])
-    _ = try c.sessionState(token)
-    _ = try c.pairClient(label: "New", rights: ClientRights())
-    #expect(c.clientInfo.map(\.label) == ["New", "Valid"])
-    _ = try c.sessionState(token)
+    #expect(controller.clientInfo.map(\.label) == ["Valid"])
+    _ = try controller.sessionState(token)
+    _ = try controller.pairClient(label: "New", rights: ClientRights())
+    #expect(controller.clientInfo.map(\.label) == ["New", "Valid"])
+    _ = try controller.sessionState(token)
   }
   @Test
   internal func malformedBodyIsBadRequestWithoutLosingSession() async throws {

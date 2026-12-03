@@ -38,28 +38,33 @@ private struct OutcomeFixture {
 internal struct WriteOutcomeTests {
   private func setup() throws -> OutcomeFixture {
     let store: OutcomeStore = OutcomeStore()
-    let c: SharingController = SharingController(store: store)
-    try c.start()
+    let controller: SharingController = SharingController(store: store)
+    try controller.start()
     var rights: ClientRights = ClientRights()
     rights.lists = ["inbox"]
     rights.read = true
     rights.manage = true
-    let state: (token: String, csrf: String) = try c.exchange(
-      c.pairClient(label: "Outcome fixture", rights: rights).1
+    let state: (token: String, csrf: String) = try controller.exchange(
+      controller.pairClient(label: "Outcome fixture", rights: rights).1
     )
-    return OutcomeFixture(store: store, controller: c, token: state.token, csrf: state.csrf)
+    return OutcomeFixture(
+      store: store,
+      controller: controller,
+      token: state.token,
+      csrf: state.csrf
+    )
   }
   @Test
   internal func provedStoreRefusalsDoNotConsumeUncertainAllowance() throws {
     let fixture: OutcomeFixture = try setup()
     let store: OutcomeStore = fixture.store
-    let c: SharingController = fixture.controller
+    let controller: SharingController = fixture.controller
     let token: String = fixture.token
     let csrf: String = fixture.csrf
     store.mode = "refuse"
     for _ in 0..<600 {
       #expect(throws: WriteFailure(.denied, outcome: .refused)) {
-        try c.mutate(
+        try controller.mutate(
           token,
           csrf: csrf,
           command: .init(action: .create, listID: "inbox", fields: .init(title: "Refused"))
@@ -69,7 +74,7 @@ internal struct WriteOutcomeTests {
     #expect(store.writes == 0)
     store.mode = "normal"
     #expect(
-      try c.mutate(
+      try controller.mutate(
         token,
         csrf: csrf,
         command: .init(action: .create, listID: "inbox", fields: .init(title: "Allowed"))
@@ -79,7 +84,7 @@ internal struct WriteOutcomeTests {
   internal func unknownReplayStaysUnknownAfterPayloadAndRightsChangeAndAtCap() throws {
     let fixture: OutcomeFixture = try setup()
     let store: OutcomeStore = fixture.store
-    let c: SharingController = fixture.controller
+    let controller: SharingController = fixture.controller
     let token: String = fixture.token
     let csrf: String = fixture.csrf
     store.mode = "throw-after-write"
@@ -89,11 +94,11 @@ internal struct WriteOutcomeTests {
       fields: .init(title: "Uncertain")
     )
     #expect(throws: WriteFailure(.denied, outcome: .unknown)) {
-      try c.mutate(token, csrf: csrf, command: command)
+      try controller.mutate(token, csrf: csrf, command: command)
     }
     for _ in 1..<500 {
       #expect(throws: WriteFailure(.denied, outcome: .unknown)) {
-        try c.mutate(
+        try controller.mutate(
           token,
           csrf: csrf,
           command: .init(action: .create, listID: "inbox", fields: .init(title: "Fill cap"))
@@ -101,7 +106,7 @@ internal struct WriteOutcomeTests {
       }
     }
     #expect(throws: WriteFailure(.sessionFull, outcome: .refused)) {
-      try c.mutate(
+      try controller.mutate(
         token,
         csrf: csrf,
         command: .init(action: .create, listID: "inbox", fields: .init(title: "Over cap"))
@@ -111,7 +116,7 @@ internal struct WriteOutcomeTests {
     changed.fields?.title = "Changed retry"
     store.fixture.collections.removeAll()
     #expect(throws: WriteFailure(.ambiguous, outcome: .unknown)) {
-      try c.mutate(token, csrf: csrf, command: changed)
+      try controller.mutate(token, csrf: csrf, command: changed)
     }
     #expect(store.writes == 500)
   }
@@ -119,7 +124,7 @@ internal struct WriteOutcomeTests {
   internal func committedReplayNeverBecomesRefusedOrDisclosesLostAccess() throws {
     let fixture: OutcomeFixture = try setup()
     let store: OutcomeStore = fixture.store
-    let c: SharingController = fixture.controller
+    let controller: SharingController = fixture.controller
     let token: String = fixture.token
     let csrf: String = fixture.csrf
     let command: Mutation = Mutation(
@@ -127,15 +132,16 @@ internal struct WriteOutcomeTests {
       listID: "inbox",
       fields: .init(title: "Private")
     )
-    let item: SharedReminder = try #require(try c.mutate(token, csrf: csrf, command: command))
+    let item: SharedReminder = try #require(
+      try controller.mutate(token, csrf: csrf, command: command))
     var changed: Mutation = command
     changed.fields?.title = "Changed retry"
     #expect(throws: WriteFailure(.conflict, outcome: .committed)) {
-      try c.mutate(token, csrf: csrf, command: changed)
+      try controller.mutate(token, csrf: csrf, command: changed)
     }
     store.fixture.collections.removeAll()
     #expect(throws: WriteFailure(.denied, outcome: .committed)) {
-      try c.mutate(token, csrf: csrf, command: command)
+      try controller.mutate(token, csrf: csrf, command: command)
     }
     #expect(try store.fixture.current(item.id).fields.title == "Private")
     #expect(store.writes == 1)
@@ -144,7 +150,7 @@ internal struct WriteOutcomeTests {
   internal func committedCertaintySurvivesProviderPermissionLossWithoutCachedData() throws {
     let fixture: OutcomeFixture = try setup()
     let store: OutcomeStore = fixture.store
-    let c: SharingController = fixture.controller
+    let controller: SharingController = fixture.controller
     let token: String = fixture.token
     let csrf: String = fixture.csrf
     let command: Mutation = Mutation(
@@ -152,13 +158,13 @@ internal struct WriteOutcomeTests {
       listID: "inbox",
       fields: .init(title: "Private")
     )
-    _ = try c.mutate(token, csrf: csrf, command: command)
+    _ = try controller.mutate(token, csrf: csrf, command: command)
     store.fixture.authorized = false
     #expect(throws: WriteFailure(.denied, outcome: .committed)) {
-      try c.mutate(token, csrf: csrf, command: command)
+      try controller.mutate(token, csrf: csrf, command: command)
     }
-    #expect(!c.running)
-    #expect(c.clientInfo.isEmpty)
+    #expect(!controller.running)
+    #expect(controller.clientInfo.isEmpty)
   }
 
 }
