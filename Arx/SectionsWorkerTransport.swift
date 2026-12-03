@@ -21,7 +21,7 @@ nonisolated private let newlineByte: UInt8 = 0x0A
 nonisolated private let stagePrefixLength: Int = 6  // "stage=".
 nonisolated private let beforeSuffix: Int = 7  // ".before".
 nonisolated private let afterSuffix: Int = 6  // ".after".
-nonisolated internal let nanosecondsPerSecond: UInt64 = 1_000_000_000
+nonisolated internal let workerNanosecondsPerSecond: UInt64 = 1_000_000_000
 nonisolated private let gitRevisionHexLength: Int = 40
 nonisolated private let manifestHexLength: Int = 64
 nonisolated internal let maxInputBytes: Int = 4_096

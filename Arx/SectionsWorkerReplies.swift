@@ -18,7 +18,7 @@ nonisolated internal func sectionsOrdinaryReply(
 ) -> SectionsReply {
   let nonce: String = UUID().uuidString
   let deadline: UInt64 =
-    DispatchTime.now().uptimeNanoseconds + budgetSeconds * nanosecondsPerSecond
+    DispatchTime.now().uptimeNanoseconds + budgetSeconds * workerNanosecondsPerSecond
   var ordinary: SectionsReply = SectionsWorkerTransport.call(
     executable: executable,
     arguments: [],
@@ -44,7 +44,7 @@ nonisolated internal func sectionsVerifiedReply(
 ) -> SectionsReply {
   let nonce: String = UUID().uuidString
   let deadline: UInt64 =
-    DispatchTime.now().uptimeNanoseconds + budgetSeconds * nanosecondsPerSecond
+    DispatchTime.now().uptimeNanoseconds + budgetSeconds * workerNanosecondsPerSecond
   var result: SectionsReply = SectionsReply(
     state: "unknown",
     reason: "helper_identity_unverified"
