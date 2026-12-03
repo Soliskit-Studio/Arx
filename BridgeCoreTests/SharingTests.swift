@@ -10,6 +10,22 @@ import Testing
 
 @testable import BridgeCore
 
+private let editedYear: Int = 2_030
+private let editedMonth: Int = 1
+private let editedStartDay: Int = 1
+private let editedDueDay: Int = 2
+private let editedDueHour: Int = 10
+private let editedDueMinute: Int = 30
+private let editedPriority: Int = 5
+private let editedAlarmOffset: Double = -900
+private let editedLatitude: Double = 37
+private let editedLongitude: Double = -122
+private let editedRadius: Double = 100
+private let editedRepeatInterval: Int = 2
+private let editedRepeatWeekday: Int = 2
+private let editedRepeatWeek: Int = 0
+private let editedRepeatCount: Int = 4
+
 @MainActor
 internal struct SharingTests {
   internal func setup(
@@ -301,89 +317,36 @@ internal struct SharingTests {
     let token: String = fixture.token
     let csrf: String = fixture.csrf
     var item: SharedReminder = try store.current("book")
-    var fields: ReminderFields = item.fields
-    fields.title = "Edited"
-    fields.notes = "Notes"
-    fields.priority = 5
-    fields.location = "Place"
-    fields.url = "https://example.com"
-    fields.start = .init(year: 2_030, month: 1, day: 1)
-    fields.due = .init(
-      year: 2_030,
-      month: 1,
-      day: 2,
-      hour: 10,
-      minute: 30,
-      timeZone: "America/Los_Angeles"
-    )
-    fields.alarms = [
-      .init(relativeOffset: -900),
-      .init(latitude: 37, longitude: -122, radius: 100, proximity: "enter"),
-    ]
-    fields.repeats = [
-      .init(frequency: "weekly", interval: 2, daysOfWeek: [.init(day: 2, week: 0)], count: 4)
-    ]
-    item = try #require(
-      try controller.mutate(
-        token,
-        csrf: csrf,
-        command: .init(
-          action: .edit,
-          listID: item.listID,
-          itemID: item.id,
-          base: item,
-          fields: fields
-        )
-      ))
-    #expect(item.fields == fields)
+    var fields: ReminderFields = editedFields(from: item)
+    item = try verifyEdit(controller, token: token, csrf: csrf, item: item, fields: fields)
     fields.start = nil
     fields.due = nil
     fields.alarms = []
     fields.repeats = []
-    item = try #require(
-      try controller.mutate(
-        token,
-        csrf: csrf,
-        command: .init(
-          action: .edit,
-          listID: item.listID,
-          itemID: item.id,
-          base: item,
-          fields: fields
-        )
-      ))
-    #expect(item.fields == fields)
+    item = try verifyEdit(controller, token: token, csrf: csrf, item: item, fields: fields)
     for action in [Mutation.Action.complete, .reopen] {
-      item = try #require(
-        try controller.mutate(
-          token,
-          csrf: csrf,
-          command: .init(action: action, listID: item.listID, itemID: item.id, base: item)
-        ))
+      item = try applyMutation(
+        controller,
+        token: token,
+        csrf: csrf,
+        command: .init(action: action, listID: item.listID, itemID: item.id, base: item)
+      )
       #expect(item.fields.completed == (action == .complete))
     }
-    item = try #require(
-      try controller.mutate(
-        token,
-        csrf: csrf,
-        command: .init(
-          action: .move,
-          listID: item.listID,
-          itemID: item.id,
-          base: item,
-          destination: "weekend"
-        )
-      ))
-    #expect(item.listID == "weekend")
-    let command: Mutation = Mutation(
-      action: .delete,
-      listID: item.listID,
-      itemID: item.id,
-      base: item,
-      confirmation: item.fields.title
+    item = try applyMutation(
+      controller,
+      token: token,
+      csrf: csrf,
+      command: .init(
+        action: .move,
+        listID: item.listID,
+        itemID: item.id,
+        base: item,
+        destination: "weekend"
+      )
     )
-    #expect(try controller.mutate(token, csrf: csrf, command: command) == nil)
-    #expect(store.rows["book"] == nil)
+    #expect(item.listID == "weekend")
+    try verifyDelete(controller, token: token, csrf: csrf, item: item, store: store)
   }
   @Test
   internal func unchangedUnsupportedRecurrenceIsPreserved() throws {
@@ -610,4 +573,86 @@ internal struct SharingTests {
         != nil)
   }
 
+}
+
+@MainActor
+private func applyMutation(
+  _ controller: SharingController, token: String, csrf: String, command: Mutation
+) throws -> SharedReminder {
+  try #require(try controller.mutate(token, csrf: csrf, command: command))
+}
+
+private func editedFields(from item: SharedReminder) -> ReminderFields {
+  var fields: ReminderFields = item.fields
+  fields.title = "Edited"
+  fields.notes = "Notes"
+  fields.priority = editedPriority
+  fields.location = "Place"
+  fields.url = "https://example.com"
+  fields.start = .init(year: editedYear, month: editedMonth, day: editedStartDay)
+  fields.due = .init(
+    year: editedYear,
+    month: editedMonth,
+    day: editedDueDay,
+    hour: editedDueHour,
+    minute: editedDueMinute,
+    timeZone: "America/Los_Angeles"
+  )
+  fields.alarms = [
+    .init(relativeOffset: editedAlarmOffset),
+    .init(
+      latitude: editedLatitude, longitude: editedLongitude, radius: editedRadius, proximity: "enter"
+    ),
+  ]
+  let editedRepeat: ReminderRepeat = .init(
+    frequency: "weekly",
+    interval: editedRepeatInterval,
+    daysOfWeek: [.init(day: editedRepeatWeekday, week: editedRepeatWeek)],
+    count: editedRepeatCount
+  )
+  fields.repeats = [editedRepeat]
+  return fields
+}
+
+@MainActor
+private func verifyEdit(
+  _ controller: SharingController,
+  token: String,
+  csrf: String,
+  item: SharedReminder,
+  fields: ReminderFields
+) throws -> SharedReminder {
+  let updated: SharedReminder = try applyMutation(
+    controller,
+    token: token,
+    csrf: csrf,
+    command: .init(
+      action: .edit,
+      listID: item.listID,
+      itemID: item.id,
+      base: item,
+      fields: fields
+    )
+  )
+  #expect(updated.fields == fields)
+  return updated
+}
+
+@MainActor
+private func verifyDelete(
+  _ controller: SharingController,
+  token: String,
+  csrf: String,
+  item: SharedReminder,
+  store: FixtureStore
+) throws {
+  let command: Mutation = Mutation(
+    action: .delete,
+    listID: item.listID,
+    itemID: item.id,
+    base: item,
+    confirmation: item.fields.title
+  )
+  #expect(try controller.mutate(token, csrf: csrf, command: command) == nil)
+  #expect(store.rows["book"] == nil)
 }

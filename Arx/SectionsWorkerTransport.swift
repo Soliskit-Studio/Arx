@@ -38,6 +38,31 @@ nonisolated private let openBraceByte: UInt8 = 0x7B  // '{'.
 // The child is the ArxSectionsWorker helper tool embedded in this app bundle.
 // It has no GUI, listener or permission request. Missing inherited access refuses.
 internal enum SectionsWorkerTransport {
+  nonisolated internal struct ChildChannels {
+    internal let process: Process
+    internal let input: Pipe
+    internal let output: Pipe
+  }
+
+  nonisolated internal struct ExchangeOutcome {
+    internal let drained: DrainOutcome
+    internal let split: MarkerSplit
+    internal let caps: (nonMarker: Int, aggregate: Int)
+  }
+
+  nonisolated internal struct ExpectedBindings {
+    internal let nonce: String?
+    internal let revision: String?
+    internal let manifest: String?
+  }
+
+  nonisolated internal struct DrainOutcome: Sendable {
+    internal let output: Data
+    internal let total: Int
+    internal let sawEOF: Bool
+    internal let readFailed: Bool
+  }
+
   nonisolated internal struct MarkerSplit: Sendable {
     internal var stage: String?
     internal var rest: Data
@@ -155,44 +180,8 @@ internal enum SectionsWorkerTransport {
     if rest.count > caps.nonMarker {
       return MarkerSplit(stage: nil, rest: output, overflow: true, malformed: false)
     }
-    // The received lines must form an in-order subsequence of the expected
-    // sequence for OUTER markers: out-of-order, duplicate or unknown-position
-    // outer markers are malformed output, never silently absorbed.
-    var cursor: Int = 0
-    var innerPosition: Int = -1
-    var reminderCycles: Int = 0
-    // Reader markers are loss-tolerant: a lost line must never turn a valid
-    // reply into a rejected one, and a present line never proves a read. A
-    // marker stream cannot tell a duplicate or backward line from the next
-    // reminder's cycle with lost lines, so the grammar takes the minimum-cycle
-    // reading: the first reader line starts a cycle, and any line whose position
-    // does not increase starts another one. The cycle count is bounded by the
-    // worker's own 200-reminder limit. The window closes by OUTER progress: any
-    // matched outer token after sections.read.before (including a lost
-    // sections.read.after's successors, reply.encode) makes later reader lines
-    // malformed. Every decoded identity and reply gate is unchanged.
-    let windowClose: Array<String>.Index = expected.firstIndex(of: "sections.read.before") ?? -1
-    for token in markers {
-      if let position = inner.firstIndex(of: token) {
-        guard cursor - 1 <= windowClose else {
-          return MarkerSplit(stage: nil, rest: output, overflow: false, malformed: true)
-        }
-        if position <= innerPosition || innerPosition < 0 {
-          reminderCycles += 1
-          guard reminderCycles <= sectionsReminderBound else {
-            return MarkerSplit(stage: nil, rest: output, overflow: false, malformed: true)
-          }
-        }
-        innerPosition = position
-        // A reader line proves the stream passed sections.read.before, so no
-        // earlier outer marker may follow it; the window stays open at that bound.
-        cursor = max(cursor, windowClose + 1)
-        continue
-      }
-      guard let hit = expected[cursor...].firstIndex(of: token) else {
-        return MarkerSplit(stage: nil, rest: output, overflow: false, malformed: true)
-      }
-      cursor = hit + 1
+    if markerSequenceMalformed(markers: markers, expected: expected, inner: inner) {
+      return MarkerSplit(stage: nil, rest: output, overflow: false, malformed: true)
     }
     var stage: String?
     if let last = markers.last {
@@ -292,48 +281,23 @@ internal enum SectionsWorkerTransport {
     expectedManifest: String? = nil,
     deadline: UInt64? = nil
   ) -> SectionsReply {
-    var input: [String: String] = fields
-    input["action"] = action
-    if let expectedNonce {
-      guard UUID(uuidString: expectedNonce)?.uuidString == expectedNonce else {
-        return SectionsReply(state: "unknown", reason: "input_unavailable")
-      }
-      input["requestNonce"] = expectedNonce
-    }
-    guard let bytes = try? JSONEncoder().encode(input), bytes.count <= maxInputBytes else {
+    guard let bytes = encodeInput(action: action, fields: fields, expectedNonce: expectedNonce)
+    else {
       return SectionsReply(state: "unknown", reason: "input_unavailable")
     }
-    let process: Process = Process()
-    process.executableURL = executable
-    process.arguments = arguments
-    let stdin: Pipe = Pipe()
-    let stdout: Pipe = Pipe()
-    process.standardInput = stdin
-    process.standardOutput = stdout
-    // No private diagnostic stream is retained or allowed to fill a pipe.
-    process.standardError = FileHandle.nullDevice
+    let child: ChildChannels = makeChildProcess(
+      executable: executable,
+      arguments: arguments
+    )
+    let process: Process = child.process
     // A fast permission refusal may close stdin before this write. Ignore only
     // SIGPIPE for this thread so EPIPE becomes a caught error, not app death.
-    var blocked: sigset_t = sigset_t()
-    var previous: sigset_t = sigset_t()
-    sigemptyset(&blocked)
-    sigaddset(&blocked, SIGPIPE)
-    pthread_sigmask(SIG_BLOCK, &blocked, &previous)
-    defer {
-      var pending: sigset_t = sigset_t()
-      sigpending(&pending)
-      if sigismember(&pending, SIGPIPE) == 1 {
-        var received: Int32 = 0
-        sigwait(&blocked, &received)
-      }
-      pthread_sigmask(SIG_SETMASK, &previous, nil)
-    }
+    let previousMask: sigset_t = blockSIGPIPE()
+    defer { restoreSIGPIPE(previousMask) }
     // One deadline bounds everything that waits on the child: the input write,
     // the run and the output drain. Launch itself is a single spawn call that
     // refuses fast on a missing child. The worker enforces SIGALRM at entry.
-    let until: UInt64 =
-      deadline ?? (DispatchTime.now().uptimeNanoseconds + defaultDeadlineNanoseconds)
-    guard DispatchTime.now().uptimeNanoseconds < until else {
+    guard let until: UInt64 = exchangeDeadline(deadline) else {
       return SectionsReply(state: "unknown", reason: "timeout")
     }
     do {
@@ -344,12 +308,8 @@ internal enum SectionsWorkerTransport {
     }
     // Both pipe ends must be nonblocking so no child behavior can stall the
     // parent past the deadline; failing to set that refuses the exchange closed.
-    let descriptor: Int32 = stdout.fileHandleForReading.fileDescriptor
-    let writeDescriptor: Int32 = stdin.fileHandleForWriting.fileDescriptor
-    func makeNonblocking(_ fileDescriptor: Int32) -> Bool {
-      let flags: Int32 = fcntl(fileDescriptor, F_GETFL)
-      return flags >= 0 && fcntl(fileDescriptor, F_SETFL, flags | O_NONBLOCK) == 0
-    }
+    let descriptor: Int32 = child.output.fileHandleForReading.fileDescriptor
+    let writeDescriptor: Int32 = child.input.fileHandleForWriting.fileDescriptor
     guard makeNonblocking(descriptor), makeNonblocking(writeDescriptor) else {
       kill(process.processIdentifier, SIGKILL)
       process.waitUntilExit()
@@ -357,173 +317,37 @@ internal enum SectionsWorkerTransport {
     }
     // The input write shares the deadline: a child that never reads cannot stall
     // the parent, and a fast refusal closing stdin fails the write with EPIPE.
-    var writeComplete: Bool = false
-    var written: Int = 0
-    while !writeComplete, DispatchTime.now().uptimeNanoseconds < until {
-      let count: Int = bytes.withUnsafeBytes { buffer -> Int in
-        guard let base = buffer.baseAddress else { return 0 }
-        return write(writeDescriptor, base + written, buffer.count - written)
-      }
-      if count > 0 {
-        written += count
-        writeComplete = written == bytes.count
-      } else if count < 0, errno == EAGAIN || errno == EWOULDBLOCK {
-        Thread.sleep(forTimeInterval: pipeRetrySleepSeconds)
-      } else {
-        // EPIPE from a fast refusal, or another write error: the child never got
-        // the full input, so the exchange cannot produce an accepted reply.
-        break
-      }
-    }
-    try? stdin.fileHandleForWriting.close()
+    let writeComplete: Bool = writeInput(bytes, to: writeDescriptor, until: until)
+    try? child.input.fileHandleForWriting.close()
     // Drain stdout while the child runs so a full pipe can never stall it into
     // the deadline; bytes past the aggregate bound are counted and discarded.
     // Each read rechecks the deadline, so even a continuously writing child
     // cannot hold the parent past it.
     let caps: (nonMarker: Int, aggregate: Int) = outputCaps(for: action)
-    var output: Data = Data()
-    var total: Int = 0
-    var sawEOF: Bool = false
-    var readFailed: Bool = false
-    var chunk: [UInt8] = [UInt8](repeating: 0, count: readChunkBytes)
-    drain: while DispatchTime.now().uptimeNanoseconds < until {
-      while DispatchTime.now().uptimeNanoseconds < until {
-        let count: Int = chunk.withUnsafeMutableBytes { read(descriptor, $0.baseAddress, $0.count) }
-        if count > 0 {
-          total += count
-          if output.count < caps.aggregate {
-            output.append(contentsOf: chunk.prefix(min(count, caps.aggregate - output.count)))
-          }
-        } else if count == 0 {
-          sawEOF = true
-          break
-        } else if errno == EAGAIN || errno == EWOULDBLOCK {
-          break
-        } else {
-          readFailed = true
-          break drain
-        }
-      }
-      // The exchange completes only when the output stream has closed AND the
-      // child has finished; a reply already at EOF never makes the parent kill
-      // a child that has simply not been reaped yet.
-      if sawEOF, !process.isRunning { break }
-      // A descendant holding stdout open after the child exits reaches this same
-      // deadline; the parent never blocks on a post-exit read again.
-      Thread.sleep(forTimeInterval: pipeRetrySleepSeconds)
-    }
-    if readFailed {
-      if process.isRunning {
-        kill(process.processIdentifier, SIGKILL)
-        process.waitUntilExit()
-      }
+    let drained: DrainOutcome = drainOutput(
+      from: descriptor,
+      process: process,
+      until: until,
+      caps: caps
+    )
+    if drained.readFailed {
+      killIfRunning(process)
       return SectionsReply(state: "unknown", reason: "read_failed")
     }
     // Marker extraction happens before fate classification so a stopped child
     // can name the bounded interval it reached. Overflow and malformed marker
     // sequences fail closed here, after any needed kill.
-    let split: Self.MarkerSplit = splitMarkers(output, action: action)
-    if split.overflow || total > caps.aggregate {
-      if process.isRunning {
-        kill(process.processIdentifier, SIGKILL)
-        process.waitUntilExit()
-      }
-      return SectionsReply(state: "unknown", reason: "output_too_large")
-    }
-    if split.malformed {
-      if process.isRunning {
-        kill(process.processIdentifier, SIGKILL)
-        process.waitUntilExit()
-      }
-      return SectionsReply(
-        state: "unknown",
-        reason: "output_undecodable",
-        transport: transportSummary(path: "markers", total: total, body: split.rest.count)
+    let split: Self.MarkerSplit = splitMarkers(drained.output, action: action)
+    return classifyOutcome(
+      process: process,
+      writeComplete: writeComplete,
+      output: ExchangeOutcome(drained: drained, split: split, caps: caps),
+      bindings: ExpectedBindings(
+        nonce: expectedNonce,
+        revision: expectedRevision,
+        manifest: expectedManifest
       )
-    }
-    if process.isRunning {
-      kill(process.processIdentifier, SIGKILL)
-      process.waitUntilExit()
-      return SectionsReply(
-        state: "unknown",
-        reason: "timeout",
-        stage: split.stage ?? noMarkerStage
-      )
-    }
-    process.waitUntilExit()
-    if !sawEOF {
-      // The child exited but its output stream never closed before the deadline.
-      return SectionsReply(
-        state: "unknown",
-        reason: "timeout",
-        stage: split.stage ?? noMarkerStage
-      )
-    }
-    if process.terminationReason == .exit, process.terminationStatus == timeoutExitStatus {
-      return SectionsReply(
-        state: "unknown",
-        reason: "timeout",
-        stage: split.stage ?? noMarkerStage
-      )
-    }
-    // Each transport leg names its own fixed stop reason; none of these tokens
-    // carries worker output, only the failed leg and a tiny status number.
-    guard writeComplete else { return SectionsReply(state: "unknown", reason: "write_failed") }
-    guard process.terminationReason == .exit else {
-      return SectionsReply(
-        state: "unknown",
-        reason: "child_signaled_\(process.terminationStatus)",
-        stage: split.stage ?? noMarkerStage
-      )
-    }
-    guard [0, unavailableExitStatus, protocolExitStatus].contains(process.terminationStatus)
-    else {
-      return SectionsReply(
-        state: "unknown",
-        reason: "child_exit_\(process.terminationStatus)",
-        stage: split.stage ?? noMarkerStage
-      )
-    }
-    guard var result = try? JSONDecoder().decode(SectionsReply.self, from: split.rest) else {
-      return SectionsReply(
-        state: "unknown",
-        reason: "output_undecodable",
-        transport: transportSummary(
-          path: "json",
-          total: total,
-          body: split.rest.count,
-          exitStatus: process.terminationStatus,
-          startsWithBrace: split.rest.first == openBraceByte,
-          stage: split.stage
-        )
-      )
-    }
-    // The worker's JSON is untrusted: the interval stage is never accepted from
-    // the stream. A decoded reply always carries no stage; only the parent's
-    // own transport-fate replies attach one, composed from validated markers.
-    result.stage = nil
-    result.transport = nil
-    result.requestBound = nil
-    result.buildBound = nil
-    result.helperFileSHA256 = nil
-    if let expectedNonce {
-      guard result.requestNonce == expectedNonce else {
-        return SectionsReply(state: "unknown", reason: "request_binding_unverified")
-      }
-      result.requestBound = true
-    }
-    if let expectedRevision, let expectedManifest {
-      guard result.sourceRevision == expectedRevision, result.sourceManifest == expectedManifest
-      else {
-        return SectionsReply(state: "unknown", reason: "build_binding_unverified")
-      }
-      result.buildBound = true
-    }
-    result.sourceRevision = nil
-    result.sourceManifest = nil
-    // Never display or trust a worker-supplied binding verdict.
-    result.requestNonce = nil
-    return result
+    )
   }
 }
 
@@ -601,4 +425,315 @@ nonisolated private func sectionsVerifiedReply(
   result.sourceRevision = stamps.revision
   result.sourceManifest = stamps.manifest
   return result
+}
+
+nonisolated private func markerSequenceMalformed(
+  markers: [String], expected: [String], inner: [String]
+) -> Bool {
+  // The received lines must form an in-order subsequence of the expected
+  // sequence for OUTER markers: out-of-order, duplicate or unknown-position
+  // outer markers are malformed output, never silently absorbed.
+  var cursor: Int = 0
+  var innerPosition: Int = -1
+  var reminderCycles: Int = 0
+  // Reader markers are loss-tolerant: a lost line must never turn a valid
+  // reply into a rejected one, and a present line never proves a read. A
+  // marker stream cannot tell a duplicate or backward line from the next
+  // reminder's cycle with lost lines, so the grammar takes the minimum-cycle
+  // reading: the first reader line starts a cycle, and any line whose position
+  // does not increase starts another one. The cycle count is bounded by the
+  // worker's own 200-reminder limit. The window closes by OUTER progress: any
+  // matched outer token after sections.read.before (including a lost
+  // sections.read.after's successors, reply.encode) makes later reader lines
+  // malformed. Every decoded identity and reply gate is unchanged.
+  let windowClose: Array<String>.Index = expected.firstIndex(of: "sections.read.before") ?? -1
+  for token in markers {
+    if let position = inner.firstIndex(of: token) {
+      guard cursor - 1 <= windowClose else {
+        return true
+      }
+      if position <= innerPosition || innerPosition < 0 {
+        reminderCycles += 1
+        guard reminderCycles <= SectionsWorkerTransport.sectionsReminderBound else {
+          return true
+        }
+      }
+      innerPosition = position
+      // A reader line proves the stream passed sections.read.before, so no
+      // earlier outer marker may follow it; the window stays open at that bound.
+      cursor = max(cursor, windowClose + 1)
+      continue
+    }
+    guard let hit = expected[cursor...].firstIndex(of: token) else {
+      return true
+    }
+    cursor = hit + 1
+  }
+  return false
+}
+
+// A fast permission refusal may close stdin before the write. Ignore only
+// SIGPIPE for this thread so EPIPE becomes a caught error, not app death.
+nonisolated private func blockSIGPIPE() -> sigset_t {
+  var blocked: sigset_t = sigset_t()
+  var previous: sigset_t = sigset_t()
+  sigemptyset(&blocked)
+  sigaddset(&blocked, SIGPIPE)
+  pthread_sigmask(SIG_BLOCK, &blocked, &previous)
+  return previous
+}
+
+nonisolated private func restoreSIGPIPE(_ previous: sigset_t) {
+  var previous: sigset_t = previous
+  var pending: sigset_t = sigset_t()
+  sigpending(&pending)
+  if sigismember(&pending, SIGPIPE) == 1 {
+    var received: Int32 = 0
+    var blocked: sigset_t = sigset_t()
+    sigemptyset(&blocked)
+    sigaddset(&blocked, SIGPIPE)
+    sigwait(&blocked, &received)
+  }
+  pthread_sigmask(SIG_SETMASK, &previous, nil)
+}
+
+nonisolated private func makeNonblocking(_ fileDescriptor: Int32) -> Bool {
+  let flags: Int32 = fcntl(fileDescriptor, F_GETFL)
+  return flags >= 0 && fcntl(fileDescriptor, F_SETFL, flags | O_NONBLOCK) == 0
+}
+
+// The input write shares the deadline: a child that never reads cannot stall
+// the parent, and a fast refusal closing stdin fails the write with EPIPE.
+nonisolated private func writeInput(
+  _ bytes: Data,
+  to writeDescriptor: Int32,
+  until: UInt64
+) -> Bool {
+  var writeComplete: Bool = false
+  var written: Int = 0
+  while !writeComplete, DispatchTime.now().uptimeNanoseconds < until {
+    let count: Int = bytes.withUnsafeBytes { buffer -> Int in
+      guard let base = buffer.baseAddress else { return 0 }
+      return write(writeDescriptor, base + written, buffer.count - written)
+    }
+    if count > 0 {
+      written += count
+      writeComplete = written == bytes.count
+    } else if count < 0, errno == EAGAIN || errno == EWOULDBLOCK {
+      Thread.sleep(forTimeInterval: pipeRetrySleepSeconds)
+    } else {
+      // EPIPE from a fast refusal, or another write error: the child never got
+      // the full input, so the exchange cannot produce an accepted reply.
+      break
+    }
+  }
+  return writeComplete
+}
+
+// Drain stdout while the child runs so a full pipe can never stall it into the
+// deadline; bytes past the aggregate bound are counted and discarded.
+nonisolated private func drainOutput(
+  from descriptor: Int32,
+  process: Process,
+  until: UInt64,
+  caps: (nonMarker: Int, aggregate: Int)
+) -> SectionsWorkerTransport.DrainOutcome {
+  var output: Data = Data()
+  var total: Int = 0
+  var sawEOF: Bool = false
+  var readFailed: Bool = false
+  var chunk: [UInt8] = [UInt8](repeating: 0, count: readChunkBytes)
+  drain: while DispatchTime.now().uptimeNanoseconds < until {
+    while DispatchTime.now().uptimeNanoseconds < until {
+      let count: Int = chunk.withUnsafeMutableBytes { read(descriptor, $0.baseAddress, $0.count) }
+      if count > 0 {
+        total += count
+        if output.count < caps.aggregate {
+          output.append(contentsOf: chunk.prefix(min(count, caps.aggregate - output.count)))
+        }
+      } else if count == 0 {
+        sawEOF = true
+        break
+      } else if errno == EAGAIN || errno == EWOULDBLOCK {
+        break
+      } else {
+        readFailed = true
+        break drain
+      }
+    }
+    // The exchange completes only when the output stream has closed AND the
+    // child has finished; a reply already at EOF never makes the parent kill
+    // a child that has simply not been reaped yet.
+    if sawEOF, !process.isRunning { break }
+    // A descendant holding stdout open after the child exits reaches this same
+    // deadline; the parent never blocks on a post-exit read again.
+    Thread.sleep(forTimeInterval: pipeRetrySleepSeconds)
+  }
+  return SectionsWorkerTransport.DrainOutcome(
+    output: output,
+    total: total,
+    sawEOF: sawEOF,
+    readFailed: readFailed
+  )
+}
+
+nonisolated private func encodeInput(
+  action: String,
+  fields: [String: String],
+  expectedNonce: String?
+) -> Data? {
+  var input: [String: String] = fields
+  input["action"] = action
+  if let expectedNonce {
+    guard UUID(uuidString: expectedNonce)?.uuidString == expectedNonce else {
+      return nil
+    }
+    input["requestNonce"] = expectedNonce
+  }
+  guard let bytes = try? JSONEncoder().encode(input), bytes.count <= maxInputBytes else {
+    return nil
+  }
+  return bytes
+}
+
+nonisolated private func makeChildProcess(
+  executable: URL,
+  arguments: [String]
+) -> SectionsWorkerTransport.ChildChannels {
+  let process: Process = Process()
+  process.executableURL = executable
+  process.arguments = arguments
+  let stdin: Pipe = Pipe()
+  let stdout: Pipe = Pipe()
+  process.standardInput = stdin
+  process.standardOutput = stdout
+  // No private diagnostic stream is retained or allowed to fill a pipe.
+  process.standardError = FileHandle.nullDevice
+  return SectionsWorkerTransport.ChildChannels(process: process, input: stdin, output: stdout)
+}
+
+nonisolated private func classifyOutcome(
+  process: Process,
+  writeComplete: Bool,
+  output: SectionsWorkerTransport.ExchangeOutcome,
+  bindings: SectionsWorkerTransport.ExpectedBindings
+) -> SectionsReply {
+  if output.split.overflow || output.drained.total > output.caps.aggregate {
+    killIfRunning(process)
+    return SectionsReply(state: "unknown", reason: "output_too_large")
+  }
+  if output.split.malformed {
+    killIfRunning(process)
+    return SectionsReply(
+      state: "unknown",
+      reason: "output_undecodable",
+      transport: SectionsWorkerTransport.transportSummary(
+        path: "markers",
+        total: output.drained.total,
+        body: output.split.rest.count
+      )
+    )
+  }
+  if process.isRunning {
+    killIfRunning(process)
+    return timeoutReply(stage: output.split.stage)
+  }
+  process.waitUntilExit()
+  if !output.drained.sawEOF {
+    // The child exited but its output stream never closed before the deadline.
+    return timeoutReply(stage: output.split.stage)
+  }
+  if process.terminationReason == .exit, process.terminationStatus == timeoutExitStatus {
+    return timeoutReply(stage: output.split.stage)
+  }
+  // Each transport leg names its own fixed stop reason; none of these tokens
+  // carries worker output, only the failed leg and a tiny status number.
+  guard writeComplete else { return SectionsReply(state: "unknown", reason: "write_failed") }
+  guard process.terminationReason == .exit else {
+    return SectionsReply(
+      state: "unknown",
+      reason: "child_signaled_\(process.terminationStatus)",
+      stage: output.split.stage ?? SectionsWorkerTransport.noMarkerStage
+    )
+  }
+  guard [0, unavailableExitStatus, protocolExitStatus].contains(process.terminationStatus)
+  else {
+    return SectionsReply(
+      state: "unknown",
+      reason: "child_exit_\(process.terminationStatus)",
+      stage: output.split.stage ?? SectionsWorkerTransport.noMarkerStage
+    )
+  }
+  return decodeOutcome(process: process, output: output, bindings: bindings)
+}
+
+nonisolated private func decodeOutcome(
+  process: Process,
+  output: SectionsWorkerTransport.ExchangeOutcome,
+  bindings: SectionsWorkerTransport.ExpectedBindings
+) -> SectionsReply {
+  guard var result = try? JSONDecoder().decode(SectionsReply.self, from: output.split.rest) else {
+    return SectionsReply(
+      state: "unknown",
+      reason: "output_undecodable",
+      transport: SectionsWorkerTransport.transportSummary(
+        path: "json",
+        total: output.drained.total,
+        body: output.split.rest.count,
+        exitStatus: process.terminationStatus,
+        startsWithBrace: output.split.rest.first == openBraceByte,
+        stage: output.split.stage
+      )
+    )
+  }
+  // The worker's JSON is untrusted: the interval stage is never accepted from
+  // the stream. A decoded reply always carries no stage; only the parent's
+  // own transport-fate replies attach one, composed from validated markers.
+  result.stage = nil
+  result.transport = nil
+  result.requestBound = nil
+  result.buildBound = nil
+  result.helperFileSHA256 = nil
+  if let nonce = bindings.nonce {
+    guard result.requestNonce == nonce else {
+      return SectionsReply(state: "unknown", reason: "request_binding_unverified")
+    }
+    result.requestBound = true
+  }
+  if let revision = bindings.revision, let manifest = bindings.manifest {
+    guard result.sourceRevision == revision, result.sourceManifest == manifest
+    else {
+      return SectionsReply(state: "unknown", reason: "build_binding_unverified")
+    }
+    result.buildBound = true
+  }
+  result.sourceRevision = nil
+  result.sourceManifest = nil
+  // Never display or trust a worker-supplied binding verdict.
+  result.requestNonce = nil
+  return result
+}
+
+nonisolated private func exchangeDeadline(_ deadline: UInt64?) -> UInt64? {
+  let until: UInt64 =
+    deadline ?? (DispatchTime.now().uptimeNanoseconds + defaultDeadlineNanoseconds)
+  guard DispatchTime.now().uptimeNanoseconds < until else {
+    return nil
+  }
+  return until
+}
+
+nonisolated private func killIfRunning(_ process: Process) {
+  if process.isRunning {
+    kill(process.processIdentifier, SIGKILL)
+    process.waitUntilExit()
+  }
+}
+
+nonisolated private func timeoutReply(stage: String?) -> SectionsReply {
+  SectionsReply(
+    state: "unknown",
+    reason: "timeout",
+    stage: stage ?? SectionsWorkerTransport.noMarkerStage
+  )
 }

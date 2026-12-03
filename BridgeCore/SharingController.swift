@@ -299,6 +299,94 @@ public final class SharingController {
       )
     )
   }
+  private func validateCommandFields(_ command: Mutation) throws {
+    if let fields = command.fields {
+      var basic: ReminderFields = fields
+      basic.alarms = []
+      basic.repeats = []
+      try basic.validate()
+      if fields.alarms != command.base?.fields.alarms {
+        guard fields.alarms.count <= maxAlarmsPerReminder else { throw BridgeFailure.invalid }
+        for alarm in fields.alarms { try alarm.validate() }
+      }
+      if fields.repeats != command.base?.fields.repeats {
+        guard fields.repeats.count <= maxRepeatRules else { throw BridgeFailure.invalid }
+        for rule in fields.repeats { try rule.validate() }
+      }
+    }
+  }
+  private func verifiedCurrent(
+    _ command: Mutation
+  ) throws -> (base: SharedReminder, current: SharedReminder) {
+    guard let itemID = command.itemID, let base = command.base,
+      base.id == itemID, base.listID == command.listID
+    else { throw BridgeFailure.denied }
+    let current: SharedReminder
+    do { current = try store.current(itemID) } catch { throw BridgeFailure.denied }
+    guard current.listID == command.listID else { throw BridgeFailure.denied }
+    guard current == base else { throw BridgeFailure.conflict }
+    return (base, current)
+  }
+  private func applyMutation(
+    _ command: Mutation,
+    id: UUID,
+    outcome: inout WriteOutcome
+  ) throws -> SharedReminder? {
+    var result: SharedReminder?
+    // Mark before entering store: a throwing save may already have committed.
+    do {
+      if command.action == .create {
+        guard let fields = command.fields, command.itemID == nil, command.base == nil else {
+          throw BridgeFailure.invalid
+        }
+        outcome = .unknown
+        clients[id]?.uncertain.insert(command.operationID)
+        result = try store.create(in: command.listID, fields: fields)
+      } else {
+        let verified: (base: SharedReminder, current: SharedReminder) = try verifiedCurrent(command)
+        var current: SharedReminder = verified.current
+        let base: SharedReminder = verified.base
+        switch command.action {
+        case .create:
+          throw BridgeFailure.invalid
+
+        case .edit:
+          guard let fields = command.fields, fields.completed == current.fields.completed else {
+            throw BridgeFailure.invalid
+          }
+          current.fields = fields
+          outcome = .unknown
+          clients[id]?.uncertain.insert(command.operationID)
+          result = try store.save(current, replacing: base)
+
+        case .move:
+          guard let destination = command.destination else { throw BridgeFailure.invalid }
+          _ = try require(id, list: destination, action: .move)
+          current.listID = destination
+          outcome = .unknown
+          clients[id]?.uncertain.insert(command.operationID)
+          result = try store.save(current, replacing: base)
+
+        case .complete, .reopen:
+          current.fields.completed = command.action == .complete
+          outcome = .unknown
+          clients[id]?.uncertain.insert(command.operationID)
+          result = try store.save(current, replacing: base)
+
+        case .delete:
+          guard command.confirmation == current.fields.title else { throw BridgeFailure.invalid }
+          outcome = .unknown
+          clients[id]?.uncertain.insert(command.operationID)
+          try store.remove(current)
+          result = nil
+        }
+      }
+    } catch let refusal as PrecommitRefusal {
+      clients[id]?.uncertain.remove(command.operationID)
+      throw WriteFailure(refusal.failure, outcome: .refused)
+    }
+    return result
+  }
   public func mutate(_ token: String, csrf: String, command: Mutation) throws -> SharedReminder? {
     var outcome: WriteOutcome = WriteOutcome.unknown
     do {
@@ -335,77 +423,8 @@ public final class SharingController {
       guard recordedOps < maxRecordedOps else {
         throw BridgeFailure.sessionFull
       }
-      if let fields = command.fields {
-        var basic: ReminderFields = fields
-        basic.alarms = []
-        basic.repeats = []
-        try basic.validate()
-        if fields.alarms != command.base?.fields.alarms {
-          guard fields.alarms.count <= maxAlarmsPerReminder else { throw BridgeFailure.invalid }
-          for alarm in fields.alarms { try alarm.validate() }
-        }
-        if fields.repeats != command.base?.fields.repeats {
-          guard fields.repeats.count <= maxRepeatRules else { throw BridgeFailure.invalid }
-          for rule in fields.repeats { try rule.validate() }
-        }
-      }
-      let result: SharedReminder?
-      // Mark before entering store: a throwing save may already have committed.
-      do {
-        if command.action == .create {
-          guard let fields = command.fields, command.itemID == nil, command.base == nil else {
-            throw BridgeFailure.invalid
-          }
-          outcome = .unknown
-          clients[id]?.uncertain.insert(command.operationID)
-          result = try store.create(in: command.listID, fields: fields)
-        } else {
-          guard let itemID = command.itemID, let base = command.base,
-            base.id == itemID, base.listID == command.listID
-          else { throw BridgeFailure.denied }
-          var current: SharedReminder
-          do { current = try store.current(itemID) } catch { throw BridgeFailure.denied }
-          guard current.listID == command.listID else { throw BridgeFailure.denied }
-          guard current == base else { throw BridgeFailure.conflict }
-          switch command.action {
-          case .create:
-            throw BridgeFailure.invalid
-
-          case .edit:
-            guard let fields = command.fields, fields.completed == current.fields.completed else {
-              throw BridgeFailure.invalid
-            }
-            current.fields = fields
-            outcome = .unknown
-            clients[id]?.uncertain.insert(command.operationID)
-            result = try store.save(current, replacing: base)
-
-          case .move:
-            guard let destination = command.destination else { throw BridgeFailure.invalid }
-            _ = try require(id, list: destination, action: .move)
-            current.listID = destination
-            outcome = .unknown
-            clients[id]?.uncertain.insert(command.operationID)
-            result = try store.save(current, replacing: base)
-
-          case .complete, .reopen:
-            current.fields.completed = command.action == .complete
-            outcome = .unknown
-            clients[id]?.uncertain.insert(command.operationID)
-            result = try store.save(current, replacing: base)
-
-          case .delete:
-            guard command.confirmation == current.fields.title else { throw BridgeFailure.invalid }
-            outcome = .unknown
-            clients[id]?.uncertain.insert(command.operationID)
-            try store.remove(current)
-            result = nil
-          }
-        }
-      } catch let refusal as PrecommitRefusal {
-        clients[id]?.uncertain.remove(command.operationID)
-        throw WriteFailure(refusal.failure, outcome: .refused)
-      }
+      try validateCommandFields(command)
+      let result: SharedReminder? = try applyMutation(command, id: id, outcome: &outcome)
       clients[id]?.operations[command.operationID] = (encoded, result)
       clients[id]?.uncertain.remove(command.operationID)
       return result

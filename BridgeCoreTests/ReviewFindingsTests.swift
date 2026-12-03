@@ -116,32 +116,7 @@ internal struct ReviewFindingsTests {
         headers[.cookie] = "__Host-arx=\(state.token)"
         let csrfTokenName: HTTPField.Name = try #require(HTTPField.Name("X-CSRF-Token"))
         headers[csrfTokenName] = state.csrf
-        let base: SharedReminder = try await MainActor.run { try sharing.store.current("book") }
-        var stale: SharedReminder = base
-        stale.fields.title = "Stale fixture snapshot"
-        let conflictCommand: Mutation = Mutation(
-          action: .edit,
-          listID: "inbox",
-          itemID: base.id,
-          base: stale,
-          fields: base.fields
-        )
-        let conflict: TestClient.Response = try await connection.execute(
-          .init(
-            "/api/mutate",
-            method: .post,
-            authority: "bridge.example.com",
-            headers: headers,
-            body: .init(bytes: try JSONEncoder().encode(conflictCommand))
-          )
-        )
-        #expect(conflict.status == .conflict)
-        let payload: [String: String] = try JSONDecoder().decode(
-          [String: String].self,
-          from: Data(try #require(conflict.body).readableBytesView)
-        )
-        #expect(payload["writeOutcome"] == "refused")
-        #expect(payload["code"] == "conflict")
+        try await verifyConflictPayload(connection: connection, headers: headers, sharing: sharing)
         let bad: TestClient.Response = try await connection.execute(
           .init(
             "/api/read",
@@ -162,42 +137,81 @@ internal struct ReviewFindingsTests {
           )
         )
         #expect(session.status == .ok)
-        let replayCommand: Mutation = Mutation(
-          action: .create,
-          listID: "inbox",
-          fields: .init(title: "Private replay")
+        try await verifyReplayAfterAuthLoss(
+          connection: connection, headers: headers, sharing: sharing
         )
-        let replayData: Data = try JSONEncoder().encode(replayCommand)
-        let saved: TestClient.Response = try await connection.execute(
-          .init(
-            "/api/mutate",
-            method: .post,
-            authority: "bridge.example.com",
-            headers: headers,
-            body: .init(bytes: replayData)
-          )
-        )
-        #expect(saved.status == .ok)
-        await MainActor.run { (sharing.store as! FixtureStore).authorized = false }
-        let replay: TestClient.Response = try await connection.execute(
-          .init(
-            "/api/mutate",
-            method: .post,
-            authority: "bridge.example.com",
-            headers: headers,
-            body: .init(bytes: replayData)
-          )
-        )
-        #expect(replay.status == .forbidden)
-        let replayPayload: [String: String] = try JSONDecoder().decode(
-          [String: String].self,
-          from: Data(try #require(replay.body).readableBytesView)
-        )
-        #expect(replayPayload["writeOutcome"] == "committed")
-        #expect(!replayPayload.values.contains { $0.contains("Private replay") })
 
       }
     }
     sharing.stop()
   }
+}
+
+private func verifyConflictPayload(
+  connection: TestClient, headers: HTTPFields, sharing: SharingController
+) async throws {
+  let base: SharedReminder = try await MainActor.run { try sharing.store.current("book") }
+  var stale: SharedReminder = base
+  stale.fields.title = "Stale fixture snapshot"
+  let conflictCommand: Mutation = Mutation(
+    action: .edit,
+    listID: "inbox",
+    itemID: base.id,
+    base: stale,
+    fields: base.fields
+  )
+  let conflict: TestClient.Response = try await connection.execute(
+    .init(
+      "/api/mutate",
+      method: .post,
+      authority: "bridge.example.com",
+      headers: headers,
+      body: .init(bytes: try JSONEncoder().encode(conflictCommand))
+    )
+  )
+  #expect(conflict.status == .conflict)
+  let payload: [String: String] = try JSONDecoder().decode(
+    [String: String].self,
+    from: Data(try #require(conflict.body).readableBytesView)
+  )
+  #expect(payload["writeOutcome"] == "refused")
+  #expect(payload["code"] == "conflict")
+}
+
+private func verifyReplayAfterAuthLoss(
+  connection: TestClient, headers: HTTPFields, sharing: SharingController
+) async throws {
+  let replayCommand: Mutation = Mutation(
+    action: .create,
+    listID: "inbox",
+    fields: .init(title: "Private replay")
+  )
+  let replayData: Data = try JSONEncoder().encode(replayCommand)
+  let saved: TestClient.Response = try await connection.execute(
+    .init(
+      "/api/mutate",
+      method: .post,
+      authority: "bridge.example.com",
+      headers: headers,
+      body: .init(bytes: replayData)
+    )
+  )
+  #expect(saved.status == .ok)
+  await MainActor.run { (sharing.store as! FixtureStore).authorized = false }
+  let replay: TestClient.Response = try await connection.execute(
+    .init(
+      "/api/mutate",
+      method: .post,
+      authority: "bridge.example.com",
+      headers: headers,
+      body: .init(bytes: replayData)
+    )
+  )
+  #expect(replay.status == .forbidden)
+  let replayPayload: [String: String] = try JSONDecoder().decode(
+    [String: String].self,
+    from: Data(try #require(replay.body).readableBytesView)
+  )
+  #expect(replayPayload["writeOutcome"] == "committed")
+  #expect(!replayPayload.values.contains { $0.contains("Private replay") })
 }

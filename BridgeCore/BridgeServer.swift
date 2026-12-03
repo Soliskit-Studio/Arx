@@ -60,7 +60,7 @@ public struct BridgeServer: Sendable {
       } catch {
         result = try server.failureResponse(error)
       }
-      for field in try server.securityHeaders() { result.headers[field.name] = field.value }
+      for field in try securityHeaders() { result.headers[field.name] = field.value }
       return result
     }
   }
@@ -116,62 +116,9 @@ public struct BridgeServer: Sendable {
         return try response(.ok, data: data, contentType: contentType)
       }
       if path == "/api/pair" {
-        let pair: PairRequest = try await decode(request)
-        let state: (token: String, csrf: String) = try await sharing.exchange(pair.secret)
-        var result: Response = try json(
-          SessionResponse(
-            rights: try await sharing.sessionState(state.token).rights,
-            csrf: state.csrf
-          )
-        )
-        result.headers[.setCookie] =
-          "__Host-arx=\(state.token); Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=86400"
-        return result
+        return try await handlePair(request)
       }
-      let cookies: [String] =
-        header("Cookie", request)?.split(separator: ";").map {
-          $0.trimmingCharacters(in: .whitespaces)
-        } ?? []
-      let matching: [String] = cookies.filter { $0.hasPrefix("__Host-arx=") }
-      guard matching.count == 1 else { throw BridgeFailure.denied }
-      let token: String = String(matching[0].dropFirst("__Host-arx=".count))
-      if path == "/api/session" {
-        let state: (rights: ClientRights, csrf: String) = try await sharing.sessionState(token)
-        return try json(SessionResponse(rights: state.rights, csrf: state.csrf))
-      }
-      if path == "/api/lists" { return try json(try await sharing.sharedLists(token)) }
-      // Read is POST so list identifiers don't enter access-log URLs/history.
-      if path == "/api/read" {
-        guard header("X-CSRF-Token", request) == (try await sharing.sessionState(token)).csrf else {
-          throw BridgeFailure.denied
-        }
-        let input: ReadRequest = try await decode(request)
-        return try json(
-          try await sharing.read(
-            token,
-            list: input.listID,
-            after: input.after,
-            before: input.before
-          )
-        )
-      }
-      if path == "/api/mutate" {
-        try await sharing.authorizeMutationEnvelope(
-          token,
-          csrf: header("X-CSRF-Token", request) ?? ""
-        )
-        let command: Mutation = try await decode(request, limit: maxMutationBodyBytes)
-        return try json(
-          WriteResponse(
-            reminder: try await sharing.mutate(
-              token,
-              csrf: header("X-CSRF-Token", request) ?? "",
-              command: command
-            )
-          )
-        )
-      }
-      throw BridgeFailure.denied
+      return try await handleAuthorized(request, path: path)
     } catch { return try failureResponse(error) }
   }
   private func validateEnvelope(_ request: Request) throws {
@@ -243,48 +190,111 @@ public struct BridgeServer: Sendable {
     }
     return try response(.internalServerError, data: Data())
   }
-  private func decode<T: Decodable>(_ request: Request, limit: Int = 65_536) async throws -> T {
-    let body: ByteBuffer
-    do {
-      body = try await request.body.collect(upTo: limit)
-    } catch {
-      if let error = error as? any HTTPResponseError, error.status == .contentTooLarge {
-        throw BridgeFailure.tooLarge
+  private func handlePair(_ request: Request) async throws -> Response {
+    let pair: PairRequest = try await decode(request)
+    let state: (token: String, csrf: String) = try await sharing.exchange(pair.secret)
+    var result: Response = try json(
+      SessionResponse(
+        rights: try await sharing.sessionState(state.token).rights,
+        csrf: state.csrf
+      )
+    )
+    result.headers[.setCookie] =
+      "__Host-arx=\(state.token); Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=86400"
+    return result
+  }
+  private func sessionToken(_ request: Request) throws -> String {
+    let cookies: [String] =
+      header("Cookie", request)?.split(separator: ";").map {
+        $0.trimmingCharacters(in: .whitespaces)
+      } ?? []
+    let matching: [String] = cookies.filter { $0.hasPrefix("__Host-arx=") }
+    guard matching.count == 1 else { throw BridgeFailure.denied }
+    return String(matching[0].dropFirst("__Host-arx=".count))
+  }
+  private func handleAuthorized(_ request: Request, path: String) async throws -> Response {
+    let token: String = try sessionToken(request)
+    if path == "/api/session" {
+      let state: (rights: ClientRights, csrf: String) = try await sharing.sessionState(token)
+      return try json(SessionResponse(rights: state.rights, csrf: state.csrf))
+    }
+    if path == "/api/lists" { return try json(try await sharing.sharedLists(token)) }
+    // Read is POST so list identifiers don't enter access-log URLs/history.
+    if path == "/api/read" {
+      guard header("X-CSRF-Token", request) == (try await sharing.sessionState(token)).csrf else {
+        throw BridgeFailure.denied
       }
-      throw error
+      let input: ReadRequest = try await decode(request)
+      return try json(
+        try await sharing.read(
+          token,
+          list: input.listID,
+          after: input.after,
+          before: input.before
+        )
+      )
     }
-    let decoder: JSONDecoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .iso8601
-    // A body that does not parse is a bad request, not a lost session.
-    do { return try decoder.decode(T.self, from: Data(body.readableBytesView)) } catch {
-      throw BridgeFailure.invalid
+    if path == "/api/mutate" {
+      try await sharing.authorizeMutationEnvelope(
+        token,
+        csrf: header("X-CSRF-Token", request) ?? ""
+      )
+      let command: Mutation = try await decode(request, limit: maxMutationBodyBytes)
+      return try json(
+        WriteResponse(
+          reminder: try await sharing.mutate(
+            token,
+            csrf: header("X-CSRF-Token", request) ?? "",
+            command: command
+          )
+        )
+      )
     }
+    throw BridgeFailure.denied
   }
-  private func json<T: Encodable>(
-    _ value: T, status: HTTPResponse.Status = .ok
-  ) throws -> Response {
-    let encoder: JSONEncoder = JSONEncoder()
-    encoder.dateEncodingStrategy = .iso8601
-    return try response(status, data: try encoder.encode(value))
+}
+
+private func decode<T: Decodable>(_ request: Request, limit: Int = 65_536) async throws -> T {
+  let body: ByteBuffer
+  do {
+    body = try await request.body.collect(upTo: limit)
+  } catch {
+    if let error = error as? any HTTPResponseError, error.status == .contentTooLarge {
+      throw BridgeFailure.tooLarge
+    }
+    throw error
   }
-  private func response(
-    _ status: HTTPResponse.Status, data: Data, contentType: String = "application/json"
-  ) throws -> Response {
-    var fields: HTTPFields = try securityHeaders()
-    fields[.contentType] = contentType
-    return Response(status: status, headers: fields, body: .init(byteBuffer: .init(bytes: data)))
+  let decoder: JSONDecoder = JSONDecoder()
+  decoder.dateDecodingStrategy = .iso8601
+  // A body that does not parse is a bad request, not a lost session.
+  do { return try decoder.decode(T.self, from: Data(body.readableBytesView)) } catch {
+    throw BridgeFailure.invalid
   }
-  private func securityHeaders() throws -> HTTPFields {
-    var fields: HTTPFields = HTTPFields()
-    fields[.cacheControl] = "no-store"
-    fields[.xContentTypeOptions] = "nosniff"
-    fields[.contentSecurityPolicy] =
-      "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
-    guard let referrerPolicy = HTTPField.Name("Referrer-Policy"),
-      let frameOptions = HTTPField.Name("X-Frame-Options")
-    else { throw BridgeFailure.unavailable }
-    fields[referrerPolicy] = "no-referrer"
-    fields[frameOptions] = "DENY"
-    return fields
-  }
+}
+private func json<T: Encodable>(
+  _ value: T, status: HTTPResponse.Status = .ok
+) throws -> Response {
+  let encoder: JSONEncoder = JSONEncoder()
+  encoder.dateEncodingStrategy = .iso8601
+  return try response(status, data: try encoder.encode(value))
+}
+private func response(
+  _ status: HTTPResponse.Status, data: Data, contentType: String = "application/json"
+) throws -> Response {
+  var fields: HTTPFields = try securityHeaders()
+  fields[.contentType] = contentType
+  return Response(status: status, headers: fields, body: .init(byteBuffer: .init(bytes: data)))
+}
+private func securityHeaders() throws -> HTTPFields {
+  var fields: HTTPFields = HTTPFields()
+  fields[.cacheControl] = "no-store"
+  fields[.xContentTypeOptions] = "nosniff"
+  fields[.contentSecurityPolicy] =
+    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+  guard let referrerPolicy = HTTPField.Name("Referrer-Policy"),
+    let frameOptions = HTTPField.Name("X-Frame-Options")
+  else { throw BridgeFailure.unavailable }
+  fields[referrerPolicy] = "no-referrer"
+  fields[frameOptions] = "DENY"
+  return fields
 }
