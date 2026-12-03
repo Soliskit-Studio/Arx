@@ -44,12 +44,26 @@ public final class SharingController {
     internal var uncertain: Set<UUID> = []
   }
 
+  private struct Cursor: Codable {
+    var client: UUID
+    var list: String
+    var boundary: String
+  }
+
   public let store: any ReminderStore
   public private(set) var running: Bool = false
   private var clients: [UUID: Client] = [:]
   private var failedPairings: [Date] = []
   private let clock: @Sendable () -> Date
   private let credentialDigest: (String) -> String
+
+  public var clientInfo: [ClientInfo] {
+    prune()
+    return clients.values.map(\.info).sorted { $0.label < $1.label }
+  }
+
+  private var activeReads: Set<UUID> = []
+  private let cursorKey: SymmetricKey = SymmetricKey(size: .bits256)
 
   public convenience init(
     store: any ReminderStore, clock: @escaping @Sendable () -> Date = { Date() }
@@ -66,9 +80,14 @@ public final class SharingController {
     self.credentialDigest = credentialDigest
   }
 
-  public var clientInfo: [ClientInfo] {
-    prune()
-    return clients.values.map(\.info).sorted { $0.label < $1.label }
+  private static func secret(bytes: Int) -> String {
+    var random: SystemRandomNumberGenerator = SystemRandomNumberGenerator()
+    return (0..<bytes).map { _ in
+      String(format: "%02x", UInt8.random(in: .min ... .max, using: &random))
+    }.joined()
+  }
+  internal static func digest(_ value: String) -> String {
+    SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
   }
 
   public func start() throws {
@@ -194,14 +213,6 @@ public final class SharingController {
     return c.revision
   }
 
-  private var activeReads: Set<UUID> = []
-  private let cursorKey: SymmetricKey = SymmetricKey(size: .bits256)
-
-  private struct Cursor: Codable {
-    var client: UUID
-    var list: String
-    var boundary: String
-  }
   private func openCursor(_ value: String?, client: UUID, list: String) throws -> String? {
     guard let value else { return nil }
     guard value.utf8.count <= maxCursorBytes, let data = Data(base64Encoded: value) else {
@@ -397,15 +408,6 @@ public final class SharingController {
     } catch {
       throw WriteFailure(error as? BridgeFailure ?? .ambiguous, outcome: outcome)
     }
-  }
-  private static func secret(bytes: Int) -> String {
-    var random: SystemRandomNumberGenerator = SystemRandomNumberGenerator()
-    return (0..<bytes).map { _ in
-      String(format: "%02x", UInt8.random(in: .min ... .max, using: &random))
-    }.joined()
-  }
-  internal static func digest(_ value: String) -> String {
-    SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
   }
 }
 

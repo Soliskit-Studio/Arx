@@ -46,6 +46,47 @@ private let webContentTypes: [String: String] = [
 ]
 
 public struct BridgeServer: Sendable {
+  private struct PairRequest: Decodable { var secret: String }
+  private struct ReadRequest: Decodable {
+    var listID: String
+    var after: String?
+    var before: String?
+  }
+  private struct SessionResponse: Encodable {
+    var rights: ClientRights
+    var csrf: String
+  }
+  private struct ErrorResponse: Encodable {
+    var error: String
+    var code: String
+    var writeOutcome: WriteOutcome
+  }
+  private struct WriteResponse: Encodable { var reminder: SharedReminder? }
+
+  private struct EnvelopeMiddleware: RouterMiddleware {
+    typealias Context = BasicRequestContext
+
+    let server: BridgeServer
+
+    func handle(
+      _ request: Request,
+      context: Context,
+      next: (Request, Context) async throws -> Response
+    ) async throws -> Response {
+      var result: Response
+      do {
+        try server.validateEnvelope(request)
+        result = try await next(request, context)
+      } catch let error as any HTTPResponseError {
+        result = try error.response(from: request, context: context)
+      } catch {
+        result = server.failureResponse(error)
+      }
+      for field in server.securityHeaders() { result.headers[field.name] = field.value }
+      return result
+    }
+  }
+
   internal let sharing: SharingController
   public let configuration: BridgeConfiguration
 
@@ -80,22 +121,7 @@ public struct BridgeServer: Sendable {
   public func run(onRunning: @escaping @Sendable () async -> Void = {}) async throws {
     try await application(onRunning: onRunning).runService()
   }
-  private struct PairRequest: Decodable { var secret: String }
-  private struct ReadRequest: Decodable {
-    var listID: String
-    var after: String?
-    var before: String?
-  }
-  private struct SessionResponse: Encodable {
-    var rights: ClientRights
-    var csrf: String
-  }
-  private struct ErrorResponse: Encodable {
-    var error: String
-    var code: String
-    var writeOutcome: WriteOutcome
-  }
-  private struct WriteResponse: Encodable { var reminder: SharedReminder? }
+
   private func header(_ name: String, _ request: Request) -> String? {
     guard let field = HTTPField.Name(name) else { return nil }
     return request.headers[field]
@@ -185,29 +211,7 @@ public struct BridgeServer: Sendable {
       else { throw BridgeFailure.denied }
     }
   }
-  private struct EnvelopeMiddleware: RouterMiddleware {
-    typealias Context = BasicRequestContext
 
-    let server: BridgeServer
-
-    func handle(
-      _ request: Request,
-      context: Context,
-      next: (Request, Context) async throws -> Response
-    ) async throws -> Response {
-      var result: Response
-      do {
-        try server.validateEnvelope(request)
-        result = try await next(request, context)
-      } catch let error as any HTTPResponseError {
-        result = try error.response(from: request, context: context)
-      } catch {
-        result = server.failureResponse(error)
-      }
-      for field in server.securityHeaders() { result.headers[field.name] = field.value }
-      return result
-    }
-  }
   private func failureResponse(_ error: any Error) -> Response {
     let status: HTTPResponse.Status
     let message: String

@@ -15,14 +15,6 @@ import Testing
 // reachable from any child these tests launch.
 @Suite(.serialized)
 internal struct SectionsWorkerTransportTests {
-  private static let readFields: [String: String] = [
-    "sourceID": "fixture-source",
-    "listID": "fixture-list",
-    "reminderID": "fixture-item",
-    "expectedSection": "Fixture section",
-    "scratchConfirmed": "yes",
-  ]
-
   // Every fixture path a test creates is removed by that test's own defer; the
   // explicit reference keeps the box alive until the test body has completed.
   private final class TempArtifacts {
@@ -33,6 +25,153 @@ internal struct SectionsWorkerTransportTests {
         try? FileManager.default.removeItem(at: path)
       }
     }
+  }
+
+  // One crash point per marker position of every action, plus the zero-marker
+  // case. Marker input comes from the production sequence table; every
+  // expected interval phrase below is hardcoded so the wording itself is
+  // tested, not rederived. The type is file-internal (not private) because it
+  // appears in the signature of the parametrized test below.
+  internal struct CrashPoint: Sendable, CustomTestStringConvertible {
+    internal static let phrases: [String: [String]] = [
+      "labels": [
+        "during input read",
+        "after input read, before permission checking",
+        "during permission checking",
+        "after permission checking, before EventKit setup",
+        "during EventKit setup",
+        "after EventKit setup, before list enumeration",
+        "during list enumeration",
+        "after list enumeration, before label checking",
+        "during label checking",
+        "after label checking, before report encoding",
+        "during report encoding",
+        "after report encoding",
+      ],
+      "locate": [
+        "during input read",
+        "after input read, before permission checking",
+        "during permission checking",
+        "after permission checking, before EventKit setup",
+        "during EventKit setup",
+        "after EventKit setup, before list binding",
+        "during list binding",
+        "after list binding, before query setup",
+        "during query setup",
+        "after query setup, before reminder lookup",
+        "during reminder lookup",
+        "after reminder lookup, before reminder check",
+        "during reminder check",
+        "after reminder check, before report encoding",
+        "during report encoding",
+        "after report encoding",
+      ],
+      "read": [
+        "during input read",
+        "after input read, before permission checking",
+        "during permission checking",
+        "after permission checking, before EventKit setup",
+        "during EventKit setup",
+        "after EventKit setup, before list binding",
+        "during list binding",
+        "after list binding, before framework loading",
+        "during framework loading",
+        "after framework loading, before object selection",
+        "during object selection",
+        "after object selection, before section lookup",
+        "during section lookup",
+        "after section lookup, before report encoding",
+        "during report encoding",
+        "after report encoding",
+      ],
+    ]
+
+    internal static let all: [Self] = phrases.flatMap { action, expected in
+      let sequence: [String] = (SectionsWorkerTransport.expectedStages[action] ?? []).flatMap {
+        [$0 + ".before", $0 + ".after"]
+      }
+      precondition(
+        sequence.count == expected.count,
+        "hardcoded phrases must cover every marker position of \(action)"
+      )
+      let noMarker: Self = Self(
+        action: action,
+        markerCount: 0,
+        expectedStage: SectionsWorkerTransport.noMarkerStage
+      )
+      return [noMarker]
+        + expected.indices.map { index in
+          Self(action: action, markerCount: index + 1, expectedStage: expected[index])
+        }
+    }
+
+    internal var action: String
+    internal var markerCount: Int
+    internal var expectedStage: String
+    internal var testDescription: String { "\(action) death after \(markerCount) markers" }
+
+    internal var script: String {
+      guard markerCount > 0 else { return "cat > /dev/null\nkill -TRAP $$" }
+      let sequence: [String] = (SectionsWorkerTransport.expectedStages[action] ?? []).flatMap {
+        [$0 + ".before", $0 + ".after"]
+      }
+      let printed: String = sequence.prefix(markerCount).map { "stage=" + $0 + "\\n" }.joined()
+      return "cat > /dev/null\nprintf '" + printed + "'\nkill -TRAP $$"
+    }
+  }
+
+  private static let readFields: [String: String] = [
+    "sourceID": "fixture-source",
+    "listID": "fixture-list",
+    "reminderID": "fixture-item",
+    "expectedSection": "Fixture section",
+    "scratchConfirmed": "yes",
+  ]
+
+  // The batch worker's per-reminder reader emits four inner markers inside the
+  // sections.read window; a stream may lose lines or repeat a cycle. These fixtures
+  // reproduce that exact shape (the real
+  // native failure was 13 outer lines, 355 bytes, then objects.bind.before).
+  private static let sectionsOuterPrefix: [String] =
+    [
+      "input.read", "permission.check", "store.create", "calendar.bind", "sections.enumerate",
+      "framework.load",
+    ].flatMap { ["stage=\($0).before\n", "stage=\($0).after\n"] }
+    + ["stage=sections.read.before\n"]
+  private static let sectionsInner: [String] =
+    [
+      "stage=objects.bind.before\n", "stage=objects.bind.after\n",
+      "stage=membership.call.before\n", "stage=membership.call.after\n",
+    ]
+
+  private static func sectionsOutput(
+    reminders: Int, inner: [String]? = nil, closing: Bool = true, body: String = "{}"
+  ) -> Data {
+    var text: String = sectionsOuterPrefix.joined()
+    for _ in 0..<reminders { text += (inner ?? sectionsInner).joined() }
+    if closing {
+      text += "stage=sections.read.after\nstage=reply.encode.before\nstage=reply.encode.after\n"
+    }
+    return Data((text + body).utf8)
+  }
+
+  // Flexible marker builder for window cases. `outer` marker groups are named
+  // so a case can drop one (a lost marker) without touching the others.
+  private static func sectionsLines(
+    readBefore: Bool = true,
+    inner: [String],
+    readAfter: Bool = true,
+    encode: Bool = true,
+    afterEncode: [String] = [],
+    body: String = "{}"
+  ) -> Data {
+    var text: String = Self.sectionsOuterPrefix.dropLast().joined()
+    if readBefore { text += "stage=sections.read.before\n" }
+    text += inner.joined()
+    if readAfter { text += "stage=sections.read.after\n" }
+    if encode { text += "stage=reply.encode.before\nstage=reply.encode.after\n" }
+    text += afterEncode.joined()
+    return Data((text + body).utf8)
   }
 
   private func makeChild(_ body: String, into artifacts: TempArtifacts) throws -> URL {
@@ -383,99 +522,6 @@ internal struct SectionsWorkerTransportTests {
     }.value
     #expect(reply.state == "unknown")
     #expect(reply.reason == "fixture_no_provider")
-  }
-
-  // One crash point per marker position of every action, plus the zero-marker
-  // case. Marker input comes from the production sequence table; every
-  // expected interval phrase below is hardcoded so the wording itself is
-  // tested, not rederived. The type is file-internal (not private) because it
-  // appears in the signature of the parametrized test below.
-  internal struct CrashPoint: Sendable, CustomTestStringConvertible {
-    internal var action: String
-    internal var markerCount: Int
-    internal var expectedStage: String
-    internal var testDescription: String { "\(action) death after \(markerCount) markers" }
-
-    internal static let phrases: [String: [String]] = [
-      "labels": [
-        "during input read",
-        "after input read, before permission checking",
-        "during permission checking",
-        "after permission checking, before EventKit setup",
-        "during EventKit setup",
-        "after EventKit setup, before list enumeration",
-        "during list enumeration",
-        "after list enumeration, before label checking",
-        "during label checking",
-        "after label checking, before report encoding",
-        "during report encoding",
-        "after report encoding",
-      ],
-      "locate": [
-        "during input read",
-        "after input read, before permission checking",
-        "during permission checking",
-        "after permission checking, before EventKit setup",
-        "during EventKit setup",
-        "after EventKit setup, before list binding",
-        "during list binding",
-        "after list binding, before query setup",
-        "during query setup",
-        "after query setup, before reminder lookup",
-        "during reminder lookup",
-        "after reminder lookup, before reminder check",
-        "during reminder check",
-        "after reminder check, before report encoding",
-        "during report encoding",
-        "after report encoding",
-      ],
-      "read": [
-        "during input read",
-        "after input read, before permission checking",
-        "during permission checking",
-        "after permission checking, before EventKit setup",
-        "during EventKit setup",
-        "after EventKit setup, before list binding",
-        "during list binding",
-        "after list binding, before framework loading",
-        "during framework loading",
-        "after framework loading, before object selection",
-        "during object selection",
-        "after object selection, before section lookup",
-        "during section lookup",
-        "after section lookup, before report encoding",
-        "during report encoding",
-        "after report encoding",
-      ],
-    ]
-
-    internal static let all: [Self] = phrases.flatMap { action, expected in
-      let sequence: [String] = (SectionsWorkerTransport.expectedStages[action] ?? []).flatMap {
-        [$0 + ".before", $0 + ".after"]
-      }
-      precondition(
-        sequence.count == expected.count,
-        "hardcoded phrases must cover every marker position of \(action)"
-      )
-      let noMarker: Self = Self(
-        action: action,
-        markerCount: 0,
-        expectedStage: SectionsWorkerTransport.noMarkerStage
-      )
-      return [noMarker]
-        + expected.indices.map { index in
-          Self(action: action, markerCount: index + 1, expectedStage: expected[index])
-        }
-    }
-
-    internal var script: String {
-      guard markerCount > 0 else { return "cat > /dev/null\nkill -TRAP $$" }
-      let sequence: [String] = (SectionsWorkerTransport.expectedStages[action] ?? []).flatMap {
-        [$0 + ".before", $0 + ".after"]
-      }
-      let printed: String = sequence.prefix(markerCount).map { "stage=" + $0 + "\\n" }.joined()
-      return "cat > /dev/null\nprintf '" + printed + "'\nkill -TRAP $$"
-    }
   }
 
   @Test(arguments: CrashPoint.all)
@@ -944,33 +990,6 @@ internal struct SectionsWorkerTransportTests {
     }
   }
 
-  // The batch worker's per-reminder reader emits four inner markers inside the
-  // sections.read window; a stream may lose lines or repeat a cycle. These fixtures
-  // reproduce that exact shape (the real
-  // native failure was 13 outer lines, 355 bytes, then objects.bind.before).
-  private static let sectionsOuterPrefix: [String] =
-    [
-      "input.read", "permission.check", "store.create", "calendar.bind", "sections.enumerate",
-      "framework.load",
-    ].flatMap { ["stage=\($0).before\n", "stage=\($0).after\n"] }
-    + ["stage=sections.read.before\n"]
-  private static let sectionsInner: [String] =
-    [
-      "stage=objects.bind.before\n", "stage=objects.bind.after\n",
-      "stage=membership.call.before\n", "stage=membership.call.after\n",
-    ]
-
-  private static func sectionsOutput(
-    reminders: Int, inner: [String]? = nil, closing: Bool = true, body: String = "{}"
-  ) -> Data {
-    var text: String = sectionsOuterPrefix.joined()
-    for _ in 0..<reminders { text += (inner ?? sectionsInner).joined() }
-    if closing {
-      text += "stage=sections.read.after\nstage=reply.encode.before\nstage=reply.encode.after\n"
-    }
-    return Data((text + body).utf8)
-  }
-
   @Test
   internal func sectionsMarkerPrefixMatchesTheRealFailureShape() {
     #expect(Self.sectionsOuterPrefix.joined().utf8.count == 355)
@@ -1075,25 +1094,6 @@ internal struct SectionsWorkerTransportTests {
     )
     let reply: SectionsReply = await call(child, action: "sections", fields: [:])
     #expect(reply.reason == "output_undecodable")
-  }
-
-  // Flexible marker builder for window cases. `outer` marker groups are named
-  // so a case can drop one (a lost marker) without touching the others.
-  private static func sectionsLines(
-    readBefore: Bool = true,
-    inner: [String],
-    readAfter: Bool = true,
-    encode: Bool = true,
-    afterEncode: [String] = [],
-    body: String = "{}"
-  ) -> Data {
-    var text: String = Self.sectionsOuterPrefix.dropLast().joined()
-    if readBefore { text += "stage=sections.read.before\n" }
-    text += inner.joined()
-    if readAfter { text += "stage=sections.read.after\n" }
-    if encode { text += "stage=reply.encode.before\nstage=reply.encode.after\n" }
-    text += afterEncode.joined()
-    return Data((text + body).utf8)
   }
 
   private func isMalformed(_ data: Data) -> Bool {

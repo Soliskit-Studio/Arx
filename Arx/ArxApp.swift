@@ -14,17 +14,6 @@ private let mainWindowMinHeight: CGFloat = 420
 internal struct ArxApp: App {
   @State private var model: BridgeViewModel?
 
-  internal init() {
-    // The embedded helper and its fixture probe run before any UI exists.
-    if ProcessInfo.processInfo.arguments.contains("--sections-local-worker") {
-      exit(ARXSectionWorker.run())
-    }
-    if ProcessInfo.processInfo.arguments.contains("--sections-local-helper-fixtures") {
-      exit(SectionsHelperFixtureProbe.run())
-    }
-    _model = State(initialValue: BridgeViewModel())
-  }
-
   internal var body: some Scene {
     Window("Arx", id: "main") {
       if let model {
@@ -39,5 +28,16 @@ internal struct ArxApp: App {
     #if os(macOS)
       .windowResizability(.contentMinSize)
     #endif
+  }
+
+  internal init() {
+    // The embedded helper and its fixture probe run before any UI exists.
+    if ProcessInfo.processInfo.arguments.contains("--sections-local-worker") {
+      exit(ARXSectionWorker.run())
+    }
+    if ProcessInfo.processInfo.arguments.contains("--sections-local-helper-fixtures") {
+      exit(SectionsHelperFixtureProbe.run())
+    }
+    _model = State(initialValue: BridgeViewModel())
   }
 }

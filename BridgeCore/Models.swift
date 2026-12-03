@@ -325,6 +325,8 @@ public struct Mutation: Codable, Sendable {
 /// `unknownReason` is set. A failed or unverifiable lookup is always Unknown,
 /// never an absence of a section.
 public struct SectionLabel: Codable, Equatable, Sendable {
+  public static let unavailable: SectionLabel = Self.unknown("section reading unavailable")
+
   public var name: String?
   public var unknownReason: String?
 
@@ -332,8 +334,6 @@ public struct SectionLabel: Codable, Equatable, Sendable {
   public static func unknown(_ reason: String) -> Self {
     .init(name: nil, unknownReason: reason)
   }
-
-  public static let unavailable: SectionLabel = Self.unknown("section reading unavailable")
 }
 
 public struct ReminderPage: Codable, Sendable {

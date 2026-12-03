@@ -18,9 +18,17 @@ nonisolated private let batchReadBudgetSeconds: UInt64 = 35  // Covers the worke
 nonisolated private let nanosecondsPerSecond: UInt64 = 1_000_000_000
 
 internal actor SectionsReadQueue {
+  private typealias Check = @Sendable (Bool, Int, Int) -> Bool
+  private typealias Observer = (check: Check, done: CheckedContinuation<Void, Never>)
+
   nonisolated internal struct Key: Hashable, Sendable {
     internal let sourceID: String
     internal let listID: String
+  }
+
+  private struct Waiter {
+    let id: UInt64
+    let continuation: CheckedContinuation<SectionsReply, Never>
   }
 
   /// Seconds a read may wait for its turn before it is dropped.
@@ -28,18 +36,10 @@ internal actor SectionsReadQueue {
 
   internal static let shared: SectionsReadQueue = SectionsReadQueue()
 
-  private struct Waiter {
-    let id: UInt64
-    let continuation: CheckedContinuation<SectionsReply, Never>
-  }
-
   private var running: Bool = false
   private var order: [Key] = []
   private var waiting: [Key: [Waiter]] = [:]
   private var nextID: UInt64 = 0
-
-  private typealias Check = @Sendable (Bool, Int, Int) -> Bool
-  private typealias Observer = (check: Check, done: CheckedContinuation<Void, Never>)
 
   private var observers: [Observer] = []
   private let startDeadlineNanoseconds: UInt64

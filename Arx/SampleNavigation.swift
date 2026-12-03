@@ -14,10 +14,6 @@ internal struct SampleReminder: Identifiable, Equatable {
 }
 
 internal struct SampleList: Identifiable, Equatable {
-  internal let id: String
-  internal let title: String
-  internal let reminders: [SampleReminder]
-
   private static let planAWalk: SampleReminder = SampleReminder(
     id: "walk",
     title: "Plan a walk",
@@ -44,6 +40,10 @@ internal struct SampleList: Identifiable, Equatable {
     ),
     Self(id: "later", title: "Later", reminders: []),
   ]
+
+  internal let id: String
+  internal let title: String
+  internal let reminders: [SampleReminder]
 }
 
 internal struct SampleNavigation {
@@ -51,17 +51,17 @@ internal struct SampleNavigation {
   internal private(set) var listID: String?
   internal private(set) var reminderID: String?
 
-  internal init(lists: [SampleList] = SampleList.examples) {
-    self.lists = lists
-    listID = lists.first?.id
-  }
-
   internal var selectedList: SampleList? {
     lists.first { $0.id == listID }
   }
 
   internal var selectedReminder: SampleReminder? {
     selectedList?.reminders.first { $0.id == reminderID }
+  }
+
+  internal init(lists: [SampleList] = SampleList.examples) {
+    self.lists = lists
+    listID = lists.first?.id
   }
 
   internal mutating func selectList(_ id: String?) {

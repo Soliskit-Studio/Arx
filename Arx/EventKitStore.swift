@@ -18,6 +18,13 @@ internal final class EventKitStore: ReminderStore {
   private let store: EKEventStore = EKEventStore()
   internal var authorized: Bool { EKEventStore.authorizationStatus(for: .reminder) == .fullAccess }
 
+  /// The supplied closure must contain preparation only, never save/remove/commit.
+  internal static func precommit<T>(_ prepare: () throws -> T) throws -> T {
+    do { return try prepare() } catch {
+      throw PrecommitRefusal(error as? BridgeFailure ?? .unavailable)
+    }
+  }
+
   internal func connect() async throws {
     guard try await store.requestFullAccessToReminders() else { throw BridgeFailure.denied }
   }
@@ -114,12 +121,7 @@ internal final class EventKitStore: ReminderStore {
       throw BridgeFailure.ambiguous
     }
   }
-  /// The supplied closure must contain preparation only, never save/remove/commit.
-  internal static func precommit<T>(_ prepare: () throws -> T) throws -> T {
-    do { return try prepare() } catch {
-      throw PrecommitRefusal(error as? BridgeFailure ?? .unavailable)
-    }
-  }
+
   private func access() throws { guard authorized else { throw BridgeFailure.unavailable } }
   private func calendar(_ id: String) throws -> EKCalendar {
     try access()

@@ -15,6 +15,23 @@ nonisolated private let gitRevisionHexLength: Int = 40  // SHA-1 revision hex le
 nonisolated private let manifestHexLength: Int = 64  // SHA-256 manifest hex length.
 
 nonisolated internal enum SectionsReader {
+  /// True only for a build made from a clean tracked tree with attribution
+  /// enabled. Any other build never starts the helper and serves Unknown.
+  internal static var buildAttributed: Bool {
+    guard ARXSectionWorker.requiresAttribution() else {
+      return false
+    }
+    let revision: String = ARXSectionWorker.sourceRevision()
+    let manifest: String = ARXSectionWorker.sourceManifest()
+    return SectionsBuildAttribution.lowercaseHex(revision, count: gitRevisionHexLength)
+      && SectionsBuildAttribution.lowercaseHex(manifest, count: manifestHexLength)
+  }
+
+  internal static let statusAttributed: String =
+    "Sections: read-only. Names appear only for lists a client can read, or Unknown."
+  internal static let statusUnattributed: String =
+    "Sections: unavailable in this build (source not attributed). Clients see Unknown."
+
   /// Pure mapping, separately testable. `ids` are the reminders being served;
   /// rows for any other id are ignored, and an id answered twice is Unknown.
   internal static func labels(from reply: SectionsReply, ids: [String]) -> [String: SectionLabel] {
@@ -65,23 +82,6 @@ nonisolated internal enum SectionsReader {
     else { return nil }
     return value
   }
-
-  /// True only for a build made from a clean tracked tree with attribution
-  /// enabled. Any other build never starts the helper and serves Unknown.
-  internal static var buildAttributed: Bool {
-    guard ARXSectionWorker.requiresAttribution() else {
-      return false
-    }
-    let revision: String = ARXSectionWorker.sourceRevision()
-    let manifest: String = ARXSectionWorker.sourceManifest()
-    return SectionsBuildAttribution.lowercaseHex(revision, count: gitRevisionHexLength)
-      && SectionsBuildAttribution.lowercaseHex(manifest, count: manifestHexLength)
-  }
-
-  internal static let statusAttributed: String =
-    "Sections: read-only. Names appear only for lists a client can read, or Unknown."
-  internal static let statusUnattributed: String =
-    "Sections: unavailable in this build (source not attributed). Clients see Unknown."
 
   /// One batch read of one list through the serial queue. Mapping runs on the caller's
   /// actor; only the wait is on the queue.

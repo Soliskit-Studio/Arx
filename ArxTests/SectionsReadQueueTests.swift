@@ -19,6 +19,12 @@ nonisolated internal final class QueueProbe: @unchecked Sendable {
   private var inFlight: Int = 0
   private var peak: Int = 0
 
+  internal var snapshot: (starts: [String], peak: Int) {
+    lock.lock()
+    defer { lock.unlock() }
+    return (starts, peak)
+  }
+
   internal func begin(_ key: SectionsReadQueue.Key) {
     lock.lock()
     starts.append(key.listID)
@@ -30,12 +36,6 @@ nonisolated internal final class QueueProbe: @unchecked Sendable {
     lock.lock()
     inFlight -= 1
     lock.unlock()
-  }
-
-  internal var snapshot: (starts: [String], peak: Int) {
-    lock.lock()
-    defer { lock.unlock() }
-    return (starts, peak)
   }
 }
 

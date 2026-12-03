@@ -18,6 +18,8 @@ nonisolated private func isLowerHexByte(_ byte: UInt8) -> Bool {
 // bytes observed at the embedded-helper path, not the image the kernel ran.
 nonisolated internal struct SectionsBuildAttribution: Sendable {
 
+  internal enum AttributionFailure: Error { case unverified }
+
   internal static func lowercaseHex(_ value: String, count: Int) -> Bool {
     value.utf8.count == count && value.utf8.allSatisfy(isLowerHexByte)
   }
@@ -69,6 +71,4 @@ nonisolated internal struct SectionsBuildAttribution: Sendable {
     else { throw AttributionFailure.unverified }
     return result
   }
-
-  internal enum AttributionFailure: Error { case unverified }
 }

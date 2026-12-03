@@ -255,6 +255,13 @@ nonisolated internal enum SectionsDiagnostics {
 // The child is the ArxSectionsWorker helper tool embedded in this app bundle.
 // It has no GUI, listener or permission request. Missing inherited access refuses.
 internal enum SectionsWorkerTransport {
+  nonisolated internal struct MarkerSplit: Sendable {
+    internal var stage: String?
+    internal var rest: Data
+    internal var overflow: Bool
+    internal var malformed: Bool
+  }
+
   // Fixed marker protocol: the worker emits complete lines "stage=<op>.<before|after>"
   // in program order, all before the result JSON. The parent validates them as
   // an in-order subsequence of the expected per-action sequence and composes a
@@ -270,9 +277,6 @@ internal enum SectionsWorkerTransport {
   // Only the batch action gets this larger marker bound.
   nonisolated internal static let sectionsMarkerByteCap: Int = 24_576
 
-  nonisolated internal static func markerCap(for action: String) -> Int {
-    action == "sections" ? sectionsMarkerByteCap : markerByteCap
-  }
   // Reader markers the batch worker's reader emits for each reminder, inside
   // the sections.read window. Within one reminder they come in this order, but
   // a stream may lose lines or repeat a cycle, so the parser counts cycles
@@ -282,16 +286,7 @@ internal enum SectionsWorkerTransport {
     "membership.call.before", "membership.call.after",
   ]
   nonisolated internal static let sectionsReminderBound: Int = 200
-  // The batch reply carries up to 64KB of fixed-shape rows plus its marker
-  // prefix; every other action keeps the original bounds.
-  nonisolated internal static func outputCaps(for action: String) -> (
-    nonMarker: Int, aggregate: Int
-  ) {
-    action == "sections"
-      ? (
-        sectionsRowByteCap, sectionsRowByteCap + sectionsMarkerByteCap + sectionsReplySlackBytes
-      ) : (nonMarkerByteCap, aggregateByteCap)
-  }
+
   // Zero validated markers is its own closed wording, stated as-is: the child
   // died before the first marker, or the marker output was lost. It is never
   // silently folded into the plain no-stage phrases.
@@ -333,11 +328,19 @@ internal enum SectionsWorkerTransport {
     "sections.read": "section reads",
   ]
 
-  nonisolated internal struct MarkerSplit: Sendable {
-    internal var stage: String?
-    internal var rest: Data
-    internal var overflow: Bool
-    internal var malformed: Bool
+  nonisolated internal static func markerCap(for action: String) -> Int {
+    action == "sections" ? sectionsMarkerByteCap : markerByteCap
+  }
+
+  // The batch reply carries up to 64KB of fixed-shape rows plus its marker
+  // prefix; every other action keeps the original bounds.
+  nonisolated internal static func outputCaps(for action: String) -> (
+    nonMarker: Int, aggregate: Int
+  ) {
+    action == "sections"
+      ? (
+        sectionsRowByteCap, sectionsRowByteCap + sectionsMarkerByteCap + sectionsReplySlackBytes
+      ) : (nonMarkerByteCap, aggregateByteCap)
   }
 
   nonisolated internal static func splitMarkers(_ output: Data, action: String) -> MarkerSplit {
