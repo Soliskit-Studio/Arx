@@ -23,135 +23,10 @@ internal struct ContentView: View {
   internal let model: BridgeViewModel
   @State private var highlighted: String?
   internal var body: some View {
-    @Bindable var model: BridgeViewModel = model
     NavigationSplitView {
-      VStack(alignment: .leading, spacing: sidebarSpacing) {
-        if model.fixture {
-          Text("Fixture data - no real Reminders access").font(.caption).foregroundStyle(.primary)
-        }
-        if model.connected {
-          List(model.lists, selection: $highlighted) { list in
-            Toggle(
-              isOn: Binding(
-                get: { model.rights.lists.contains(list.id) },
-                set: { enabled in
-                  if enabled {
-                    model.rights.lists.insert(list.id)
-                  } else {
-                    model.rights.lists.remove(list.id)
-                  }
-                }
-              )
-            ) {
-              VStack(alignment: .leading) {
-                Text(list.title)
-                Text(list.source + (list.writable ? "" : " · Read-only")).font(.caption)
-                  .foregroundStyle(.secondary)
-              }
-            }
-            .accessibilityLabel(list.title)
-            .accessibilityIdentifier("list-grant-" + list.id)
-            .tag(list.id)
-          }
-          Button("Refresh lists") { model.refresh() }
-        } else {
-          Text(
-            "Apple grants full Reminders access. Arx shares only the lists and actions you"
-              + " select for each paired client. Clients that can read a list also see its"
-              + " section names."
-          )
-          Button("Connect Reminders") { Task { await model.connect() } }.buttonStyle(
-            .borderedProminent
-          )
-        }
-      }.padding().navigationTitle("Lists to share")
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Lists to share")
-        .navigationSplitViewColumnWidth(min: columnMin, ideal: columnIdeal, max: columnMax)
+      sidebar
     } detail: {
-      ScrollView {
-        VStack(alignment: .leading, spacing: detailSpacing) {
-          Text("Arx bridge").font(.largeTitle)
-          Text(model.message).accessibilityIdentifier("bridge-status")
-          Text(
-            model.fixture || SectionsReader.buildAttributed
-              ? SectionsReader.statusAttributed : SectionsReader.statusUnattributed
-          )
-          .font(.caption).foregroundStyle(.secondary)
-          .accessibilityIdentifier("sections-status")
-          GroupBox("Connection") {
-            VStack(alignment: .leading, spacing: formSpacing) {
-              TextField("Exact remote HTTPS origin", text: $model.origin).textContentType(.URL)
-                .disabled(model.running || model.starting || model.stopping)
-              TextField("Local port", text: $model.port).disabled(
-                model.running || model.starting || model.stopping
-              )
-              Text(
-                "Keep the Mac, Arx and your connector running."
-              ).font(.caption).foregroundStyle(.primary)
-              HStack {
-                Button(
-                  model.running
-                    ? "Listener running"
-                    : model.starting
-                      ? "Starting listener"
-                      : model.stopping ? "Stopping listener" : "Start bridge"
-                ) { model.start() }
-                .accessibilityIdentifier("bridge-start")
-                .disabled(!model.connected || model.running || model.starting || model.stopping)
-                Button("Stop all sharing", role: .destructive) { model.stop() }
-                  .accessibilityIdentifier("bridge-stop")
-                  .disabled(!model.running)
-              }
-            }.padding(groupBoxPadding)
-          }
-          GroupBox("New client") {
-            VStack(alignment: .leading, spacing: formSpacing) {
-              TextField("Client label", text: $model.label)
-              Toggle("Read selected lists", isOn: $model.rights.read)
-              Toggle("Create, edit, move, complete and reopen", isOn: $model.rights.manage)
-                .disabled(!model.rights.read)
-              Toggle("Delete reminders with confirmation", isOn: $model.rights.delete)
-                .disabled(!model.rights.read)
-              Text(
-                "Select this new client's access. To change an existing client, revoke and pair again."
-              ).font(.caption).foregroundStyle(.secondary)
-              Button("Create single-use pairing secret") { model.pair() }.disabled(
-                !model.running && !model.starting
-              )
-              if !model.pairingSecret.isEmpty {
-                SecureField("Pairing secret", text: $model.pairingSecret).privacySensitive()
-                Button("Copy pairing secret") {
-                  NSPasteboard.general.clearContents()
-                  NSPasteboard.general.setString(model.pairingSecret, forType: .string)
-                }
-                Button("Hide secret") { model.pairingSecret = "" }
-              }
-            }.padding(groupBoxPadding)
-          }
-          GroupBox("Clients") {
-            VStack(alignment: .leading, spacing: clientListSpacing) {
-              Button("Refresh client status") { model.clients = model.sharing.clientInfo }
-              if model.clients.isEmpty { Text("No client has access.").foregroundStyle(.secondary) }
-              ForEach(model.clients) { client in
-                HStack {
-                  VStack(alignment: .leading) {
-                    Text(client.label)
-                    Text(
-                      "\(client.rights.lists.count) lists · \(client.paired ? "Paired" : "Awaiting pairing")"
-                    ).font(.caption)
-                  }
-                  Spacer()
-                  Button("Revoke", role: .destructive) { model.revoke(client) }
-                }
-              }
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(groupBoxPadding)
-          }
-          Text(
-            "Revoke stops new requests. Data already viewed and changes already saved remain."
-          ).font(.caption).foregroundStyle(.secondary)
-        }.padding(detailPadding).frame(maxWidth: detailMaxWidth, alignment: .leading)
-      }.navigationTitle("Sharing")
+      detailView
     }
     .onChange(of: model.rights.read) { _, enabled in
       if !enabled {
@@ -162,6 +37,156 @@ internal struct ContentView: View {
     .onReceive(
       NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)
     ) { _ in model.stop() }
+  }
+
+  private var sidebar: some View {
+    VStack(alignment: .leading, spacing: sidebarSpacing) {
+      if model.fixture {
+        Text("Fixture data - no real Reminders access").font(.caption).foregroundStyle(.primary)
+      }
+      if model.connected {
+        List(model.lists, selection: $highlighted) { list in
+          listRow(for: list)
+        }
+        Button("Refresh lists") { model.refresh() }
+      } else {
+        Text(
+          "Apple grants full Reminders access. Arx shares only the lists and actions you"
+            + " select for each paired client. Clients that can read a list also see its"
+            + " section names."
+        )
+        Button("Connect Reminders") { Task { await model.connect() } }.buttonStyle(
+          .borderedProminent
+        )
+      }
+    }.padding().navigationTitle("Lists to share")
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("Lists to share")
+      .navigationSplitViewColumnWidth(min: columnMin, ideal: columnIdeal, max: columnMax)
+  }
+
+  private var detailView: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: detailSpacing) {
+        Text("Arx bridge").font(.largeTitle)
+        Text(model.message).accessibilityIdentifier("bridge-status")
+        Text(
+          model.fixture || SectionsReader.buildAttributed
+            ? SectionsReader.statusAttributed : SectionsReader.statusUnattributed
+        )
+        .font(.caption).foregroundStyle(.secondary)
+        .accessibilityIdentifier("sections-status")
+        connectionSection
+        newClientSection
+        clientsSection
+        Text(
+          "Revoke stops new requests. Data already viewed and changes already saved remain."
+        ).font(.caption).foregroundStyle(.secondary)
+      }.padding(detailPadding).frame(maxWidth: detailMaxWidth, alignment: .leading)
+    }.navigationTitle("Sharing")
+  }
+
+  private var connectionSection: some View {
+    @Bindable var model: BridgeViewModel = model
+    return GroupBox("Connection") {
+      VStack(alignment: .leading, spacing: formSpacing) {
+        TextField("Exact remote HTTPS origin", text: $model.origin).textContentType(.URL)
+          .disabled(model.running || model.starting || model.stopping)
+        TextField("Local port", text: $model.port).disabled(
+          model.running || model.starting || model.stopping
+        )
+        Text(
+          "Keep the Mac, Arx and your connector running."
+        ).font(.caption).foregroundStyle(.primary)
+        HStack {
+          Button(
+            model.running
+              ? "Listener running"
+              : model.starting
+                ? "Starting listener"
+                : model.stopping ? "Stopping listener" : "Start bridge"
+          ) { model.start() }
+          .accessibilityIdentifier("bridge-start")
+          .disabled(!model.connected || model.running || model.starting || model.stopping)
+          Button("Stop all sharing", role: .destructive) { model.stop() }
+            .accessibilityIdentifier("bridge-stop")
+            .disabled(!model.running)
+        }
+      }.padding(groupBoxPadding)
+    }
+  }
+
+  private var newClientSection: some View {
+    @Bindable var model: BridgeViewModel = model
+    return GroupBox("New client") {
+      VStack(alignment: .leading, spacing: formSpacing) {
+        TextField("Client label", text: $model.label)
+        Toggle("Read selected lists", isOn: $model.rights.read)
+        Toggle("Create, edit, move, complete and reopen", isOn: $model.rights.manage)
+          .disabled(!model.rights.read)
+        Toggle("Delete reminders with confirmation", isOn: $model.rights.delete)
+          .disabled(!model.rights.read)
+        Text(
+          "Select this new client's access. To change an existing client, revoke and pair again."
+        ).font(.caption).foregroundStyle(.secondary)
+        Button("Create single-use pairing secret") { model.pair() }.disabled(
+          !model.running && !model.starting
+        )
+        if !model.pairingSecret.isEmpty {
+          SecureField("Pairing secret", text: $model.pairingSecret).privacySensitive()
+          Button("Copy pairing secret") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(model.pairingSecret, forType: .string)
+          }
+          Button("Hide secret") { model.pairingSecret = "" }
+        }
+      }.padding(groupBoxPadding)
+    }
+  }
+
+  private var clientsSection: some View {
+    GroupBox("Clients") {
+      VStack(alignment: .leading, spacing: clientListSpacing) {
+        Button("Refresh client status") { model.clients = model.sharing.clientInfo }
+        if model.clients.isEmpty { Text("No client has access.").foregroundStyle(.secondary) }
+        ForEach(model.clients) { client in
+          HStack {
+            VStack(alignment: .leading) {
+              Text(client.label)
+              Text(
+                "\(client.rights.lists.count) lists · \(client.paired ? "Paired" : "Awaiting pairing")"
+              ).font(.caption)
+            }
+            Spacer()
+            Button("Revoke", role: .destructive) { model.revoke(client) }
+          }
+        }
+      }.frame(maxWidth: .infinity, alignment: .leading).padding(groupBoxPadding)
+    }
+  }
+
+  private func listRow(for list: ReminderList) -> some View {
+    Toggle(
+      isOn: Binding(
+        get: { model.rights.lists.contains(list.id) },
+        set: { enabled in
+          if enabled {
+            model.rights.lists.insert(list.id)
+          } else {
+            model.rights.lists.remove(list.id)
+          }
+        }
+      )
+    ) {
+      VStack(alignment: .leading) {
+        Text(list.title)
+        Text(list.source + (list.writable ? "" : " · Read-only")).font(.caption)
+          .foregroundStyle(.secondary)
+      }
+    }
+    .accessibilityLabel(list.title)
+    .accessibilityIdentifier("list-grant-" + list.id)
+    .tag(list.id)
   }
 }
 
