@@ -87,8 +87,9 @@ internal struct SectionsWorkerTransportTests {
     ]
 
     internal static let all: [Self] = phrases.flatMap { action, expected in
-      let sequence: [String] = (SectionsWorkerTransport.expectedStages[action] ?? []).flatMap {
-        [$0 + ".before", $0 + ".after"]
+      let stages: [String] = SectionsWorkerTransport.expectedStages[action] ?? []
+      let sequence: [String] = stages.flatMap { stage in
+        [stage + ".before", stage + ".after"]
       }
       precondition(
         sequence.count == expected.count,
@@ -114,8 +115,9 @@ internal struct SectionsWorkerTransportTests {
       guard markerCount > 0 else {
         return "cat > /dev/null\nkill -TRAP $$"
       }
-      let sequence: [String] = (SectionsWorkerTransport.expectedStages[action] ?? []).flatMap {
-        [$0 + ".before", $0 + ".after"]
+      let stages: [String] = SectionsWorkerTransport.expectedStages[action] ?? []
+      let sequence: [String] = stages.flatMap { stage in
+        [stage + ".before", stage + ".after"]
       }
       let printed: String = sequence.prefix(markerCount).map { "stage=" + $0 + "\\n" }.joined()
       return "cat > /dev/null\nprintf '" + printed + "'\nkill -TRAP $$"
@@ -160,8 +162,8 @@ internal struct SectionsWorkerTransportTests {
   // Flexible marker builder for window cases. `outer` marker groups are named
   // so a case can drop one (a lost marker) without touching the others.
   private static func sectionsLines(
-    readBefore: Bool = true,
     inner: [String],
+    readBefore: Bool = true,
     readAfter: Bool = true,
     encode: Bool = true,
     afterEncode: [String] = [],
@@ -1169,7 +1171,7 @@ internal struct SectionsWorkerTransportTests {
 
   @Test
   internal func lostOuterMarkersStillAcceptReaderMarkersBeforeLaterOuterProgress() {
-    #expect(!isMalformed(Self.sectionsLines(readBefore: false, inner: Self.sectionsInner)))
+    #expect(!isMalformed(Self.sectionsLines(inner: Self.sectionsInner, readBefore: false)))
     #expect(
       !isMalformed(
         Self.sectionsLines(inner: Self.sectionsInner, readAfter: false, encode: false)
@@ -1177,8 +1179,8 @@ internal struct SectionsWorkerTransportTests {
     #expect(
       !isMalformed(
         Self.sectionsLines(
-          readBefore: false,
           inner: Self.sectionsInner,
+          readBefore: false,
           readAfter: false,
           encode: false
         )

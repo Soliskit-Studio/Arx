@@ -13,13 +13,13 @@ public struct BridgeConfiguration: Sendable {
   public let port: Int
 
   public init(origin: String, port: Int = 8_765) throws {
-    guard let url = URL(string: origin), url.scheme == "https", let host = url.host,
+    guard let url = URL(string: origin), url.scheme == "https", let urlHost = url.host,
       url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
       url.path.isEmpty || url.path == "/", (minimumPort...maximumPort).contains(port),
-      !host.contains(":"), !host.contains("localhost"), host != "127.0.0.1"
+      !urlHost.contains(":"), !urlHost.contains("localhost"), urlHost != "127.0.0.1"
     else { throw BridgeFailure.invalid }
     let portSuffix: String = url.port.flatMap { $0 == defaultHTTPSPort ? nil : ":\($0)" } ?? ""
-    let authority: String = host.lowercased() + portSuffix
+    let authority: String = urlHost.lowercased() + portSuffix
     self.origin = "https://" + authority
     self.host = authority
     self.port = port

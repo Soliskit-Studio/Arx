@@ -113,8 +113,7 @@ private func exerciseAuthedRoutes(
   pairHeaders: HTTPFields,
   csrf: String
 ) async throws {
-  try await client.execute(uri: "/api/lists", method: .get, headers: pairHeaders) {
-    response in
+  try await client.execute(uri: "/api/lists", method: .get, headers: pairHeaders) { response in
     #expect(response.status == .ok)
     #expect(String(buffer: response.body ?? .init()).contains("Inbox"))
     #expect(!String(buffer: response.body ?? .init()).contains("Fixture account"))

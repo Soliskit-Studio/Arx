@@ -15,9 +15,9 @@ public struct Mutation: Codable, Sendable {
   public var confirmation: String?
 
   public init(
-    operationID: UUID = UUID(),
     action: Action,
     listID: String,
+    operationID: UUID = UUID(),
     itemID: String? = nil,
     base: SharedReminder? = nil,
     fields: ReminderFields? = nil,

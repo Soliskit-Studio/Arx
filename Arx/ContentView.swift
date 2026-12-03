@@ -157,9 +157,9 @@ internal struct ContentView: View {
         model.rights.delete = false
       }
     }
-    .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) {
-      _ in model.stop()
-    }
+    .onReceive(
+      NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)
+    ) { _ in model.stop() }
   }
 }
 

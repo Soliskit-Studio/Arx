@@ -26,7 +26,9 @@ public final class FixtureStore: ReminderStore {
   public private(set) var sectionReadCount: Int = 0
   public var beforeFetch: (@MainActor () async -> Void)?
 
-  public init() {}
+  public init() {
+    // Fixture state starts from the defaults above.
+  }
   public func lists() throws -> [ReminderList] {
     guard authorized else { throw BridgeFailure.unavailable }
     return collections

@@ -38,9 +38,9 @@ internal final class BridgeViewModel {
 
   internal init(fixture: Bool) {
     self.fixture = fixture
-    let store: any ReminderStore = fixture ? FixtureStore() : EventKitStore()
-    self.store = store
-    self.sharing = SharingController(store: store)
+    let reminderStore: any ReminderStore = fixture ? FixtureStore() : EventKitStore()
+    self.store = reminderStore
+    self.sharing = SharingController(store: reminderStore)
     if fixture {
       connected = true
       refresh()
@@ -100,7 +100,9 @@ internal final class BridgeViewModel {
           try await server.run { [weak self] in
             await self?.listenerStarted(port: config.port, identity: identity)
           }
-        } catch is CancellationError {} catch {
+        } catch is CancellationError {
+          // A stop cancels the server task; there is nothing to report.
+        } catch {
           if generation == identity, !Task.isCancelled {
             message =
               "The local listener stopped or could not bind. Check the port and refresh. No wider network bind was attempted."

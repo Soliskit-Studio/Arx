@@ -130,7 +130,9 @@ internal struct SectionsReadTests {
   internal func sectionReadingAddsNoWritePath() throws {
     // Edit bases and mutation bodies carry no section data.
     let item: SharedReminder = SharedReminder(id: "x", listID: "inbox", fields: .init(title: "X"))
-    let itemJSON: String = String(decoding: try JSONEncoder().encode(item), as: UTF8.self)
+    let itemJSON: String = try #require(
+      String(bytes: JSONEncoder().encode(item), encoding: .utf8)
+    )
     #expect(!itemJSON.localizedCaseInsensitiveContains("section"))
     let mutation: Mutation = Mutation(
       action: .edit,
@@ -139,7 +141,9 @@ internal struct SectionsReadTests {
       base: item,
       fields: item.fields
     )
-    let mutationJSON: String = String(decoding: try JSONEncoder().encode(mutation), as: UTF8.self)
+    let mutationJSON: String = try #require(
+      String(bytes: JSONEncoder().encode(mutation), encoding: .utf8)
+    )
     #expect(!mutationJSON.localizedCaseInsensitiveContains("section"))
     // The only actions are the existing six; none moves a reminder between sections.
     let actions: Set<String> = ["create", "edit", "move", "complete", "reopen", "delete"]

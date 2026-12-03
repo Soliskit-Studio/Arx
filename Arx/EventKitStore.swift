@@ -30,12 +30,12 @@ internal final class EventKitStore: ReminderStore {
   }
   internal func lists() throws -> [ReminderList] {
     try access()
-    return store.calendars(for: .reminder).map {
+    return store.calendars(for: .reminder).map { calendar in
       ReminderList(
-        id: $0.calendarIdentifier,
-        title: $0.title,
-        source: $0.source.title,
-        writable: $0.allowsContentModifications
+        id: calendar.calendarIdentifier,
+        title: calendar.title,
+        source: calendar.source.title,
+        writable: calendar.allowsContentModifications
       )
     }
   }
@@ -273,8 +273,8 @@ private func repeatSnapshot(_ rule: EKRecurrenceRule) -> ReminderRepeat {
   ReminderRepeat(
     frequency: ["daily", "weekly", "monthly", "yearly"][rule.frequency.rawValue],
     interval: rule.interval,
-    daysOfWeek: rule.daysOfTheWeek?.map {
-      RepeatDay(day: $0.dayOfTheWeek.rawValue, week: $0.weekNumber)
+    daysOfWeek: rule.daysOfTheWeek?.map { day in
+      RepeatDay(day: day.dayOfTheWeek.rawValue, week: day.weekNumber)
     },
     daysOfMonth: rule.daysOfTheMonth?.map(\.intValue),
     monthsOfYear: rule.monthsOfTheYear?.map(\.intValue),

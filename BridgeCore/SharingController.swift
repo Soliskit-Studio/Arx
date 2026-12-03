@@ -132,8 +132,8 @@ public final class SharingController {
     // A correct secret is never refused because strangers guessed wrongly first.
     let presented: String? = secret.utf8.count <= maxSecretBytes ? credentialDigest(secret) : nil
     guard let presented,
-      let id = clients.first(where: {
-        $0.value.pairingHash == presented && $0.value.pairingExpiry > now
+      let id = clients.first(where: { entry in
+        entry.value.pairingHash == presented && entry.value.pairingExpiry > now
       })?.key, var client = clients[id]
     else {
       guard failedPairings.count < maxFailedPairings else { throw BridgeFailure.rateLimited }
@@ -201,8 +201,8 @@ public final class SharingController {
     let rights: ClientRights = client.info.rights
     guard rights.read else { throw BridgeFailure.denied }
     // Never return source/account inventory to a client.
-    return try inventory().filter { rights.lists.contains($0.id) }.map {
-      ReminderList(id: $0.id, title: $0.title, writable: $0.writable)
+    return try inventory().filter { rights.lists.contains($0.id) }.map { list in
+      ReminderList(id: list.id, title: list.title, writable: list.writable)
     }
   }
   private func require(_ id: UUID, list: String, action: Mutation.Action? = nil) throws -> UInt64 {
@@ -280,8 +280,8 @@ public final class SharingController {
     let labels: [String: SectionLabel] =
       identifiers.count > ReminderPage.sectionReadLimit
       ? Dictionary(
-        items.map {
-          ($0.id, SectionLabel.unknown("list over \(ReminderPage.sectionReadLimit) reminders"))
+        items.map { item in
+          (item.id, SectionLabel.unknown("list over \(ReminderPage.sectionReadLimit) reminders"))
         }
       ) { first, _ in first }
       : await store.sectionLabels(in: list, ids: items.map(\.id))

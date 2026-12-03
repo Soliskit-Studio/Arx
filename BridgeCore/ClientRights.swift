@@ -6,5 +6,7 @@ public struct ClientRights: Codable, Equatable, Sendable {
   public var manage: Bool = false
   public var delete: Bool = false
 
-  public init() {}
+  public init() {
+    // Every right starts refused.
+  }
 }

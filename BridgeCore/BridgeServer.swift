@@ -73,7 +73,9 @@ public struct BridgeServer: Sendable {
     self.configuration = configuration
   }
   public func application(
-    onRunning: @escaping @Sendable () async -> Void = {}
+    onRunning: @escaping @Sendable () async -> Void = {
+      // No startup action by default.
+    }
   ) -> some ApplicationProtocol {
     let router: Router<BasicRequestContext> = Router()
     router.add(middleware: EnvelopeMiddleware(server: self))
@@ -96,7 +98,11 @@ public struct BridgeServer: Sendable {
       logger: logger
     )
   }
-  public func run(onRunning: @escaping @Sendable () async -> Void = {}) async throws {
+  public func run(
+    onRunning: @escaping @Sendable () async -> Void = {
+      // No startup action by default.
+    }
+  ) async throws {
     try await application(onRunning: onRunning).runService()
   }
 
@@ -207,8 +213,8 @@ public struct BridgeServer: Sendable {
   }
   private func sessionToken(_ request: Request) throws -> String {
     let cookies: [String] =
-      header("Cookie", request)?.split(separator: ";").map {
-        $0.trimmingCharacters(in: .whitespaces)
+      header("Cookie", request)?.split(separator: ";").map { cookie in
+        cookie.trimmingCharacters(in: .whitespaces)
       } ?? []
     let matching: [String] = cookies.filter { $0.hasPrefix("__Host-arx=") }
     guard matching.count == 1 else { throw BridgeFailure.denied }
@@ -263,7 +269,7 @@ private func decode<T: Decodable>(_ request: Request, limit: Int = 65_536) async
   do {
     body = try await request.body.collect(upTo: limit)
   } catch {
-    if let error = error as? any HTTPResponseError, error.status == .contentTooLarge {
+    if let httpError = error as? any HTTPResponseError, httpError.status == .contentTooLarge {
       throw BridgeFailure.tooLarge
     }
     throw error

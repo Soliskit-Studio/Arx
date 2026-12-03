@@ -296,7 +296,9 @@ internal struct SharingTests {
     let first: ReminderPage = try await controller.read(token, list: "inbox")
     #expect(first.items.isEmpty)
     #expect(first.next != nil)
-    let serialized: String = String(decoding: try JSONEncoder().encode(first), as: UTF8.self)
+    let serialized: String = try #require(
+      String(bytes: JSONEncoder().encode(first), encoding: .utf8)
+    )
     #expect(!serialized.contains("private-boundary"))
     store.beforeFetch = nil
     let next: ReminderPage = try await controller.read(token, list: "inbox", after: first.next)
