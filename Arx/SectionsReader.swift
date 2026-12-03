@@ -19,15 +19,15 @@ nonisolated internal enum SectionsReader {
     guard reply.state == "sections", reply.requestBound == true, reply.buildBound == true,
       let rows = reply.results
     else {
-      let reason = SectionsDiagnostics.diagnosticReason(reply.reason)
+      let reason: String = SectionsDiagnostics.diagnosticReason(reply.reason)
       return Dictionary(
         ids.map { ($0, SectionLabel.unknown(reason)) }, uniquingKeysWith: { first, _ in first })
     }
-    let wanted = Set(ids)
+    let wanted: Set<String> = Set(ids)
     var named: [String: String] = [:]
     var reasons: [String: String] = [:]
-    var seen = Set<String>()
-    var repeated = Set<String>()
+    var seen: Set<String> = Set<String>()
+    var repeated: Set<String> = Set<String>()
     for row in rows {
       guard let id = row.reminderID, wanted.contains(id) else { continue }
       if !seen.insert(id).inserted {
@@ -70,9 +70,9 @@ nonisolated internal enum SectionsReader {
       && SectionsBuildAttribution.lowercaseHex(ARXSectionWorker.sourceManifest(), count: 64)
   }
 
-  internal static let statusAttributed =
+  internal static let statusAttributed: String =
     "Sections: read-only. Names appear only for lists a client can read, or Unknown."
-  internal static let statusUnattributed =
+  internal static let statusUnattributed: String =
     "Sections: unavailable in this build (source not attributed). Clients see Unknown."
 
   /// One batch read of one list through the serial queue. Mapping runs on the caller's
@@ -81,10 +81,12 @@ nonisolated internal enum SectionsReader {
     -> [String: SectionLabel]
   {
     guard buildAttributed else {
-      let reason = SectionLabel.unknown("section reading unavailable (build not attributed)")
+      let reason: SectionLabel = SectionLabel.unknown(
+        "section reading unavailable (build not attributed)")
       return Dictionary(ids.map { ($0, reason) }, uniquingKeysWith: { first, _ in first })
     }
-    let reply = await SectionsReadQueue.shared.read(sourceID: sourceID, listID: listID)
+    let reply: SectionsReply = await SectionsReadQueue.shared.read(
+      sourceID: sourceID, listID: listID)
     return labels(from: reply, ids: ids)
   }
 }

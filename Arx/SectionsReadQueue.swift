@@ -23,14 +23,14 @@ internal actor SectionsReadQueue {
   /// Seconds a read may wait for its turn before it is dropped.
   nonisolated internal static let startDeadlineSeconds: UInt64 = 10
 
-  internal static let shared = SectionsReadQueue()
+  internal static let shared: SectionsReadQueue = SectionsReadQueue()
 
   private struct Waiter {
     let id: UInt64
     let continuation: CheckedContinuation<SectionsReply, Never>
   }
 
-  private var running = false
+  private var running: Bool = false
   private var order: [Key] = []
   private var waiting: [Key: [Waiter]] = [:]
   private var nextID: UInt64 = 0
@@ -64,11 +64,11 @@ internal actor SectionsReadQueue {
   }
 
   internal func read(sourceID: String, listID: String) async -> SectionsReply {
-    let key = Key(sourceID: sourceID, listID: listID)
+    let key: SectionsReadQueue.Key = Key(sourceID: sourceID, listID: listID)
     nextID += 1
-    let id = nextID
-    let deadline = startDeadlineNanoseconds
-    let reply = await withCheckedContinuation { continuation in
+    let id: UInt64 = nextID
+    let deadline: UInt64 = startDeadlineNanoseconds
+    let reply: SectionsReply = await withCheckedContinuation { continuation in
       if waiting[key] == nil {
         order.append(key)
         waiting[key] = []
@@ -94,10 +94,12 @@ internal actor SectionsReadQueue {
   private var waitingCallers: Int { waiting.values.reduce(0) { $0 + $1.count } }
 
   private func notify() {
-    let snapshot = (running, order.count, waitingCallers)
+    let isRunning: Bool = running
+    let queuedLists: Int = order.count
+    let queuedCallers: Int = waitingCallers
     var remaining: [Observer] = []
     for observer in observers {
-      if observer.check(snapshot.0, snapshot.1, snapshot.2) {
+      if observer.check(isRunning, queuedLists, queuedCallers) {
         observer.done.resume()
       } else {
         remaining.append(observer)
@@ -112,7 +114,7 @@ internal actor SectionsReadQueue {
     guard var list = waiting[key], let index = list.firstIndex(where: { $0.id == id }) else {
       return
     }
-    let waiter = list.remove(at: index)
+    let waiter: SectionsReadQueue.Waiter = list.remove(at: index)
     if list.isEmpty {
       waiting.removeValue(forKey: key)
       order.removeAll { $0 == key }
@@ -125,11 +127,11 @@ internal actor SectionsReadQueue {
 
   private func startNext() {
     guard !running, !order.isEmpty else { return }
-    let key = order.removeFirst()
-    let waiters = waiting.removeValue(forKey: key) ?? []
+    let key: SectionsReadQueue.Key = order.removeFirst()
+    let waiters: [SectionsReadQueue.Waiter] = waiting.removeValue(forKey: key) ?? []
     running = true
     Task {
-      let reply = await perform(key)
+      let reply: SectionsReply = await perform(key)
       finish(waiters, with: reply)
     }
   }

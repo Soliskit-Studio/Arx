@@ -15,18 +15,18 @@ import Observation
   internal let sharing: SharingController
   internal var lists: [ReminderList] = []
   internal var clients: [ClientInfo] = []
-  internal var rights = ClientRights()
-  internal var label = "Browser client"
-  internal var origin = ""
-  internal var port = "8765"
-  internal var pairingSecret = ""
-  internal var message = "Connect Reminders to choose what you share."
-  internal var connected = false
-  internal var running = false
-  internal var starting = false
-  internal var stopping = false
+  internal var rights: ClientRights = ClientRights()
+  internal var label: String = "Browser client"
+  internal var origin: String = ""
+  internal var port: String = "8765"
+  internal var pairingSecret: String = ""
+  internal var message: String = "Connect Reminders to choose what you share."
+  internal var connected: Bool = false
+  internal var running: Bool = false
+  internal var starting: Bool = false
+  internal var stopping: Bool = false
   internal let fixture: Bool
-  private var generation = UUID()
+  private var generation: UUID = UUID()
   private var serverTask: Task<Void, Never>?
   private var observer: NSObjectProtocol?
   internal init(fixture: Bool = ProcessInfo.processInfo.arguments.contains("--bridge-fixtures")) {
@@ -77,11 +77,12 @@ import Observation
   internal func start() {
     guard !running, !starting, !stopping, serverTask == nil else { return }
     do {
-      let config = try BridgeConfiguration(origin: origin, port: Int(port) ?? 0)
+      let config: BridgeConfiguration = try BridgeConfiguration(
+        origin: origin, port: Int(port) ?? 0)
       try sharing.start()
       starting = true
-      let server = BridgeServer(sharing: sharing, configuration: config)
-      let identity = UUID()
+      let server: BridgeServer = BridgeServer(sharing: sharing, configuration: config)
+      let identity: UUID = UUID()
       generation = identity
       serverTask = Task { [self] in
         do {
@@ -95,7 +96,7 @@ import Observation
           }
         }
         guard generation == identity else { return }
-        let wasStopping = stopping
+        let wasStopping: Bool = stopping
         sharing.stop()
         serverTask = nil
         running = false
@@ -134,7 +135,7 @@ import Observation
   }
   internal func pair() {
     do {
-      let (_, secret) = try sharing.pairClient(label: label, rights: rights)
+      let (_, secret): (UUID, String) = try sharing.pairClient(label: label, rights: rights)
       pairingSecret = secret
       clients = sharing.clientInfo
       message =

@@ -14,11 +14,11 @@ nonisolated internal struct SectionsBuildAttribution: Sendable {
   }
 
   internal static func helperDigest(_ helper: URL, deadline: UInt64) throws -> String {
-    let bytes = try boundedFile(helper, maximum: 16 * 1024 * 1024, deadline: deadline)
+    let bytes: Data = try boundedFile(helper, maximum: 16 * 1024 * 1024, deadline: deadline)
     guard DispatchTime.now().uptimeNanoseconds < deadline else {
       throw AttributionFailure.unverified
     }
-    let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    let digest: String = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
     guard DispatchTime.now().uptimeNanoseconds < deadline else {
       throw AttributionFailure.unverified
     }
@@ -28,27 +28,27 @@ nonisolated internal struct SectionsBuildAttribution: Sendable {
   // Byte and admission/time checks, not cancellation of an in-flight read.
   // All paths come from the app bundle, never the helper's JSON response.
   private static func boundedFile(_ url: URL, maximum: Int, deadline: UInt64) throws -> Data {
-    let descriptor = open(url.path, O_RDONLY | O_NOFOLLOW)
+    let descriptor: Int32 = open(url.path, O_RDONLY | O_NOFOLLOW)
     guard descriptor >= 0 else { throw AttributionFailure.unverified }
     defer { close(descriptor) }
-    var initial = stat()
+    var initial: stat = stat()
     guard fstat(descriptor, &initial) == 0,
       initial.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG),
       initial.st_size >= 0, initial.st_size <= maximum
     else { throw AttributionFailure.unverified }
-    var result = Data()
-    var buffer = [UInt8](repeating: 0, count: 65536)
+    var result: Data = Data()
+    var buffer: [UInt8] = [UInt8](repeating: 0, count: 65536)
     while true {
       guard DispatchTime.now().uptimeNanoseconds < deadline else {
         throw AttributionFailure.unverified
       }
-      let count = read(descriptor, &buffer, min(buffer.count, maximum + 1 - result.count))
+      let count: Int = read(descriptor, &buffer, min(buffer.count, maximum + 1 - result.count))
       guard count >= 0 else { throw AttributionFailure.unverified }
       if count == 0 { break }
       result.append(contentsOf: buffer.prefix(count))
       guard result.count <= maximum else { throw AttributionFailure.unverified }
     }
-    var final = stat()
+    var final: stat = stat()
     guard fstat(descriptor, &final) == 0,
       initial.st_dev == final.st_dev, initial.st_ino == final.st_ino,
       initial.st_size == final.st_size,

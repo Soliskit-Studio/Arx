@@ -18,7 +18,7 @@ internal struct SampleList: Identifiable, Equatable {
   internal let title: String
   internal let reminders: [SampleReminder]
 
-  internal static let examples = [
+  internal static let examples: [SampleList] = [
     SampleList(
       id: "inbox", title: "Inbox",
       reminders: [

@@ -12,7 +12,7 @@ internal struct ContentView: View {
   internal let model: BridgeViewModel
   @State private var highlighted: String?
   internal var body: some View {
-    @Bindable var model = model
+    @Bindable var model: BridgeViewModel = model
     NavigationSplitView {
       VStack(alignment: .leading, spacing: 12) {
         if model.fixture {

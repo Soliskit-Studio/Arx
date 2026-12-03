@@ -12,10 +12,10 @@ internal enum SectionsHelperFixtureProbe {
     guard let helper = Bundle.main.url(forAuxiliaryExecutable: "ArxSectionsWorker") else {
       return 65
     }
-    let process = Process()
+    let process: Process = Process()
     process.executableURL = helper
     process.arguments = ["--sections-local-fixtures"]
-    let stdin = Pipe()
+    let stdin: Pipe = Pipe()
     process.standardInput = stdin
     process.standardOutput = FileHandle.standardOutput
     process.standardError = FileHandle.nullDevice
@@ -31,7 +31,7 @@ internal enum SectionsHelperFixtureProbe {
       process.terminate()
       return 65
     }
-    let done = DispatchSemaphore(value: 0)
+    let done: DispatchSemaphore = DispatchSemaphore(value: 0)
     DispatchQueue.global().async {
       process.waitUntilExit()
       done.signal()

@@ -11,7 +11,7 @@ import CoreLocation
 import Foundation
 
 @MainActor internal final class EventKitStore: ReminderStore {
-  private let store = EKEventStore()
+  private let store: EKEventStore = EKEventStore()
   internal var authorized: Bool { EKEventStore.authorizationStatus(for: .reminder) == .fullAccess }
   internal func connect() async throws {
     guard try await store.requestFullAccessToReminders() else { throw BridgeFailure.denied }
@@ -25,8 +25,8 @@ import Foundation
     }
   }
   internal func reminderIDs(in list: String) async throws -> [String] {
-    let calendar = try calendar(list)
-    let predicate = store.predicateForReminders(in: [calendar])
+    let calendar: EKCalendar = try calendar(list)
+    let predicate: NSPredicate = store.predicateForReminders(in: [calendar])
     let identifiers: [String] = try await withCheckedThrowingContinuation { continuation in
       store.fetchReminders(matching: predicate) { rows in
         guard let rows else {
@@ -50,9 +50,9 @@ import Foundation
   }
   internal func current(_ id: String) throws -> SharedReminder { snapshot(try object(id)) }
   internal func create(in list: String, fields: ReminderFields) throws -> SharedReminder {
-    let item = try Self.precommit {
-      let destination = try writable(list)
-      let item = EKReminder(eventStore: store)
+    let item: EKReminder = try Self.precommit {
+      let destination: EKCalendar = try writable(list)
+      let item: EKReminder = EKReminder(eventStore: store)
       item.calendar = destination
       try apply(fields, to: item, preserving: nil)
       return item
@@ -68,12 +68,12 @@ import Foundation
   internal func save(_ updated: SharedReminder, replacing base: SharedReminder) throws
     -> SharedReminder
   {
-    let (item, destination) = try Self.precommit {
-      let item = try object(base.id)
+    let (item, destination): (EKReminder, EKCalendar) = try Self.precommit {
+      let item: EKReminder = try object(base.id)
       do {
         guard snapshot(item) == base else { throw BridgeFailure.conflict }
         _ = try writable(base.listID)
-        let destination = try writable(updated.listID)
+        let destination: EKCalendar = try writable(updated.listID)
         try apply(updated.fields, to: item, preserving: base)
         return (item, destination)
       } catch {
@@ -91,8 +91,8 @@ import Foundation
     return snapshot(item)
   }
   internal func remove(_ reminder: SharedReminder) throws {
-    let item = try Self.precommit {
-      let item = try object(reminder.id)
+    let item: EKReminder = try Self.precommit {
+      let item: EKReminder = try object(reminder.id)
       guard snapshot(item) == reminder else { throw BridgeFailure.conflict }
       _ = try writable(reminder.listID)
       return item
@@ -116,7 +116,7 @@ import Foundation
     return c
   }
   private func writable(_ id: String) throws -> EKCalendar {
-    let c = try calendar(id)
+    let c: EKCalendar = try calendar(id)
     guard c.allowsContentModifications else { throw BridgeFailure.denied }
     return c
   }
@@ -146,7 +146,7 @@ import Foundation
     Date(timeIntervalSince1970: floor(date.timeIntervalSince1970))
   }
   private func snapshot(_ r: EKReminder) -> SharedReminder {
-    var f = ReminderFields(title: r.title ?? "")
+    var f: ReminderFields = ReminderFields(title: r.title ?? "")
     f.notes = r.notes
     f.url = r.url?.absoluteString
     f.location = r.location
@@ -154,7 +154,7 @@ import Foundation
     f.start = dateValue(r.startDateComponents)
     f.due = dateValue(r.dueDateComponents)
     f.completed = r.isCompleted
-    var unsupported = false
+    var unsupported: Bool = false
     f.alarms = (r.alarms ?? []).compactMap { alarm in
       guard alarm.type == .display || alarm.type == .audio else {
         unsupported = true
@@ -197,7 +197,7 @@ import Foundation
     throws
   {
     // Unchanged advanced fields are not reconstructed, preserving unsupported patterns.
-    var basic = f
+    var basic: ReminderFields = f
     basic.repeats = []
     basic.alarms = []
     try basic.validate()
@@ -220,7 +220,8 @@ import Foundation
           a = EKAlarm(relativeOffset: value.relativeOffset ?? 0)
         }
         if let lat = value.latitude, let lon = value.longitude {
-          let location = EKStructuredLocation(title: value.label ?? "Location")
+          let location: EKStructuredLocation = EKStructuredLocation(
+            title: value.label ?? "Location")
           location.geoLocation = CLLocation(latitude: lat, longitude: lon)
           location.radius = value.radius ?? 0
           a.structuredLocation = location
@@ -235,7 +236,7 @@ import Foundation
         let frequency: EKRecurrenceFrequency = [
           "daily": .daily, "weekly": .weekly, "monthly": .monthly, "yearly": .yearly,
         ][value.frequency]!
-        let end =
+        let end: EKRecurrenceEnd? =
           value.endDate.map(EKRecurrenceEnd.init(end:))
           ?? value.count.map(EKRecurrenceEnd.init(occurrenceCount:))
         return EKRecurrenceRule(

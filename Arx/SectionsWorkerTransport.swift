@@ -72,13 +72,13 @@ nonisolated internal enum SectionsDiagnostics {
     -> String
   {
     // The interval phrase is parent-composed from validated marker lines only.
-    let interval = stage.map { " " + $0 } ?? ""
+    let interval: String = stage.map { " " + $0 } ?? ""
     // Numbered child fates are fixed tokens too: ASCII digits only, and the
     // number is all that ever crosses this boundary.
     for (prefix, phrase) in [
       ("child_signaled_", "worker stopped by signal "), ("child_exit_", "worker exited, code "),
     ] where reason.hasPrefix(prefix) {
-      let digits = reason.dropFirst(prefix.count)
+      let digits: Substring = reason.dropFirst(prefix.count)
       guard !digits.isEmpty, digits.allSatisfy({ $0 >= "0" && $0 <= "9" }) else {
         return "unrecognized result; read unknown"
       }
@@ -146,13 +146,13 @@ internal enum SectionsWorkerTransport {
   // closed: non-marker bytes <= 16384, complete marker lines <= 512, and the
   // aggregate buffer <= 16896 at all times, so no partial or unknown line can
   // accumulate without bound.
-  nonisolated internal static let markerByteCap = 512
-  nonisolated internal static let nonMarkerByteCap = 16384
-  nonisolated internal static let aggregateByteCap = 16896
+  nonisolated internal static let markerByteCap: Int = 512
+  nonisolated internal static let nonMarkerByteCap: Int = 16384
+  nonisolated internal static let aggregateByteCap: Int = 16896
   // The batch action also carries the per-reminder reader markers: four fixed
   // lines (108 bytes) for each of at most 200 reminders, plus the outer lines.
   // Only the batch action gets this larger marker bound.
-  nonisolated internal static let sectionsMarkerByteCap = 24_576
+  nonisolated internal static let sectionsMarkerByteCap: Int = 24_576
   nonisolated internal static func markerCap(for action: String) -> Int {
     action == "sections" ? sectionsMarkerByteCap : markerByteCap
   }
@@ -160,11 +160,11 @@ internal enum SectionsWorkerTransport {
   // the sections.read window. Within one reminder they come in this order, but
   // a stream may lose lines or repeat a cycle, so the parser counts cycles
   // rather than demanding one exact sequence.
-  nonisolated internal static let sectionsInnerStages = [
+  nonisolated internal static let sectionsInnerStages: [String] = [
     "objects.bind.before", "objects.bind.after",
     "membership.call.before", "membership.call.after",
   ]
-  nonisolated internal static let sectionsReminderBound = 200
+  nonisolated internal static let sectionsReminderBound: Int = 200
   // The batch reply carries up to 64KB of fixed-shape rows plus its marker
   // prefix; every other action keeps the original bounds.
   nonisolated internal static func outputCaps(for action: String) -> (
@@ -176,7 +176,7 @@ internal enum SectionsWorkerTransport {
   // Zero validated markers is its own closed wording, stated as-is: the child
   // died before the first marker, or the marker output was lost. It is never
   // silently folded into the plain no-stage phrases.
-  nonisolated internal static let noMarkerStage =
+  nonisolated internal static let noMarkerStage: String =
     "no stage marker received (checkpoint not reached or output lost)"
   nonisolated internal static let expectedStages: [String: [String]] = [
     "labels": [
@@ -222,23 +222,23 @@ internal enum SectionsWorkerTransport {
   }
 
   nonisolated internal static func splitMarkers(_ output: Data, action: String) -> MarkerSplit {
-    let operations = expectedStages[action] ?? []
-    let expected = operations.flatMap { [$0 + ".before", $0 + ".after"] }
+    let operations: [String] = expectedStages[action] ?? []
+    let expected: [String] = operations.flatMap { [$0 + ".before", $0 + ".after"] }
     var markers: [String] = []
-    var markerBytes = 0
-    var rest = output
-    let caps = outputCaps(for: action)
-    let markerLimit = markerCap(for: action)
-    let inner = action == "sections" ? sectionsInnerStages : []
+    var markerBytes: Int = 0
+    var rest: Data = output
+    let caps: (nonMarker: Int, aggregate: Int) = outputCaps(for: action)
+    let markerLimit: Int = markerCap(for: action)
+    let inner: [String] = action == "sections" ? sectionsInnerStages : []
     // A line still open at 33+ bytes can never be a valid marker and stays in
     // the non-marker rest; a partial line at the end likewise stays behind.
     while let newline = rest.prefix(33).firstIndex(of: 0x0A) {
-      let line = rest[...newline]
+      let line: Data = rest[...newline]
       guard line.count <= 32,
         let text = String(data: line, encoding: .utf8),
         text.hasPrefix("stage="), text.hasSuffix("\n")
       else { break }
-      let token = String(text.dropFirst(6).dropLast(1))
+      let token: String = String(text.dropFirst(6).dropLast(1))
       guard expected.contains(token) || inner.contains(token) else { break }
       markers.append(token)
       markerBytes += line.count
@@ -253,9 +253,9 @@ internal enum SectionsWorkerTransport {
     // The received lines must form an in-order subsequence of the expected
     // sequence for OUTER markers: out-of-order, duplicate or unknown-position
     // outer markers are malformed output, never silently absorbed.
-    var cursor = 0
-    var innerPosition = -1
-    var reminderCycles = 0
+    var cursor: Int = 0
+    var innerPosition: Int = -1
+    var reminderCycles: Int = 0
     // Reader markers are loss-tolerant: a lost line must never turn a valid
     // reply into a rejected one, and a present line never proves a read. A
     // marker stream cannot tell a duplicate or backward line from the next
@@ -266,7 +266,7 @@ internal enum SectionsWorkerTransport {
     // matched outer token after sections.read.before (including a lost
     // sections.read.after's successors, reply.encode) makes later reader lines
     // malformed. Every decoded identity and reply gate is unchanged.
-    let windowClose = expected.firstIndex(of: "sections.read.before") ?? -1
+    let windowClose: Array<String>.Index = expected.firstIndex(of: "sections.read.before") ?? -1
     for token in markers {
       if let position = inner.firstIndex(of: token) {
         guard cursor - 1 <= windowClose else {
@@ -291,13 +291,13 @@ internal enum SectionsWorkerTransport {
     }
     var stage: String?
     if let last = markers.last {
-      let isBefore = last.hasSuffix(".before")
-      let operation = String(last.dropLast(isBefore ? 7 : 6))
-      let phrase = stagePhrases[operation] ?? operation
+      let isBefore: Bool = last.hasSuffix(".before")
+      let operation: String = String(last.dropLast(isBefore ? 7 : 6))
+      let phrase: String = stagePhrases[operation] ?? operation
       if isBefore {
         stage = "during " + phrase
       } else if let index = operations.firstIndex(of: operation), index + 1 < operations.count {
-        let next = stagePhrases[operations[index + 1]] ?? operations[index + 1]
+        let next: String = stagePhrases[operations[index + 1]] ?? operations[index + 1]
         stage = "after " + phrase + ", before " + next
       } else {
         stage = "after " + phrase
@@ -312,7 +312,7 @@ internal enum SectionsWorkerTransport {
     path: String, total: Int, body: Int, exitStatus: Int32? = nil,
     startsWithBrace: Bool? = nil, stage: String? = nil
   ) -> String {
-    var parts = ["path=" + path, "bytes=\(total)", "body=\(body)"]
+    var parts: [String] = ["path=" + path, "bytes=\(total)", "body=\(body)"]
     if let exitStatus { parts.append("exit=\(exitStatus)") }
     if let startsWithBrace { parts.append("starts_with_brace=" + (startsWithBrace ? "yes" : "no")) }
     if let stage { parts.append("stage=" + stage) }
@@ -342,28 +342,31 @@ internal enum SectionsWorkerTransport {
     // All admission hashing and the child exchange share one budget. Batch
     // callers pass a budget above the worker's 30-second self-terminating
     // alarm; every other caller keeps the original 10 seconds.
-    let deadline = DispatchTime.now().uptimeNanoseconds + budgetSeconds * 1_000_000_000
-    let nonce = UUID().uuidString
+    let deadline: UInt64 = DispatchTime.now().uptimeNanoseconds + budgetSeconds * 1_000_000_000
+    let nonce: String = UUID().uuidString
     if !attributionEnabled
       || !SectionsBuildAttribution.lowercaseHex(revision, count: 40)
       || !SectionsBuildAttribution.lowercaseHex(manifest, count: 64)
     {
       // Preserve the ordinary one-read route without imposing source-stamp or
       // helper-file admission. It reports no established build attribution.
-      var ordinary = call(
+      var ordinary: SectionsReply = call(
         executable: executable, arguments: [], action: action, fields: fields,
         expectedNonce: nonce, deadline: deadline)
       ordinary.requestNonce = nonce
       return ordinary
     }
-    var result = SectionsReply(state: "unknown", reason: "helper_identity_unverified")
+    var result: SectionsReply = SectionsReply(
+      state: "unknown", reason: "helper_identity_unverified")
     do {
-      let beforeHash = try SectionsBuildAttribution.helperDigest(executable, deadline: deadline)
+      let beforeHash: String = try SectionsBuildAttribution.helperDigest(
+        executable, deadline: deadline)
       result = call(
         executable: executable, arguments: [], action: action, fields: fields,
         expectedNonce: nonce, expectedRevision: revision, expectedManifest: manifest,
         deadline: deadline)
-      let afterHash = try SectionsBuildAttribution.helperDigest(executable, deadline: deadline)
+      let afterHash: String = try SectionsBuildAttribution.helperDigest(
+        executable, deadline: deadline)
       guard beforeHash == afterHash else {
         throw SectionsBuildAttribution.AttributionFailure.unverified
       }
@@ -386,7 +389,7 @@ internal enum SectionsWorkerTransport {
     expectedNonce: String? = nil, expectedRevision: String? = nil,
     expectedManifest: String? = nil, deadline: UInt64? = nil
   ) -> SectionsReply {
-    var input = fields
+    var input: [String: String] = fields
     input["action"] = action
     if let expectedNonce {
       guard UUID(uuidString: expectedNonce)?.uuidString == expectedNonce else {
@@ -397,24 +400,24 @@ internal enum SectionsWorkerTransport {
     guard let bytes = try? JSONEncoder().encode(input), bytes.count <= 4096 else {
       return SectionsReply(state: "unknown", reason: "input_unavailable")
     }
-    let process = Process()
+    let process: Process = Process()
     process.executableURL = executable
     process.arguments = arguments
-    let stdin = Pipe()
-    let stdout = Pipe()
+    let stdin: Pipe = Pipe()
+    let stdout: Pipe = Pipe()
     process.standardInput = stdin
     process.standardOutput = stdout
     // No private diagnostic stream is retained or allowed to fill a pipe.
     process.standardError = FileHandle.nullDevice
     // A fast permission refusal may close stdin before this write. Ignore only
     // SIGPIPE for this thread so EPIPE becomes a caught error, not app death.
-    var blocked = sigset_t()
-    var previous = sigset_t()
+    var blocked: sigset_t = sigset_t()
+    var previous: sigset_t = sigset_t()
     sigemptyset(&blocked)
     sigaddset(&blocked, SIGPIPE)
     pthread_sigmask(SIG_BLOCK, &blocked, &previous)
     defer {
-      var pending = sigset_t()
+      var pending: sigset_t = sigset_t()
       sigpending(&pending)
       if sigismember(&pending, SIGPIPE) == 1 {
         var received: Int32 = 0
@@ -425,7 +428,7 @@ internal enum SectionsWorkerTransport {
     // One deadline bounds everything that waits on the child: the input write,
     // the run and the output drain. Launch itself is a single spawn call that
     // refuses fast on a missing child. The worker enforces SIGALRM at entry.
-    let until = deadline ?? (DispatchTime.now().uptimeNanoseconds + 10_000_000_000)
+    let until: UInt64 = deadline ?? (DispatchTime.now().uptimeNanoseconds + 10_000_000_000)
     guard DispatchTime.now().uptimeNanoseconds < until else {
       return SectionsReply(state: "unknown", reason: "timeout")
     }
@@ -437,10 +440,10 @@ internal enum SectionsWorkerTransport {
     }
     // Both pipe ends must be nonblocking so no child behavior can stall the
     // parent past the deadline; failing to set that refuses the exchange closed.
-    let descriptor = stdout.fileHandleForReading.fileDescriptor
-    let writeDescriptor = stdin.fileHandleForWriting.fileDescriptor
+    let descriptor: Int32 = stdout.fileHandleForReading.fileDescriptor
+    let writeDescriptor: Int32 = stdin.fileHandleForWriting.fileDescriptor
     func makeNonblocking(_ fd: Int32) -> Bool {
-      let flags = fcntl(fd, F_GETFL)
+      let flags: Int32 = fcntl(fd, F_GETFL)
       return flags >= 0 && fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0
     }
     guard makeNonblocking(descriptor), makeNonblocking(writeDescriptor) else {
@@ -450,10 +453,10 @@ internal enum SectionsWorkerTransport {
     }
     // The input write shares the deadline: a child that never reads cannot stall
     // the parent, and a fast refusal closing stdin fails the write with EPIPE.
-    var writeComplete = false
-    var written = 0
+    var writeComplete: Bool = false
+    var written: Int = 0
     while !writeComplete && DispatchTime.now().uptimeNanoseconds < until {
-      let count = bytes.withUnsafeBytes { buffer -> Int in
+      let count: Int = bytes.withUnsafeBytes { buffer -> Int in
         guard let base = buffer.baseAddress else { return 0 }
         return write(writeDescriptor, base + written, buffer.count - written)
       }
@@ -473,15 +476,15 @@ internal enum SectionsWorkerTransport {
     // the deadline; bytes past the aggregate bound are counted and discarded.
     // Each read rechecks the deadline, so even a continuously writing child
     // cannot hold the parent past it.
-    let caps = outputCaps(for: action)
-    var output = Data()
-    var total = 0
-    var sawEOF = false
-    var readFailed = false
-    var chunk = [UInt8](repeating: 0, count: 8192)
+    let caps: (nonMarker: Int, aggregate: Int) = outputCaps(for: action)
+    var output: Data = Data()
+    var total: Int = 0
+    var sawEOF: Bool = false
+    var readFailed: Bool = false
+    var chunk: [UInt8] = [UInt8](repeating: 0, count: 8192)
     drain: while DispatchTime.now().uptimeNanoseconds < until {
       while DispatchTime.now().uptimeNanoseconds < until {
-        let count = chunk.withUnsafeMutableBytes { read(descriptor, $0.baseAddress, $0.count) }
+        let count: Int = chunk.withUnsafeMutableBytes { read(descriptor, $0.baseAddress, $0.count) }
         if count > 0 {
           total += count
           if output.count < caps.aggregate {
@@ -515,7 +518,7 @@ internal enum SectionsWorkerTransport {
     // Marker extraction happens before fate classification so a stopped child
     // can name the bounded interval it reached. Overflow and malformed marker
     // sequences fail closed here, after any needed kill.
-    let split = splitMarkers(output, action: action)
+    let split: SectionsWorkerTransport.MarkerSplit = splitMarkers(output, action: action)
     if split.overflow || total > caps.aggregate {
       if process.isRunning {
         kill(process.processIdentifier, SIGKILL)
