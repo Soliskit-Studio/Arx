@@ -7,6 +7,30 @@
 
 import Foundation
 
+private let maximumYear: Int = 9_999
+private let monthsPerYear: Int = 12
+private let maxDaysPerMonth: Int = 31
+private let maxHour: Int = 23
+private let maxMinute: Int = 59
+private let maxRelativeOffsetSeconds: Double = 31_536_000  // One year; offsets look backward only.
+private let maxLatitudeDegrees: Double = 90
+private let maxLongitudeDegrees: Double = 180
+private let maxRadiusMeters: Double = 100_000
+private let maxLabelLength: Int = 256
+private let maxRecurrenceInterval: Int = 999
+private let maxRecurrenceCount: Int = 100_000
+private let daysPerWeek: Int = 7
+private let maxWeeksPerYear: Int = 53
+private let maxDaysPerYear: Int = 366
+private let maxRuleValues: Int = 366  // Longest by-day/by-position list in a repeat rule.
+private let maxTitleLength: Int = 1_024
+private let maxNotesLength: Int = 32_768
+private let maxLocationLength: Int = 1_024
+private let maxURLLength: Int = 2_048
+private let maxPriority: Int = 9
+private let maxAlarmsPerReminder: Int = 10
+private let maxRepeatRulesPerReminder: Int = 10
+
 public enum BridgeFailure: Error, Equatable, Sendable {
   case denied, invalid, conflict, unavailable, ambiguous, rateLimited, sessionFull, tooLarge
 }
@@ -61,9 +85,10 @@ public struct ReminderDate: Codable, Equatable, Sendable {
     self.timeZone = timeZone
   }
   public func validate() throws {
-    guard (1...9_999).contains(year), (1...12).contains(month), (1...31).contains(day),
-      (hour == nil) == (minute == nil), hour.map({ (0...23).contains($0) }) ?? true,
-      minute.map({ (0...59).contains($0) }) ?? true,
+    guard (1...maximumYear).contains(year), (1...monthsPerYear).contains(month),
+      (1...maxDaysPerMonth).contains(day),
+      (hour == nil) == (minute == nil), hour.map({ (0...maxHour).contains($0) }) ?? true,
+      minute.map({ (0...maxMinute).contains($0) }) ?? true,
       timeZone.map({ TimeZone(identifier: $0) != nil }) ?? true
     else { throw BridgeFailure.invalid }
     var c: Calendar = Calendar(identifier: .gregorian)
@@ -102,15 +127,19 @@ public struct ReminderAlarm: Codable, Equatable, Sendable {
       throw BridgeFailure.invalid
     }
     if let offset = relativeOffset {
-      guard offset.isFinite, (-31_536_000...0).contains(offset) else { throw BridgeFailure.invalid }
+      guard offset.isFinite, (-maxRelativeOffsetSeconds...0).contains(offset) else {
+        throw BridgeFailure.invalid
+      }
     }
     if geo {
       guard let lat = latitude, let lon = longitude, let r = radius, let p = proximity,
-        lat.isFinite, lon.isFinite, r.isFinite, (-90...90).contains(lat),
-        (-180...180).contains(lon), (0...100_000).contains(r), ["enter", "leave"].contains(p)
+        lat.isFinite, lon.isFinite, r.isFinite,
+        (-maxLatitudeDegrees...maxLatitudeDegrees).contains(lat),
+        (-maxLongitudeDegrees...maxLongitudeDegrees).contains(lon),
+        (0...maxRadiusMeters).contains(r), ["enter", "leave"].contains(p)
       else { throw BridgeFailure.invalid }
     }
-    guard (label?.count ?? 0) <= 256 else { throw BridgeFailure.invalid }
+    guard (label?.count ?? 0) <= maxLabelLength else { throw BridgeFailure.invalid }
   }
 }
 
@@ -158,16 +187,22 @@ public struct ReminderRepeat: Codable, Equatable, Sendable {
   }
   public func validate() throws {
     guard ["daily", "weekly", "monthly", "yearly"].contains(frequency),
-      (1...999).contains(interval),
-      !(count != nil && endDate != nil), count.map({ (1...100_000).contains($0) }) ?? true,
+      (1...maxRecurrenceInterval).contains(interval),
+      !(count != nil && endDate != nil),
+      count.map({ (1...maxRecurrenceCount).contains($0) }) ?? true,
       calendarIdentifier == nil || calendarIdentifier == "gregorian",
       firstDayOfWeek == nil || firstDayOfWeek == 0, (daysOfWeek?.count ?? 0) <= 100,
-      daysOfWeek?.allSatisfy({ (1...7).contains($0.day) && (-53...53).contains($0.week) }) ?? true
+      daysOfWeek?.allSatisfy({ dayOfWeek in
+        (1...daysPerWeek).contains(dayOfWeek.day)
+          && (-maxWeeksPerYear...maxWeeksPerYear).contains(dayOfWeek.week)
+      }) ?? true
     else { throw BridgeFailure.invalid }
     for (values, limit) in [
-      (daysOfMonth, 31), (monthsOfYear, 12), (weeksOfYear, 53), (daysOfYear, 366), (positions, 366),
+      (daysOfMonth, maxDaysPerMonth), (monthsOfYear, monthsPerYear),
+      (weeksOfYear, maxWeeksPerYear),
+      (daysOfYear, maxDaysPerYear), (positions, maxDaysPerYear),
     ] {
-      guard (values?.count ?? 0) <= 366,
+      guard (values?.count ?? 0) <= maxRuleValues,
         values?.allSatisfy({ $0 != 0 && (-limit...limit).contains($0) }) ?? true
       else { throw BridgeFailure.invalid }
     }
@@ -189,10 +224,12 @@ public struct ReminderFields: Codable, Equatable, Sendable {
 
   public init(title: String = "") { self.title = title }
   public func validate() throws {
-    guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, title.count <= 1_024,
-      (notes?.count ?? 0) <= 32_768, (location?.count ?? 0) <= 1_024,
-      (url?.count ?? 0) <= 2_048, (0...9).contains(priority), alarms.count <= 10,
-      repeats.count <= 10
+    guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+      title.count <= maxTitleLength,
+      (notes?.count ?? 0) <= maxNotesLength, (location?.count ?? 0) <= maxLocationLength,
+      (url?.count ?? 0) <= maxURLLength, (0...maxPriority).contains(priority),
+      alarms.count <= maxAlarmsPerReminder,
+      repeats.count <= maxRepeatRulesPerReminder
     else { throw BridgeFailure.invalid }
     if let url {
       guard let u = URL(string: url), ["http", "https"].contains(u.scheme?.lowercased() ?? ""),

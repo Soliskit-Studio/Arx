@@ -10,6 +10,10 @@
 import BridgeCore
 import Foundation
 
+private let maxListNameBytes: Int = 256
+private let gitRevisionHexLength: Int = 40  // SHA-1 revision hex length.
+private let manifestHexLength: Int = 64  // SHA-256 manifest hex length.
+
 nonisolated internal enum SectionsReader {
   /// Pure mapping, separately testable. `ids` are the reminders being served;
   /// rows for any other id are ignored, and an id answered twice is Unknown.
@@ -56,7 +60,7 @@ nonisolated internal enum SectionsReader {
   }
 
   internal static func boundedName(_ value: String?) -> String? {
-    guard let value, !value.isEmpty, value.utf8.count <= 256,
+    guard let value, !value.isEmpty, value.utf8.count <= maxListNameBytes,
       !value.contains("\n"), !value.contains("\r")
     else { return nil }
     return value
@@ -65,9 +69,13 @@ nonisolated internal enum SectionsReader {
   /// True only for a build made from a clean tracked tree with attribution
   /// enabled. Any other build never starts the helper and serves Unknown.
   internal static var buildAttributed: Bool {
-    ARXSectionWorker.requiresAttribution()
-      && SectionsBuildAttribution.lowercaseHex(ARXSectionWorker.sourceRevision(), count: 40)
-      && SectionsBuildAttribution.lowercaseHex(ARXSectionWorker.sourceManifest(), count: 64)
+    guard ARXSectionWorker.requiresAttribution() else {
+      return false
+    }
+    let revision: String = ARXSectionWorker.sourceRevision()
+    let manifest: String = ARXSectionWorker.sourceManifest()
+    return SectionsBuildAttribution.lowercaseHex(revision, count: gitRevisionHexLength)
+      && SectionsBuildAttribution.lowercaseHex(manifest, count: manifestHexLength)
   }
 
   internal static let statusAttributed: String =

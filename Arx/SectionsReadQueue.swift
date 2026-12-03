@@ -14,6 +14,9 @@
 
 import Foundation
 
+private let batchReadBudgetSeconds: UInt64 = 35  // Covers the worker's 30-second alarm.
+private let nanosecondsPerSecond: UInt64 = 1_000_000_000
+
 internal actor SectionsReadQueue {
   nonisolated internal struct Key: Hashable, Sendable {
     internal let sourceID: String
@@ -49,11 +52,11 @@ internal actor SectionsReadQueue {
       await Task.detached {
         SectionsWorkerTransport.call(
           action: "sections", fields: ["sourceID": key.sourceID, "listID": key.listID],
-          budgetSeconds: 35)
+          budgetSeconds: batchReadBudgetSeconds)
       }.value
     }
   ) {
-    self.startDeadlineNanoseconds = startDeadlineSeconds * 1_000_000_000
+    self.startDeadlineNanoseconds = startDeadlineSeconds * nanosecondsPerSecond
     self.perform = perform
   }
 

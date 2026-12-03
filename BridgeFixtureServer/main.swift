@@ -8,20 +8,26 @@
 import BridgeCore
 import Foundation
 
+private let expectedArgumentCount: Int = 4  // Executable, origin, fixtures directory, port.
+private let directoryArgumentIndex: Int = 2
+private let portArgumentIndex: Int = 3
+private let pagedFixtureRowCount: Int = 105
+
 @main
 internal struct FixtureServer {
   @MainActor
   internal static func main() async throws {
     // This executable never constructs EventKitStore or requests Apple access.
-    guard CommandLine.arguments.count == 4 else { throw BridgeFailure.invalid }
+    guard CommandLine.arguments.count == expectedArgumentCount else { throw BridgeFailure.invalid }
     let origin: String = CommandLine.arguments[1]
-    let directory: URL = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
-    let port: Int = Int(CommandLine.arguments[3]) ?? 0
+    let path: String = CommandLine.arguments[directoryArgumentIndex]
+    let directory: URL = URL(fileURLWithPath: path, isDirectory: true)
+    let port: Int = Int(CommandLine.arguments[portArgumentIndex]) ?? 0
     let store: FixtureStore = FixtureStore()
     // A separate selected fixture list exercises browser pagination without
     // changing the small CRUD examples or touching real EventKit data.
     store.collections.append(.init(id: "pages", title: "Paged fixture"))
-    for index in 0..<105 {
+    for index in 0..<pagedFixtureRowCount {
       let id: String = String(format: "page-%03d", index)
       store.rows[id] = SharedReminder(
         id: id, listID: "pages", fields: .init(title: "Page fixture \(index)"))

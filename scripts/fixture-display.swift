@@ -9,6 +9,17 @@ import AppKit
 import CoreGraphics
 import Foundation
 
+private let errorDisplayModesUnreadable: Int = 2
+private let errorDisplayConfigFailed: Int = 3
+private let errorNoSuitableMode: Int = 4
+private let errorGeometryNotReached: Int = 5
+private let errorModeRestoreMismatch: Int = 6
+private let errorMultipleScreens: Int = 7
+private let minScreenWidth: Int = 1_280
+private let minScreenHeight: Int = 800
+private let geometryRetryCount: Int = 20
+private let geometryRetrySleepSeconds: Double = 0.1
+
 // CI-only: use an advertised mode for the fixture child, then restore it.
 @MainActor
 internal func withFixtureDisplay() throws -> Int32 {
@@ -24,7 +35,7 @@ internal func withFixtureDisplay() throws -> Int32 {
     let modes = CGDisplayCopyAllDisplayModes(display, nil) as? [CGDisplayMode]
   else {
     throw NSError(
-      domain: "FixtureDisplay", code: 2,
+      domain: "FixtureDisplay", code: errorDisplayModesUnreadable,
       userInfo: [
         NSLocalizedDescriptionKey: "Cannot read the CI display modes."
       ])
@@ -35,7 +46,7 @@ internal func withFixtureDisplay() throws -> Int32 {
   }
   guard NSScreen.screens.count == 1 else {
     throw NSError(
-      domain: "FixtureDisplay", code: 7,
+      domain: "FixtureDisplay", code: errorMultipleScreens,
       userInfo: [
         NSLocalizedDescriptionKey: "Fixture display setup requires one CI screen."
       ])
@@ -48,7 +59,7 @@ internal func withFixtureDisplay() throws -> Int32 {
     guard CGBeginDisplayConfiguration(&configuration) == .success,
       let configuration
     else {
-      throw NSError(domain: "FixtureDisplay", code: 3)
+      throw NSError(domain: "FixtureDisplay", code: errorDisplayConfigFailed)
     }
     let prepared: CGError = CGConfigureDisplayWithDisplayMode(configuration, display, mode, nil)
     guard prepared == .success else {
@@ -61,15 +72,16 @@ internal func withFixtureDisplay() throws -> Int32 {
     }
   }
   let bounds: CGRect = CGDisplayBounds(display)
-  let needsMode: Bool = bounds.width < 1_280 || bounds.height < 800
+  let needsMode: Bool =
+    bounds.width < CGFloat(minScreenWidth) || bounds.height < CGFloat(minScreenHeight)
   if needsMode {
     guard
-      let selected = modes.filter({ $0.width >= 1_280 && $0.height >= 800 })
+      let selected = modes.filter({ $0.width >= minScreenWidth && $0.height >= minScreenHeight })
         .min(by: { $0.width * $0.height < $1.width * $1.height })
     else {
       let tooSmall: String = "No advertised CI mode is large enough for the 1200x650 fixture."
       throw NSError(
-        domain: "FixtureDisplay", code: 4,
+        domain: "FixtureDisplay", code: errorNoSuitableMode,
         userInfo: [NSLocalizedDescriptionKey: tooSmall])
     }
     try configure(selected)
@@ -78,13 +90,18 @@ internal func withFixtureDisplay() throws -> Int32 {
   var result: Int32 = 1
   var childError: (any Error)?
   do {
-    for _ in 0..<20 {
-      if CGDisplayBounds(display).width >= 1_280, CGDisplayBounds(display).height >= 800 { break }
-      Thread.sleep(forTimeInterval: 0.1)
+    for _ in 0..<geometryRetryCount {
+      let current: CGRect = CGDisplayBounds(display)
+      if current.width >= CGFloat(minScreenWidth), current.height >= CGFloat(minScreenHeight) {
+        break
+      }
+      Thread.sleep(forTimeInterval: geometryRetrySleepSeconds)
     }
-    guard CGDisplayBounds(display).width >= 1_280, CGDisplayBounds(display).height >= 800 else {
+    guard CGDisplayBounds(display).width >= CGFloat(minScreenWidth),
+      CGDisplayBounds(display).height >= CGFloat(minScreenHeight)
+    else {
       throw NSError(
-        domain: "FixtureDisplay", code: 5,
+        domain: "FixtureDisplay", code: errorGeometryNotReached,
         userInfo: [
           NSLocalizedDescriptionKey: "CI display did not reach the required geometry."
         ])
@@ -105,7 +122,7 @@ internal func withFixtureDisplay() throws -> Int32 {
     try configure(original)
     guard CGDisplayCopyDisplayMode(display)?.ioDisplayModeID == original.ioDisplayModeID else {
       throw NSError(
-        domain: "FixtureDisplay", code: 6,
+        domain: "FixtureDisplay", code: errorModeRestoreMismatch,
         userInfo: [
           NSLocalizedDescriptionKey: "CI display mode restoration did not match."
         ])
