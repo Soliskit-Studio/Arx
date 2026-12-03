@@ -8,6 +8,7 @@
 import XCTest
 
 internal final class ArxUITests: XCTestCase {
+  private var app: XCUIApplication?
 
   override internal func setUpWithError() throws {
     // Put setup code here. This method is called before the invocation of each test method in the class.
@@ -15,18 +16,20 @@ internal final class ArxUITests: XCTestCase {
     // In UI tests it is usually best to stop immediately when a failure occurs.
     continueAfterFailure = false
 
-    // In UI tests it’s important to set the initial state - such as interface orientation - required for your tests before they run. The setUp method is a good place to do this.
+    // In UI tests it’s important to set the initial state - such as interface
+    // orientation - required for your tests before they run.
+    app = XCUIApplication()
   }
 
   override internal func tearDownWithError() throws {
-    // Put teardown code here. This method is called after the invocation of each test method in the class.
+    app?.terminate()
+    app = nil
   }
 
   @MainActor
   internal func testExample() {
     // UI tests must launch the application that they test.
-    let app: XCUIApplication = XCUIApplication()
-    app.launch()
+    app?.launch()
 
     // Use XCTAssert and related functions to verify your tests produce the correct results.
     // XCUIAutomation Documentation
@@ -39,5 +42,9 @@ internal final class ArxUITests: XCTestCase {
     measure(metrics: [XCTApplicationLaunchMetric()]) {
       XCUIApplication().launch()
     }
+  }
+
+  deinit {
+    // No resources to release.
   }
 }

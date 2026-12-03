@@ -20,20 +20,28 @@ internal let package: Package = Package(
   ],
   targets: [
     .executableTarget(
-      name: "BridgeFixtureServer", dependencies: ["BridgeCore"], path: "BridgeFixtureServer"),
+      name: "BridgeFixtureServer",
+      dependencies: ["BridgeCore"],
+      path: "BridgeFixtureServer"
+    ),
     .target(
       name: "BridgeCore",
       dependencies: [
         .product(name: "Hummingbird", package: "hummingbird"),
         .product(name: "HTTPTypes", package: "swift-http-types"),
         .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
-      ], path: "BridgeCore", resources: [.copy("Web")]),
+      ],
+      path: "BridgeCore",
+      resources: [.copy("Web")]
+    ),
     .testTarget(
       name: "BridgeCoreTests",
       dependencies: [
-        "BridgeCore", .product(name: "HummingbirdTesting", package: "hummingbird"),
+        "BridgeCore",
+        .product(name: "HummingbirdTesting", package: "hummingbird"),
         .product(name: "HTTPTypes", package: "swift-http-types"),
       ],
-      path: "BridgeCoreTests"),
+      path: "BridgeCoreTests"
+    ),
   ]
 )
