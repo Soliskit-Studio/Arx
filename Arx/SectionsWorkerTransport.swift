@@ -743,7 +743,7 @@ internal enum SectionsWorkerTransport {
 
 // Preserve the ordinary one-read route without imposing source-stamp or
 // helper-file admission. It reports no established build attribution.
-private func sectionsOrdinaryReply(
+nonisolated private func sectionsOrdinaryReply(
   executable: URL,
   action: String,
   fields: [String: String],
@@ -766,7 +766,7 @@ private func sectionsOrdinaryReply(
 
 // The source-stamped route: call with the expected stamps and trust the
 // reply only if the helper file did not change around the exchange.
-private func sectionsVerifiedReply(
+nonisolated private func sectionsVerifiedReply(
   executable: URL,
   action: String,
   fields: [String: String],
