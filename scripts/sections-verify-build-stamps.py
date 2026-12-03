@@ -3,15 +3,70 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 MAX_HEADER_BYTES = 4096
+MAX_REF_BYTES = 4096
+MAX_PACKED_REFS_BYTES = 1024 * 1024
 EXPECTED_HEADER_COUNT = 2
 MAX_REVISION_LENGTH = 40
 MANIFEST_LENGTH = 64
+REVISION_PATTERN = r"[a-f0-9]{40}"
+
+
+
+def read_ref_text(path: Path, limit: int) -> str:
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        with os.fdopen(descriptor, "rb") as stream:
+            descriptor = None
+            data = stream.read(limit + 1)
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+    if len(data) > limit:
+        raise ValueError("ref file exceeds bound")
+    return data.decode("ascii")
+
+
+def resolve_ref(git_dir: Path, ref: str) -> str:
+    loose = git_dir / ref
+    if loose.is_file() and not loose.is_symlink():
+        text = read_ref_text(loose, MAX_REF_BYTES).strip()
+        if not re.fullmatch(REVISION_PATTERN, text):
+            raise ValueError("unsupported loose ref content")
+        return text
+    packed = git_dir / "packed-refs"
+    if packed.is_file() and not packed.is_symlink():
+        for line in read_ref_text(packed, MAX_PACKED_REFS_BYTES).splitlines():
+            if line.startswith(("#", "^")):
+                continue
+            revision, _, name = line.partition(" ")
+            if name.strip() == ref and re.fullmatch(
+                    REVISION_PATTERN, revision):
+                return revision
+    raise ValueError("HEAD ref not resolvable")
+
+
+def head_revision() -> str:
+    # The runner can stall a fresh process for seconds right after a build,
+    # so HEAD is resolved from the metadata files instead of spawning git.
+    # Anything unexpected fails closed, exactly like a git error did.
+    git_dir = Path(".git")
+    if not git_dir.is_dir() or git_dir.is_symlink():
+        raise ValueError("git metadata directory not usable")
+    head = read_ref_text(git_dir / "HEAD", MAX_REF_BYTES).strip()
+    if re.fullmatch(REVISION_PATTERN, head):
+        return head
+    if not head.startswith("ref: "):
+        raise ValueError("unsupported HEAD content")
+    ref = head[len("ref: "):].strip()
+    if not re.fullmatch(r"refs/[A-Za-z0-9/_-]+", ref):
+        raise ValueError("unsupported HEAD ref name")
+    return resolve_ref(git_dir, ref)
 
 
 def emit_observation(label: str, record: dict[str, object]) -> None:
@@ -27,10 +82,7 @@ headers = list(Path(derived).glob("**/ArxSectionsBuildStamp.h"))
 emit_observation("Sections stamp header scan: ", {"mode": mode, "count": len(headers)})
 if len(headers) != EXPECTED_HEADER_COUNT:
     raise ValueError("expected exactly app and helper generated headers")
-expected_revision = subprocess.run(
-    ["/usr/bin/git", "rev-parse", "--verify", "HEAD"],
-    check=True, capture_output=True, timeout=5,
-).stdout.decode().strip()
+expected_revision = head_revision()
 observed: list[tuple[str, str, str]] = []
 for header in headers:
     if header.stat().st_size > MAX_HEADER_BYTES:
