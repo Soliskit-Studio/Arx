@@ -362,43 +362,7 @@ public final class SharingController {
         clients[id]?.uncertain.insert(command.operationID)
         result = try store.create(in: command.listID, fields: fields)
       } else {
-        let verified: (base: SharedReminder, current: SharedReminder) = try verifiedCurrent(command)
-        var current: SharedReminder = verified.current
-        let base: SharedReminder = verified.base
-        switch command.action {
-        case .create:
-          throw BridgeFailure.invalid
-
-        case .edit:
-          guard let fields = command.fields, fields.completed == current.fields.completed else {
-            throw BridgeFailure.invalid
-          }
-          current.fields = fields
-          outcome = .unknown
-          clients[id]?.uncertain.insert(command.operationID)
-          result = try store.save(current, replacing: base)
-
-        case .move:
-          guard let destination = command.destination else { throw BridgeFailure.invalid }
-          _ = try require(id, list: destination, action: .move)
-          current.listID = destination
-          outcome = .unknown
-          clients[id]?.uncertain.insert(command.operationID)
-          result = try store.save(current, replacing: base)
-
-        case .complete, .reopen:
-          current.fields.completed = command.action == .complete
-          outcome = .unknown
-          clients[id]?.uncertain.insert(command.operationID)
-          result = try store.save(current, replacing: base)
-
-        case .delete:
-          guard command.confirmation == current.fields.title else { throw BridgeFailure.invalid }
-          outcome = .unknown
-          clients[id]?.uncertain.insert(command.operationID)
-          try store.remove(current)
-          result = nil
-        }
+        result = try applyVerified(command, id: id, outcome: &outcome)
       }
     } catch let refusal as PrecommitRefusal {
       clients[id]?.uncertain.remove(command.operationID)
@@ -454,6 +418,50 @@ public final class SharingController {
       throw failure
     } catch {
       throw WriteFailure(error as? BridgeFailure ?? .ambiguous, outcome: outcome)
+    }
+  }
+
+  private func applyVerified(
+    _ command: Mutation,
+    id: UUID,
+    outcome: inout WriteOutcome
+  ) throws -> SharedReminder? {
+    let verified: (base: SharedReminder, current: SharedReminder) = try verifiedCurrent(command)
+    var current: SharedReminder = verified.current
+    let base: SharedReminder = verified.base
+    switch command.action {
+    case .create:
+      throw BridgeFailure.invalid
+
+    case .edit:
+      guard let fields = command.fields, fields.completed == current.fields.completed else {
+        throw BridgeFailure.invalid
+      }
+      current.fields = fields
+      outcome = .unknown
+      clients[id]?.uncertain.insert(command.operationID)
+      return try store.save(current, replacing: base)
+
+    case .move:
+      guard let destination = command.destination else { throw BridgeFailure.invalid }
+      _ = try require(id, list: destination, action: .move)
+      current.listID = destination
+      outcome = .unknown
+      clients[id]?.uncertain.insert(command.operationID)
+      return try store.save(current, replacing: base)
+
+    case .complete, .reopen:
+      current.fields.completed = command.action == .complete
+      outcome = .unknown
+      clients[id]?.uncertain.insert(command.operationID)
+      return try store.save(current, replacing: base)
+
+    case .delete:
+      guard command.confirmation == current.fields.title else { throw BridgeFailure.invalid }
+      outcome = .unknown
+      clients[id]?.uncertain.insert(command.operationID)
+      try store.remove(current)
+      return nil
     }
   }
 

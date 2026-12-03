@@ -104,47 +104,56 @@ internal struct ReviewFindingsTests {
     try await server.application().test(.live) { live in
       guard let port = live.port else { throw BridgeFailure.unavailable }
       try await TestClient.withClient(host: "localhost", port: port) { connection in
-        var headers: HTTPFields = HTTPFields()
-        let forwardedProto: HTTPField.Name = try #require(HTTPField.Name("X-Forwarded-Proto"))
-        headers[forwardedProto] = "https"
-        headers[.origin] = "https://bridge.example.com"
-        headers[.contentType] = "application/json"
-        let page: TestClient.Response = try await connection.execute(
-          .init("/", method: .get, authority: "bridge.example.com", headers: headers, body: nil)
+        try await verifyMalformedBodySession(
+          connection: connection, sharing: sharing, state: state
         )
-        #expect(page.status == .ok)
-        headers[.cookie] = "__Host-arx=\(state.token)"
-        let csrfTokenName: HTTPField.Name = try #require(HTTPField.Name("X-CSRF-Token"))
-        headers[csrfTokenName] = state.csrf
-        try await verifyConflictPayload(connection: connection, headers: headers, sharing: sharing)
-        let bad: TestClient.Response = try await connection.execute(
-          .init(
-            "/api/read",
-            method: .post,
-            authority: "bridge.example.com",
-            headers: headers,
-            body: .init(string: "{not json")
-          )
-        )
-        #expect(bad.status == .badRequest)
-        let session: TestClient.Response = try await connection.execute(
-          .init(
-            "/api/session",
-            method: .get,
-            authority: "bridge.example.com",
-            headers: headers,
-            body: nil
-          )
-        )
-        #expect(session.status == .ok)
-        try await verifyReplayAfterAuthLoss(
-          connection: connection, headers: headers, sharing: sharing
-        )
-
       }
     }
     sharing.stop()
   }
+}
+
+private func verifyMalformedBodySession(
+  connection: TestClient,
+  sharing: SharingController,
+  state: (token: String, csrf: String)
+) async throws {
+  var headers: HTTPFields = HTTPFields()
+  let forwardedProto: HTTPField.Name = try #require(HTTPField.Name("X-Forwarded-Proto"))
+  headers[forwardedProto] = "https"
+  headers[.origin] = "https://bridge.example.com"
+  headers[.contentType] = "application/json"
+  let page: TestClient.Response = try await connection.execute(
+    .init("/", method: .get, authority: "bridge.example.com", headers: headers, body: nil)
+  )
+  #expect(page.status == .ok)
+  headers[.cookie] = "__Host-arx=\(state.token)"
+  let csrfTokenName: HTTPField.Name = try #require(HTTPField.Name("X-CSRF-Token"))
+  headers[csrfTokenName] = state.csrf
+  try await verifyConflictPayload(connection: connection, headers: headers, sharing: sharing)
+  let bad: TestClient.Response = try await connection.execute(
+    .init(
+      "/api/read",
+      method: .post,
+      authority: "bridge.example.com",
+      headers: headers,
+      body: .init(string: "{not json")
+    )
+  )
+  #expect(bad.status == .badRequest)
+  let session: TestClient.Response = try await connection.execute(
+    .init(
+      "/api/session",
+      method: .get,
+      authority: "bridge.example.com",
+      headers: headers,
+      body: nil
+    )
+  )
+  #expect(session.status == .ok)
+  try await verifyReplayAfterAuthLoss(
+    connection: connection, headers: headers, sharing: sharing
+  )
 }
 
 private func verifyConflictPayload(

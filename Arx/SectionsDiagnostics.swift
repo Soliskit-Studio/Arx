@@ -35,158 +35,72 @@ nonisolated internal enum SectionsDiagnostics {
   }
 
   private static func accessPhrase(for reason: String) -> String? {
-    switch reason {
-    case "existing_permission_unavailable":
-      return "existing permission unavailable"
-
-    case "label_bound_exceeded":
-      return "label limit exceeded"
-
-    case "labels_unverified":
-      return "labels unverified"
-
-    case "selection_unavailable":
-      return "selection unavailable"
-
-    case "selection_timeout":
-      return "selection timed out"
-
-    case "selection_not_exactly_one":
-      return "expected one reminder"
-
-    case "identity_unverified":
-      return "object binding unverified"
-
-    case "identity_list_unverified":
-      return "list identity unverified"
-
-    case "identity_source_unverified":
-      return "account identity unverified"
-
-    case "identity_title_unverified":
-      return "title identity unverified"
-
-    default:
-      return nil
-    }
+    accessPhrases[reason]
   }
 
   private static func providerPhrase(for reason: String, interval: String) -> String? {
-    switch reason {
-    case "private_framework_unavailable":
-      return "private framework unavailable"
-
-    case "membership_api_unavailable":
-      return "membership API unavailable"
-
-    case "membership_unverified":
-      return "membership unverified"
-
-    case "membership_nil_no_error":
-      return "membership unverified (empty result, no error)"
-
-    case "membership_none_3009":
-      return "membership unverified (provider code -3009)"
-
-    case "membership_error":
-      return "membership unverified (lookup error)"
-
-    case "store_unavailable":
-      return "private store unavailable"
-
-    case "view_init_unavailable":
-      return "section view unavailable"
-
-    case "fetch_selector_unavailable":
-      return "membership lookup unavailable"
-
-    case "id_construction_unavailable":
-      return "membership identifier construction unavailable"
-
-    case "membership_section_identity":
-      return "membership unverified (section identity)"
-
-    case "membership_unnamed":
-      return "membership unverified (section unnamed)"
-
-    case "section_name_mismatch":
-      return "expected section did not match"
-
-    case "private_api_exception":
-      return "private API exception"
-
-    case "denied":
-      return "scope refused"
-
-    case "timeout":
+    if reason == "timeout" {
       return "worker timed out" + interval + "; read unknown"
-
-    case "read_busy":
-      return "section reading busy; read unknown"
-
-    default:
-      return nil
     }
+    return providerPhrases[reason]
   }
 
   private static func transportPhrase(for reason: String, interval: String) -> String {
-    switch reason {
-    case "worker_unavailable":
-      return "worker result unavailable; read unknown"
-
-    case "spawn_unavailable":
-      return "worker launch unavailable; read unknown"
-
-    case "input_unavailable":
-      return "worker input unavailable; read unknown"
-
-    case "request_binding_unverified":
-      return "worker request binding unverified; read unknown"
-
-    case "build_binding_unverified":
-      return "worker build binding unverified; read unknown"
-
-    case "helper_identity_unverified":
+    if reason == "helper_identity_unverified" {
       return "worker file identity unverified" + interval + "; read unknown"
-
-    case "spawn_failed":
-      return "worker launch failed; read unknown"
-
-    case "pipe_setup_failed":
-      return "worker channel setup failed; read unknown"
-
-    case "write_failed":
-      return "worker write failed; read unknown"
-
-    case "read_failed":
-      return "worker read failed; read unknown"
-
-    case "output_too_large":
-      return "reply too large; read unknown"
-
-    case "output_undecodable":
-      return "reply not readable; read unknown"
-
-    case "labels_too_large":
-      return "label names too large; read unknown"
-
-    case "sections_too_large":
-      return "section labels too large; read unknown"
-
-    case "sections_bound_exceeded":
-      return "list reminder limit exceeded; read unknown"
-
-    case "exact_object_name":
-      return "section label read"
-
-    case "exact_object_candidate":
-      return "candidate section matched"
-
-    case "fixture":
-      return "synthetic fixture"
-
-    default:
-      return "unrecognized result; read unknown"
     }
+    return transportPhrases[reason] ?? "unrecognized result; read unknown"
   }
 }
+
+nonisolated private let accessPhrases: [String: String] = [
+  "existing_permission_unavailable": "existing permission unavailable",
+  "label_bound_exceeded": "label limit exceeded",
+  "labels_unverified": "labels unverified",
+  "selection_unavailable": "selection unavailable",
+  "selection_timeout": "selection timed out",
+  "selection_not_exactly_one": "expected one reminder",
+  "identity_unverified": "object binding unverified",
+  "identity_list_unverified": "list identity unverified",
+  "identity_source_unverified": "account identity unverified",
+  "identity_title_unverified": "title identity unverified",
+]
+
+nonisolated private let providerPhrases: [String: String] = [
+  "private_framework_unavailable": "private framework unavailable",
+  "membership_api_unavailable": "membership API unavailable",
+  "membership_unverified": "membership unverified",
+  "membership_nil_no_error": "membership unverified (empty result, no error)",
+  "membership_none_3009": "membership unverified (provider code -3009)",
+  "membership_error": "membership unverified (lookup error)",
+  "store_unavailable": "private store unavailable",
+  "view_init_unavailable": "section view unavailable",
+  "fetch_selector_unavailable": "membership lookup unavailable",
+  "id_construction_unavailable": "membership identifier construction unavailable",
+  "membership_section_identity": "membership unverified (section identity)",
+  "membership_unnamed": "membership unverified (section unnamed)",
+  "section_name_mismatch": "expected section did not match",
+  "private_api_exception": "private API exception",
+  "denied": "scope refused",
+  "read_busy": "section reading busy; read unknown",
+]
+
+nonisolated private let transportPhrases: [String: String] = [
+  "worker_unavailable": "worker result unavailable; read unknown",
+  "spawn_unavailable": "worker launch unavailable; read unknown",
+  "input_unavailable": "worker input unavailable; read unknown",
+  "request_binding_unverified": "worker request binding unverified; read unknown",
+  "build_binding_unverified": "worker build binding unverified; read unknown",
+  "spawn_failed": "worker launch failed; read unknown",
+  "pipe_setup_failed": "worker channel setup failed; read unknown",
+  "write_failed": "worker write failed; read unknown",
+  "read_failed": "worker read failed; read unknown",
+  "output_too_large": "reply too large; read unknown",
+  "output_undecodable": "reply not readable; read unknown",
+  "labels_too_large": "label names too large; read unknown",
+  "sections_too_large": "section labels too large; read unknown",
+  "sections_bound_exceeded": "list reminder limit exceeded; read unknown",
+  "exact_object_name": "section label read",
+  "exact_object_candidate": "candidate section matched",
+  "fixture": "synthetic fixture",
+]

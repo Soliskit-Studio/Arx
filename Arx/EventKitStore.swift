@@ -154,22 +154,8 @@ internal final class EventKitStore: ReminderStore {
     basic.alarms = []
     try basic.validate()
     // Validate every changed advanced field before touching the EventKit object.
-    if fields.alarms != base?.fields.alarms {
-      guard fields.alarms.count <= maxAlarmsPerReminder else { throw BridgeFailure.invalid }
-      guard base?.unsupportedAlarms != true else { throw BridgeFailure.invalid }
-      for value in fields.alarms { try value.validate() }
-    }
-    if fields.repeats != base?.fields.repeats {
-      guard fields.repeats.count <= maxRepeatRulesPerReminder else { throw BridgeFailure.invalid }
-      for value in fields.repeats { try value.validate() }
-    }
-    if fields.alarms != base?.fields.alarms {
-      reminder.alarms = fields.alarms.map(ekAlarm)
-    }
-    if fields.repeats != base?.fields.repeats {
-      for value in fields.repeats { try value.validate() }
-      reminder.recurrenceRules = try fields.repeats.map(ekRecurrenceRule)
-    }
+    try validateAdvanced(fields, base: base)
+    try applyAdvanced(fields, to: reminder, base: base)
     if base == nil || fields.title != base?.fields.title { reminder.title = fields.title }
     if base == nil || fields.notes != base?.fields.notes { reminder.notes = fields.notes }
     if base == nil || fields.url != base?.fields.url {
@@ -194,6 +180,32 @@ internal final class EventKitStore: ReminderStore {
 }
 
 // EventKit conversion helpers, split out of the class body.
+
+// Validates every changed advanced field before the EventKit object is touched.
+private func validateAdvanced(_ fields: ReminderFields, base: SharedReminder?) throws {
+  if fields.alarms != base?.fields.alarms {
+    guard fields.alarms.count <= maxAlarmsPerReminder else { throw BridgeFailure.invalid }
+    guard base?.unsupportedAlarms != true else { throw BridgeFailure.invalid }
+    for value in fields.alarms { try value.validate() }
+  }
+  if fields.repeats != base?.fields.repeats {
+    guard fields.repeats.count <= maxRepeatRulesPerReminder else { throw BridgeFailure.invalid }
+    for value in fields.repeats { try value.validate() }
+  }
+}
+
+// Applies the changed advanced fields; unchanged ones are not reconstructed.
+private func applyAdvanced(
+  _ fields: ReminderFields, to reminder: EKReminder, base: SharedReminder?
+) throws {
+  if fields.alarms != base?.fields.alarms {
+    reminder.alarms = fields.alarms.map(ekAlarm)
+  }
+  if fields.repeats != base?.fields.repeats {
+    for value in fields.repeats { try value.validate() }
+    reminder.recurrenceRules = try fields.repeats.map(ekRecurrenceRule)
+  }
+}
 private func dateValue(_ dateComponents: DateComponents?) -> ReminderDate? {
   guard let dateComponents, let year = dateComponents.year,
     let month = dateComponents.month, let day = dateComponents.day
