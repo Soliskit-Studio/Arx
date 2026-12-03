@@ -55,6 +55,8 @@ $(SRCROOT)/Arx/SectionsList.swift
 $(SRCROOT)/Arx/SectionsReadQueue.swift
 $(SRCROOT)/Arx/SectionsReader.swift
 $(SRCROOT)/Arx/SectionsReply.swift
+$(SRCROOT)/Arx/SectionsWorkerProcess.swift
+$(SRCROOT)/Arx/SectionsWorkerReplies.swift
 $(SRCROOT)/Arx/SectionsWorkerTransport.swift
 $(SRCROOT)/ArxTests/ArxTests.swift
 $(SRCROOT)/ArxTests/BasicFieldPreservationTests.swift
