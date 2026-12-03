@@ -14,8 +14,8 @@
 
 import Foundation
 
-private let batchReadBudgetSeconds: UInt64 = 35  // Covers the worker's 30-second alarm.
-private let nanosecondsPerSecond: UInt64 = 1_000_000_000
+nonisolated private let batchReadBudgetSeconds: UInt64 = 35  // Covers the worker's 30-second alarm.
+nonisolated private let nanosecondsPerSecond: UInt64 = 1_000_000_000
 
 internal actor SectionsReadQueue {
   nonisolated internal struct Key: Hashable, Sendable {

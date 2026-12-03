@@ -2,14 +2,14 @@ import CryptoKit
 import Darwin
 import Foundation
 
-private let asciiDigitFirst: UInt8 = 48  // '0'
-private let asciiDigitLast: UInt8 = 57  // '9'
-private let asciiLowerHexFirst: UInt8 = 97  // 'a'
-private let asciiLowerHexLast: UInt8 = 102  // 'f'
-private let maxHelperFileBytes: Int = 16_777_216  // 16 MiB.
-private let fileReadBufferSize: Int = 65_536  // 64 KiB.
+nonisolated private let asciiDigitFirst: UInt8 = 48  // '0'
+nonisolated private let asciiDigitLast: UInt8 = 57  // '9'
+nonisolated private let asciiLowerHexFirst: UInt8 = 97  // 'a'
+nonisolated private let asciiLowerHexLast: UInt8 = 102  // 'f'
+nonisolated private let maxHelperFileBytes: Int = 16_777_216  // 16 MiB.
+nonisolated private let fileReadBufferSize: Int = 65_536  // 64 KiB.
 
-private func isLowerHexByte(_ byte: UInt8) -> Bool {
+nonisolated private func isLowerHexByte(_ byte: UInt8) -> Bool {
   (asciiDigitFirst...asciiDigitLast).contains(byte)
     || (asciiLowerHexFirst...asciiLowerHexLast).contains(byte)
 }

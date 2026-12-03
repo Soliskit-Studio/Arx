@@ -10,9 +10,9 @@
 import BridgeCore
 import Foundation
 
-private let maxListNameBytes: Int = 256
-private let gitRevisionHexLength: Int = 40  // SHA-1 revision hex length.
-private let manifestHexLength: Int = 64  // SHA-256 manifest hex length.
+nonisolated private let maxListNameBytes: Int = 256
+nonisolated private let gitRevisionHexLength: Int = 40  // SHA-1 revision hex length.
+nonisolated private let manifestHexLength: Int = 64  // SHA-256 manifest hex length.
 
 nonisolated internal enum SectionsReader {
   /// Pure mapping, separately testable. `ids` are the reminders being served;
