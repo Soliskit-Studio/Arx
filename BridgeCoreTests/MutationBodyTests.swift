@@ -18,7 +18,8 @@ import Testing
     let state: (token: String, csrf: String) = try sharing.exchange(
       sharing.pairClient(label: "Body fixture", rights: rights).1)
     let server: BridgeServer = BridgeServer(
-      sharing: sharing, configuration: try .init(origin: "https://bridge.example.com", port: 18768))
+      sharing: sharing, configuration: try .init(origin: "https://bridge.example.com", port: 18_768)
+    )
     try await server.application().test(.live) { live in
       guard let port = live.port else { throw BridgeFailure.unavailable }
       try await TestClient.withClient(host: "localhost", port: port) { connection in

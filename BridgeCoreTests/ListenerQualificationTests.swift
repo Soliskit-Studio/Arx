@@ -43,7 +43,7 @@ private struct ListenerFixture {
   }
   @Test(arguments: ["no-client", "closed-client", "open-client"])
   internal func restartSucceedsAndLivePortStaysExclusive(connection: String) async throws {
-    let port: Int = Int.random(in: 20000...60000)
+    let port: Int = Int.random(in: 20_000...60_000)
     let fixture: ListenerFixture = try launch(port)
     let first: Task<Void, Never> = fixture.task
     let firstState: ListenerState = fixture.state

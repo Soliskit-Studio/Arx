@@ -23,7 +23,8 @@ internal struct HTTPTests {
     rights.manage = true
     let (_, secret): (UUID, String) = try sharing.pairClient(label: "HTTP fixture", rights: rights)
     let server: BridgeServer = BridgeServer(
-      sharing: sharing, configuration: try .init(origin: "https://bridge.example.com", port: 18765))
+      sharing: sharing, configuration: try .init(origin: "https://bridge.example.com", port: 18_765)
+    )
     let app: some ApplicationProtocol = server.application()
     // .live actually binds and sends HTTP, not just a direct router dispatch.
     try await app.test(.live) { live in

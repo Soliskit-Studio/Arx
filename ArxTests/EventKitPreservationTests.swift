@@ -32,7 +32,7 @@ import Testing
     let reminder: EKReminder = EKReminder(eventStore: EKEventStore())
     var native: DateComponents = DateComponents()
     native.calendar = Calendar(identifier: .gregorian)
-    native.year = 2030
+    native.year = 2_030
     native.month = 2
     native.day = 3
     native.hour = 10
@@ -45,7 +45,7 @@ import Testing
     try #require(savedStart?.second == 37)
     try #require(savedDue?.second == 37)
     var fields: ReminderFields = ReminderFields(title: "Fixture")
-    fields.start = .init(year: 2030, month: 2, day: 3, hour: 10, minute: 20)
+    fields.start = .init(year: 2_030, month: 2, day: 3, hour: 10, minute: 20)
     fields.due = fields.start
     let base: SharedReminder = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
     fields.notes = "Only notes changed"
@@ -63,7 +63,7 @@ import Testing
     var fields: ReminderFields = ReminderFields(title: "Fixture")
     fields.alarms = [.init(relativeOffset: -900)]
     let base: SharedReminder = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
-    fields.alarms = [.init(relativeOffset: -3600)]
+    fields.alarms = [.init(relativeOffset: -3_600)]
     fields.repeats = [.init(frequency: "invalid", interval: 1)]
     #expect(throws: BridgeFailure.invalid) {
       try adapter.apply(fields, to: reminder, preserving: base)

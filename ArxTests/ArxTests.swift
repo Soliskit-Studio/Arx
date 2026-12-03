@@ -127,7 +127,7 @@ internal struct ArxTests {
   @Test internal func stopWhileStartingBlocksReplacementUntilTaskFinishes() async throws {
     let model: BridgeViewModel = BridgeViewModel(fixture: true)
     model.origin = "https://bridge.example.com"
-    model.port = String(Int.random(in: 20000...60000))
+    model.port = String(Int.random(in: 20_000...60_000))
     model.start()
     #expect(model.starting)
     model.stop()
@@ -153,7 +153,7 @@ internal struct ArxTests {
   @Test internal func repeatedRestartRevokesOldCredentialsAndClearsStopping() async throws {
     let model: BridgeViewModel = BridgeViewModel(fixture: true)
     model.origin = "https://bridge.example.com"
-    model.port = String(Int.random(in: 20000...60000))
+    model.port = String(Int.random(in: 20_000...60_000))
     for _ in 0..<2 {
       model.start()
       do {

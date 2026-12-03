@@ -18,21 +18,21 @@ internal struct SampleList: Identifiable, Equatable {
   internal let title: String
   internal let reminders: [SampleReminder]
 
-  internal static let examples: [SampleList] = [
-    SampleList(
+  private static let planAWalk: SampleReminder = SampleReminder(
+    id: "walk", title: "Plan a walk", notes: "Choose a new route through the park.")
+
+  internal static let examples: [Self] = [
+    Self(
       id: "inbox", title: "Inbox",
       reminders: [
         SampleReminder(
           id: "book", title: "Return the library book", notes: "Bring it on the next walk."),
         SampleReminder(id: "plants", title: "Water the plants", notes: "Check the soil first."),
       ]),
-    SampleList(
+    Self(
       id: "weekend", title: "Weekend",
-      reminders: [
-        SampleReminder(
-          id: "walk", title: "Plan a walk", notes: "Choose a new route through the park.")
-      ]),
-    SampleList(id: "later", title: "Later", reminders: []),
+      reminders: [Self.planAWalk]),
+    Self(id: "later", title: "Later", reminders: []),
   ]
 }
 

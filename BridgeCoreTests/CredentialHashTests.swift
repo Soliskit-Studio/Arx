@@ -27,8 +27,12 @@ import Testing
       try c.exchange(String(repeating: "界", count: 43))
     }
     #expect(hashes == 0)
-    for invalid in ["wrong", String(repeating: "x", count: 128), String(repeating: "界", count: 42)]
-    {
+    let invalids: [String] = [
+      "wrong",
+      String(repeating: "x", count: 128),
+      String(repeating: "界", count: 42),
+    ]
+    for invalid in invalids {
       let before: Int = hashes
       #expect(throws: BridgeFailure.rateLimited) { try c.exchange(invalid) }
       #expect(hashes == before + 1)
@@ -60,8 +64,12 @@ import Testing
       _ = try c.sessionState(token)
       #expect(hashes == before + 1)
     }
-    for invalid in ["wrong", String(repeating: "x", count: 128), String(repeating: "界", count: 42)]
-    {
+    let deniedInvalids: [String] = [
+      "wrong",
+      String(repeating: "x", count: 128),
+      String(repeating: "界", count: 42),
+    ]
+    for invalid in deniedInvalids {
       let before: Int = hashes
       #expect(throws: BridgeFailure.denied) { try c.sessionState(invalid) }
       #expect(hashes == before + 1)

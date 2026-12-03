@@ -54,7 +54,7 @@ import Testing
     let controller: SharingController = SharingController(store: FixtureStore(), clock: clock.now)
     try controller.start()
     let token: String = try controller.exchange(grant(controller)).token
-    clock.value.addTimeInterval(1800)
+    clock.value.addTimeInterval(1_800)
     #expect(throws: BridgeFailure.denied) { try controller.sessionState(token) }
   }
   @Test internal func absoluteSessionExpiryDespiteActivity() throws {
@@ -63,7 +63,7 @@ import Testing
     try controller.start()
     let token: String = try controller.exchange(grant(controller)).token
     for _ in 0..<86 {
-      clock.value.addTimeInterval(1000)
+      clock.value.addTimeInterval(1_000)
       _ = try controller.sessionState(token)
     }
     clock.value.addTimeInterval(400)

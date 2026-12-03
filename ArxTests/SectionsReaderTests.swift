@@ -19,9 +19,9 @@ internal struct SectionsReaderTests {
     SectionsEntry(state: state, reason: reason, reminderID: id, actualSection: name)
   }
 
-  private func reply(_ rows: [SectionsEntry], bound: Bool? = true, build: Bool? = true)
-    -> SectionsReply
-  {
+  private func reply(
+    _ rows: [SectionsEntry], bound: Bool? = true, build: Bool? = true
+  ) -> SectionsReply {
     var value: SectionsReply = SectionsReply(
       state: "sections", reason: "local_selection_only", results: rows)
     value.requestBound = bound

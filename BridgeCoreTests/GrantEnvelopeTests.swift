@@ -19,7 +19,7 @@ import Testing
           rights.manage = manage
           rights.delete = delete
           rights.lists = ["inbox"]
-          if !read && (manage || delete) {
+          if !read, manage || delete {
             #expect(throws: BridgeFailure.invalid) {
               try sharing.pairClient(label: "Fixture", rights: rights)
             }
@@ -45,7 +45,8 @@ import Testing
     let state: (token: String, csrf: String) = try sharing.exchange(
       sharing.pairClient(label: "Envelope fixture", rights: rights).1)
     let server: BridgeServer = BridgeServer(
-      sharing: sharing, configuration: try .init(origin: "https://bridge.example.com", port: 18772))
+      sharing: sharing, configuration: try .init(origin: "https://bridge.example.com", port: 18_772)
+    )
     try await server.application().test(.live) { live in
       let port: Int = try #require(live.port)
       try await TestClient.withClient(host: "localhost", port: port) { client in

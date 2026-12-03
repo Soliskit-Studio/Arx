@@ -68,7 +68,7 @@ internal actor SectionsReadQueue {
     nextID += 1
     let id: UInt64 = nextID
     let deadline: UInt64 = startDeadlineNanoseconds
-    let reply: SectionsReply = await withCheckedContinuation { continuation in
+    return await withCheckedContinuation { continuation in
       if waiting[key] == nil {
         order.append(key)
         waiting[key] = []
@@ -80,8 +80,7 @@ internal actor SectionsReadQueue {
       }
       startNext()
       notify()
-    }
-    return reply
+    } as SectionsReply
   }
 
   /// For tests: resumes once the predicate holds for (running, waiting lists,

@@ -30,9 +30,9 @@ nonisolated internal struct SectionsEntry: Codable, Sendable {
   internal let reason: String
   internal let reminderID: String?
   internal let actualSection: String?
-  internal var errorDomain: String? = nil
-  internal var errorCode: Int? = nil
-  internal var exceptionName: String? = nil
+  internal var errorDomain: String?
+  internal var errorCode: Int?
+  internal var exceptionName: String?
 }
 
 nonisolated internal struct SectionsReply: Codable, Sendable {
@@ -68,9 +68,9 @@ nonisolated internal struct SectionsReply: Codable, Sendable {
 nonisolated internal enum SectionsDiagnostics {
 
   // Closed vocabulary at the final display/copy boundary. Never echo worker text.
-  nonisolated internal static func diagnosticReason(_ reason: String, stage: String? = nil)
-    -> String
-  {
+  nonisolated internal static func diagnosticReason(
+    _ reason: String, stage: String? = nil
+  ) -> String {
     // The interval phrase is parent-composed from validated marker lines only.
     let interval: String = stage.map { " " + $0 } ?? ""
     // Numbered child fates are fixed tokens too: ASCII digits only, and the
@@ -117,8 +117,10 @@ nonisolated internal enum SectionsDiagnostics {
     case "input_unavailable": "worker input unavailable; read unknown"
     case "request_binding_unverified": "worker request binding unverified; read unknown"
     case "build_binding_unverified": "worker build binding unverified; read unknown"
+
     case "helper_identity_unverified":
       "worker file identity unverified" + interval + "; read unknown"
+
     case "spawn_failed": "worker launch failed; read unknown"
     case "pipe_setup_failed": "worker channel setup failed; read unknown"
     case "write_failed": "worker write failed; read unknown"
@@ -147,8 +149,8 @@ internal enum SectionsWorkerTransport {
   // aggregate buffer <= 16896 at all times, so no partial or unknown line can
   // accumulate without bound.
   nonisolated internal static let markerByteCap: Int = 512
-  nonisolated internal static let nonMarkerByteCap: Int = 16384
-  nonisolated internal static let aggregateByteCap: Int = 16896
+  nonisolated internal static let nonMarkerByteCap: Int = 16_384
+  nonisolated internal static let aggregateByteCap: Int = 16_896
   // The batch action also carries the per-reminder reader markers: four fixed
   // lines (108 bytes) for each of at most 200 reminders, plus the outer lines.
   // Only the batch action gets this larger marker bound.
@@ -344,10 +346,11 @@ internal enum SectionsWorkerTransport {
     // alarm; every other caller keeps the original 10 seconds.
     let deadline: UInt64 = DispatchTime.now().uptimeNanoseconds + budgetSeconds * 1_000_000_000
     let nonce: String = UUID().uuidString
-    if !attributionEnabled
-      || !SectionsBuildAttribution.lowercaseHex(revision, count: 40)
-      || !SectionsBuildAttribution.lowercaseHex(manifest, count: 64)
-    {
+    let stampsAdmitted: Bool =
+      attributionEnabled
+      && SectionsBuildAttribution.lowercaseHex(revision, count: 40)
+      && SectionsBuildAttribution.lowercaseHex(manifest, count: 64)
+    if !stampsAdmitted {
       // Preserve the ordinary one-read route without imposing source-stamp or
       // helper-file admission. It reports no established build attribution.
       var ordinary: SectionsReply = call(
@@ -397,7 +400,7 @@ internal enum SectionsWorkerTransport {
       }
       input["requestNonce"] = expectedNonce
     }
-    guard let bytes = try? JSONEncoder().encode(input), bytes.count <= 4096 else {
+    guard let bytes = try? JSONEncoder().encode(input), bytes.count <= 4_096 else {
       return SectionsReply(state: "unknown", reason: "input_unavailable")
     }
     let process: Process = Process()
@@ -455,7 +458,7 @@ internal enum SectionsWorkerTransport {
     // the parent, and a fast refusal closing stdin fails the write with EPIPE.
     var writeComplete: Bool = false
     var written: Int = 0
-    while !writeComplete && DispatchTime.now().uptimeNanoseconds < until {
+    while !writeComplete, DispatchTime.now().uptimeNanoseconds < until {
       let count: Int = bytes.withUnsafeBytes { buffer -> Int in
         guard let base = buffer.baseAddress else { return 0 }
         return write(writeDescriptor, base + written, buffer.count - written)
@@ -463,7 +466,7 @@ internal enum SectionsWorkerTransport {
       if count > 0 {
         written += count
         writeComplete = written == bytes.count
-      } else if count < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) {
+      } else if count < 0, errno == EAGAIN || errno == EWOULDBLOCK {
         Thread.sleep(forTimeInterval: 0.025)
       } else {
         // EPIPE from a fast refusal, or another write error: the child never got
@@ -481,7 +484,7 @@ internal enum SectionsWorkerTransport {
     var total: Int = 0
     var sawEOF: Bool = false
     var readFailed: Bool = false
-    var chunk: [UInt8] = [UInt8](repeating: 0, count: 8192)
+    var chunk: [UInt8] = [UInt8](repeating: 0, count: 8_192)
     drain: while DispatchTime.now().uptimeNanoseconds < until {
       while DispatchTime.now().uptimeNanoseconds < until {
         let count: Int = chunk.withUnsafeMutableBytes { read(descriptor, $0.baseAddress, $0.count) }
@@ -503,7 +506,7 @@ internal enum SectionsWorkerTransport {
       // The exchange completes only when the output stream has closed AND the
       // child has finished; a reply already at EOF never makes the parent kill
       // a child that has simply not been reaped yet.
-      if sawEOF && !process.isRunning { break }
+      if sawEOF, !process.isRunning { break }
       // A descendant holding stdout open after the child exits reaches this same
       // deadline; the parent never blocks on a post-exit read again.
       Thread.sleep(forTimeInterval: 0.025)
@@ -518,7 +521,7 @@ internal enum SectionsWorkerTransport {
     // Marker extraction happens before fate classification so a stopped child
     // can name the bounded interval it reached. Overflow and malformed marker
     // sequences fail closed here, after any needed kill.
-    let split: SectionsWorkerTransport.MarkerSplit = splitMarkers(output, action: action)
+    let split: Self.MarkerSplit = splitMarkers(output, action: action)
     if split.overflow || total > caps.aggregate {
       if process.isRunning {
         kill(process.processIdentifier, SIGKILL)
@@ -547,7 +550,7 @@ internal enum SectionsWorkerTransport {
       return SectionsReply(
         state: "unknown", reason: "timeout", stage: split.stage ?? noMarkerStage)
     }
-    if process.terminationReason == .exit && process.terminationStatus == 124 {
+    if process.terminationReason == .exit, process.terminationStatus == 124 {
       return SectionsReply(
         state: "unknown", reason: "timeout", stage: split.stage ?? noMarkerStage)
     }

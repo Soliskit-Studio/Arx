@@ -21,7 +21,8 @@ nonisolated internal enum SectionsReader {
     else {
       let reason: String = SectionsDiagnostics.diagnosticReason(reply.reason)
       return Dictionary(
-        ids.map { ($0, SectionLabel.unknown(reason)) }, uniquingKeysWith: { first, _ in first })
+        ids.map { ($0, SectionLabel.unknown(reason)) }
+      ) { first, _ in first }
     }
     let wanted: Set<String> = Set(ids)
     var named: [String: String] = [:]
@@ -34,9 +35,8 @@ nonisolated internal enum SectionsReader {
         repeated.insert(id)
         continue
       }
-      if row.state == "section", row.reason == "exact_object_name",
-        let name = boundedName(row.actualSection)
-      {
+      let isExactNameRow: Bool = row.state == "section" && row.reason == "exact_object_name"
+      if isExactNameRow, let name = boundedName(row.actualSection) {
         named[id] = name
       } else {
         reasons[id] = SectionsDiagnostics.diagnosticReason(row.reason)
@@ -77,13 +77,13 @@ nonisolated internal enum SectionsReader {
 
   /// One batch read of one list through the serial queue. Mapping runs on the caller's
   /// actor; only the wait is on the queue.
-  internal static func read(sourceID: String, listID: String, ids: [String]) async
-    -> [String: SectionLabel]
-  {
+  internal static func read(
+    sourceID: String, listID: String, ids: [String]
+  ) async -> [String: SectionLabel] {
     guard buildAttributed else {
       let reason: SectionLabel = SectionLabel.unknown(
         "section reading unavailable (build not attributed)")
-      return Dictionary(ids.map { ($0, reason) }, uniquingKeysWith: { first, _ in first })
+      return Dictionary(ids.map { ($0, reason) }) { first, _ in first }
     }
     let reply: SectionsReply = await SectionsReadQueue.shared.read(
       sourceID: sourceID, listID: listID)

@@ -39,7 +39,7 @@ import Testing
         label: "Old \(index)", rights: ClientRights())
       tokens.append(try c.exchange(secret).token)
     }
-    clock.value.addTimeInterval(1800)
+    clock.value.addTimeInterval(1_800)
     #expect(c.clientInfo.isEmpty)
     _ = try c.pairClient(label: "New", rights: ClientRights())
     for token in tokens {
@@ -53,7 +53,7 @@ import Testing
     let (_, secret): (UUID, String) = try c.pairClient(label: "Active", rights: ClientRights())
     let token: String = try c.exchange(secret).token
     for _ in 0..<86 {
-      clock.value.addTimeInterval(1000)
+      clock.value.addTimeInterval(1_000)
       _ = try c.sessionState(token)
     }
     clock.value.addTimeInterval(400)
@@ -84,7 +84,8 @@ import Testing
     let (_, secret): (UUID, String) = try sharing.pairClient(label: "HTTP review", rights: rights)
     let state: (token: String, csrf: String) = try sharing.exchange(secret)
     let server: BridgeServer = BridgeServer(
-      sharing: sharing, configuration: try .init(origin: "https://bridge.example.com", port: 18767))
+      sharing: sharing, configuration: try .init(origin: "https://bridge.example.com", port: 18_767)
+    )
     try await server.application().test(.live) { live in
       guard let port = live.port else { throw BridgeFailure.unavailable }
       try await TestClient.withClient(host: "localhost", port: port) { connection in

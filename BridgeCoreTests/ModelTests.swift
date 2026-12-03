@@ -13,9 +13,9 @@ import Testing
 internal struct ModelTests {
   @Test internal func validDatesAndAlarmsRoundTrip() throws {
     var fields: ReminderFields = ReminderFields(title: "Test")
-    fields.start = .init(year: 2030, month: 1, day: 1)
+    fields.start = .init(year: 2_030, month: 1, day: 1)
     fields.due = .init(
-      year: 2030, month: 1, day: 2, hour: 10, minute: 30, timeZone: "America/Los_Angeles")
+      year: 2_030, month: 1, day: 2, hour: 10, minute: 30, timeZone: "America/Los_Angeles")
     fields.alarms = [
       .init(relativeOffset: -900),
       .init(latitude: 37, longitude: -122, radius: 100, proximity: "enter"),
@@ -29,9 +29,9 @@ internal struct ModelTests {
   }
   @Test internal func badDatesRejected() throws {
     for date in [
-      ReminderDate(year: 2030, month: 2, day: 30), .init(year: 2030, month: 1, day: 1, hour: 12),
-      .init(year: 2030, month: 1, day: 1, hour: 25, minute: 0),
-      .init(year: 2030, month: 1, day: 1, timeZone: "Nope/Zone"),
+      ReminderDate(year: 2_030, month: 2, day: 30), .init(year: 2_030, month: 1, day: 1, hour: 12),
+      .init(year: 2_030, month: 1, day: 1, hour: 25, minute: 0),
+      .init(year: 2_030, month: 1, day: 1, timeZone: "Nope/Zone"),
     ] {
       #expect(throws: BridgeFailure.invalid) { try date.validate() }
     }

@@ -60,18 +60,16 @@ import Foundation
     }
   }
   let bounds: CGRect = CGDisplayBounds(display)
-  let needsMode: Bool = bounds.width < 1280 || bounds.height < 800
+  let needsMode: Bool = bounds.width < 1_280 || bounds.height < 800
   if needsMode {
     guard
-      let selected = modes.filter({ $0.width >= 1280 && $0.height >= 800 })
+      let selected = modes.filter({ $0.width >= 1_280 && $0.height >= 800 })
         .min(by: { $0.width * $0.height < $1.width * $1.height })
     else {
+      let tooSmall: String = "No advertised CI mode is large enough for the 1200x650 fixture."
       throw NSError(
         domain: "FixtureDisplay", code: 4,
-        userInfo: [
-          NSLocalizedDescriptionKey:
-            "No advertised CI mode is large enough for the 1200x650 fixture."
-        ])
+        userInfo: [NSLocalizedDescriptionKey: tooSmall])
     }
     try configure(selected)
     print("Selected temporary CI mode \(selected.ioDisplayModeID)")
@@ -80,10 +78,10 @@ import Foundation
   var childError: (any Error)?
   do {
     for _ in 0..<20 {
-      if CGDisplayBounds(display).width >= 1280 && CGDisplayBounds(display).height >= 800 { break }
+      if CGDisplayBounds(display).width >= 1_280, CGDisplayBounds(display).height >= 800 { break }
       Thread.sleep(forTimeInterval: 0.1)
     }
-    guard CGDisplayBounds(display).width >= 1280 && CGDisplayBounds(display).height >= 800 else {
+    guard CGDisplayBounds(display).width >= 1_280, CGDisplayBounds(display).height >= 800 else {
       throw NSError(
         domain: "FixtureDisplay", code: 5,
         userInfo: [

@@ -14,10 +14,10 @@ public struct BridgeConfiguration: Sendable {
   public let origin: String
   public let host: String
   public let port: Int
-  public init(origin: String, port: Int = 8765) throws {
+  public init(origin: String, port: Int = 8_765) throws {
     guard let url = URL(string: origin), url.scheme == "https", let host = url.host,
       url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
-      url.path.isEmpty || url.path == "/", (1024...65535).contains(port),
+      url.path.isEmpty || url.path == "/", (1_024...65_535).contains(port),
       !host.contains(":"), !host.contains("localhost"), host != "127.0.0.1"
     else { throw BridgeFailure.invalid }
     let portSuffix: String = url.port.flatMap { $0 == 443 ? nil : ":\($0)" } ?? ""
@@ -44,9 +44,9 @@ public struct BridgeServer: Sendable {
     self.sharing = sharing
     self.configuration = configuration
   }
-  public func application(onRunning: @escaping @Sendable () async -> Void = {})
-    -> some ApplicationProtocol
-  {
+  public func application(
+    onRunning: @escaping @Sendable () async -> Void = {}
+  ) -> some ApplicationProtocol {
     let router: Router<BasicRequestContext> = Router()
     router.add(middleware: EnvelopeMiddleware(server: self))
     for path in Self.webContentTypes.keys.sorted() + ["/api/session", "/api/lists"] {
@@ -185,27 +185,34 @@ public struct BridgeServer: Sendable {
     case BridgeFailure.conflict:
       status = .conflict
       message = "This reminder changed. Refresh and review before trying again."
+
     case BridgeFailure.invalid:
       status = .badRequest
       message = "Check the fields and confirmation."
+
     case BridgeFailure.ambiguous:
       status = .conflict
       message =
         "Result uncertain. Refresh and check Reminders. Do not repeat this operation blindly."
+
     case BridgeFailure.tooLarge:
       status = .contentTooLarge
       message =
         "This request exceeds its body limit (64 KiB for pairing/reads; 1 MiB for changes)."
+
     case BridgeFailure.sessionFull:
       status = .tooManyRequests
       message =
         "This session reached its 500-write limit. Pair again from the Mac app to continue writing."
+
     case BridgeFailure.rateLimited:
       status = .tooManyRequests
       message = "Requests temporarily limited. Try later."
+
     case BridgeFailure.unavailable:
       status = .serviceUnavailable
       message = "The store or bridge is unavailable."
+
     default:
       status = .forbidden
       message = "Access unavailable. Refresh or pair again."
@@ -234,8 +241,9 @@ public struct BridgeServer: Sendable {
       throw BridgeFailure.invalid
     }
   }
-  private func json<T: Encodable>(_ value: T, status: HTTPResponse.Status = .ok) throws -> Response
-  {
+  private func json<T: Encodable>(
+    _ value: T, status: HTTPResponse.Status = .ok
+  ) throws -> Response {
     let encoder: JSONEncoder = JSONEncoder()
     encoder.dateEncodingStrategy = .iso8601
     return response(status, data: try encoder.encode(value))

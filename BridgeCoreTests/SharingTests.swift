@@ -152,7 +152,7 @@ internal struct SharingFixture {
     let c: SharingController = fixture.controller
     let token: String = fixture.token
     store.rows.removeAll()
-    for index in 0..<5107 {
+    for index in 0..<5_107 {
       let id: String = String(format: "%06d", index)
       store.rows[id] = SharedReminder(id: id, listID: "inbox", fields: .init(title: id))
     }
@@ -164,8 +164,8 @@ internal struct SharingFixture {
       seen += page.items.map(\.id)
       after = page.next
     } while after != nil
-    #expect(seen.count == 5107)
-    #expect(Set(seen).count == 5107)
+    #expect(seen.count == 5_107)
+    #expect(Set(seen).count == 5_107)
     #expect(seen == seen.sorted())
     let first: ReminderPage = try await c.read(token, list: "inbox")
     let second: ReminderPage = try await c.read(token, list: "inbox", after: first.next)
@@ -179,7 +179,7 @@ internal struct SharingFixture {
       try await c.read(token, list: "inbox", after: "a", before: "z")
     }
     await #expect(throws: BridgeFailure.invalid) {
-      try await c.read(token, list: "inbox", after: String(repeating: "a", count: 8193))
+      try await c.read(token, list: "inbox", after: String(repeating: "a", count: 8_193))
     }
     store.beforeFetch = { c.revoke(c.clientInfo[0].id) }
     await #expect(throws: BridgeFailure.denied) {
@@ -267,9 +267,9 @@ internal struct SharingFixture {
     fields.priority = 5
     fields.location = "Place"
     fields.url = "https://example.com"
-    fields.start = .init(year: 2030, month: 1, day: 1)
+    fields.start = .init(year: 2_030, month: 1, day: 1)
     fields.due = .init(
-      year: 2030, month: 1, day: 2, hour: 10, minute: 30, timeZone: "America/Los_Angeles")
+      year: 2_030, month: 1, day: 2, hour: 10, minute: 30, timeZone: "America/Los_Angeles")
     fields.alarms = [
       .init(relativeOffset: -900),
       .init(latitude: 37, longitude: -122, radius: 100, proximity: "enter"),

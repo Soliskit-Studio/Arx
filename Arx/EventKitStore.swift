@@ -43,7 +43,8 @@ import Foundation
   internal func sectionLabels(in list: String, ids: [String]) async -> [String: SectionLabel] {
     guard let calendar = try? calendar(list), !calendar.source.sourceIdentifier.isEmpty else {
       return Dictionary(
-        ids.map { ($0, SectionLabel.unavailable) }, uniquingKeysWith: { first, _ in first })
+        ids.map { ($0, SectionLabel.unavailable) }
+      ) { first, _ in first }
     }
     return await SectionsReader.read(
       sourceID: calendar.source.sourceIdentifier, listID: calendar.calendarIdentifier, ids: ids)
@@ -65,9 +66,9 @@ import Foundation
     }
     return snapshot(item)
   }
-  internal func save(_ updated: SharedReminder, replacing base: SharedReminder) throws
-    -> SharedReminder
-  {
+  internal func save(
+    _ updated: SharedReminder, replacing base: SharedReminder
+  ) throws -> SharedReminder {
     let (item, destination): (EKReminder, EKCalendar) = try Self.precommit {
       let item: EKReminder = try object(base.id)
       do {
@@ -193,9 +194,9 @@ import Foundation
       id: r.calendarItemIdentifier, listID: r.calendar.calendarIdentifier, fields: f,
       unsupportedAlarms: unsupported)
   }
-  internal func apply(_ f: ReminderFields, to r: EKReminder, preserving base: SharedReminder?)
-    throws
-  {
+  internal func apply(
+    _ f: ReminderFields, to r: EKReminder, preserving base: SharedReminder?
+  ) throws {
     // Unchanged advanced fields are not reconstructed, preserving unsupported patterns.
     var basic: ReminderFields = f
     basic.repeats = []

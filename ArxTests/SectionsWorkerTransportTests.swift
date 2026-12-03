@@ -201,10 +201,10 @@ internal struct SectionsWorkerTransportTests {
       """, into: artifacts)
     let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
-    #expect(reply.reason == String(repeating: "x", count: 15000))
+    #expect(reply.reason == String(repeating: "x", count: 15_000))
   }
 
-  @Test internal func nonexistentExecutableIsSpawnFailed() async throws {
+  @Test internal func nonexistentExecutableIsSpawnFailed() async {
     let missing: URL = FileManager.default.temporaryDirectory
       .appendingPathComponent("sections-transport-missing-" + UUID().uuidString)
     let reply: SectionsReply = await call(missing)
@@ -331,7 +331,7 @@ internal struct SectionsWorkerTransportTests {
         executable: app,
         arguments: ["--sections-local-worker", "--sections-local-fixtures"],
         action: "read",
-        fields: SectionsWorkerTransportTests.readFields
+        fields: Self.readFields
       )
     }.value
     #expect(reply.state == "unknown")
@@ -402,20 +402,19 @@ internal struct SectionsWorkerTransportTests {
       ],
     ]
 
-    internal static let all: [CrashPoint] = phrases.flatMap { action, expected in
+    internal static let all: [Self] = phrases.flatMap { action, expected in
       let sequence: [String] = (SectionsWorkerTransport.expectedStages[action] ?? []).flatMap {
         [$0 + ".before", $0 + ".after"]
       }
       precondition(
         sequence.count == expected.count,
         "hardcoded phrases must cover every marker position of \(action)")
-      return [
-        CrashPoint(
-          action: action, markerCount: 0,
-          expectedStage: SectionsWorkerTransport.noMarkerStage)
-      ]
+      let noMarker: Self = Self(
+        action: action, markerCount: 0,
+        expectedStage: SectionsWorkerTransport.noMarkerStage)
+      return [noMarker]
         + expected.indices.map { index in
-          CrashPoint(action: action, markerCount: index + 1, expectedStage: expected[index])
+          Self(action: action, markerCount: index + 1, expectedStage: expected[index])
         }
     }
 
@@ -598,7 +597,7 @@ internal struct SectionsWorkerTransportTests {
       """, into: artifacts)
     let reply: SectionsReply = await call(child)
     #expect(reply.state == "unknown")
-    #expect(reply.reason == String(repeating: "x", count: 16000))
+    #expect(reply.reason == String(repeating: "x", count: 16_000))
   }
 
   @Test internal func nonMarkerBytesOverBoundAreOutputTooLarge() async throws {
@@ -740,7 +739,7 @@ internal struct SectionsWorkerTransportTests {
     let oversized: URL = directory.appendingPathComponent("oversized")
     FileManager.default.createFile(atPath: oversized.path, contents: nil)
     let handle: FileHandle = try FileHandle(forWritingTo: oversized)
-    try handle.truncate(atOffset: 16 * 1024 * 1024 + 1)
+    try handle.truncate(atOffset: 16 * 1_024 * 1_024 + 1)
     try handle.close()
     #expect(throws: (any Error).self) {
       _ = try SectionsBuildAttribution.helperDigest(oversized, deadline: deadline)

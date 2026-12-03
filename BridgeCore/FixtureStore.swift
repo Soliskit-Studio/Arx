@@ -29,15 +29,15 @@ import Foundation
     guard authorized else { throw BridgeFailure.unavailable }
     return collections
   }
-  public func reminderIDs(in list: String) async throws -> [String] {
+  public func reminderIDs(in list: String) async -> [String] {
     let snapshot: [String] = rows.values.filter { $0.listID == list }.map(\.id)
     await beforeFetch?()
     return snapshot
   }
-  public func sectionLabels(in list: String, ids: [String]) async -> [String: SectionLabel] {
+  public func sectionLabels(in _: String, ids: [String]) -> [String: SectionLabel] {
     sectionReadCount += 1
     let pairs: [(String, SectionLabel)] = ids.map { ($0, sectionLabelsByID[$0] ?? .unavailable) }
-    return Dictionary(pairs, uniquingKeysWith: { first, _ in first })
+    return Dictionary(pairs) { first, _ in first }
   }
   public func current(_ id: String) throws -> SharedReminder {
     guard authorized, let item = rows[id] else { throw BridgeFailure.denied }
@@ -52,8 +52,9 @@ import Foundation
     rows[item.id] = item
     return item
   }
-  public func save(_ item: SharedReminder, replacing base: SharedReminder) throws -> SharedReminder
-  {
+  public func save(
+    _ item: SharedReminder, replacing base: SharedReminder
+  ) throws -> SharedReminder {
     do {
       guard try current(base.id) == base else { throw BridgeFailure.conflict }
       try writable(base.listID)

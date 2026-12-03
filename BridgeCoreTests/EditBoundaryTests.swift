@@ -30,7 +30,7 @@ private struct EditBoundaryFixture {
     let c: SharingController = fixture.controller
     let token: String = fixture.token
     let csrf: String = fixture.csrf
-    for count in [11, 5000] {
+    for count in [11, 5_000] {
       let base: SharedReminder = try store.current("book")
       for alarms in [true, false] {
         var fields: ReminderFields = base.fields
@@ -115,14 +115,13 @@ private struct EditBoundaryFixture {
     #expect(other.host == "bridge.example.com:8443")
     #expect(other.origin == "https://bridge.example.com:8443")
   }
-  @Test internal func normalizedDefaultPortAcceptsBrowserAuthorityButRejectsOtherAuthority()
-    async throws
-  {
+  @Test
+  internal func normalizedDefaultPortAcceptsBrowserAuthorityRejectsOthers() async throws {
     let fixture: EditBoundaryFixture = try setup()
     let sharing: SharingController = fixture.controller
     let server: BridgeServer = BridgeServer(
       sharing: sharing,
-      configuration: try .init(origin: "https://bridge.example.com:443", port: 18801))
+      configuration: try .init(origin: "https://bridge.example.com:443", port: 18_801))
     try await server.application().test(.live) { live in
       let port: Int = try #require(live.port)
       try await TestClient.withClient(host: "localhost", port: port) { client in

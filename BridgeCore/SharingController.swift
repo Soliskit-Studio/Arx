@@ -114,7 +114,7 @@ import Foundation
     clients = clients.filter { _, client in
       guard client.info.paired else { return client.pairingExpiry > now }
       guard let issued = client.issued, let seen = client.lastSeen else { return false }
-      return now.timeIntervalSince(issued) < 86_400 && now.timeIntervalSince(seen) < 1800
+      return now.timeIntervalSince(issued) < 86_400 && now.timeIntervalSince(seen) < 1_800
     }
   }
   /// Validates client identity without opening or authorizing provider data.
@@ -128,7 +128,7 @@ import Foundation
     let now: Date = clock()
     guard let id = clients.first(where: { $0.value.sessionHash == presented })?.key,
       let client = clients[id], let issued = client.issued, let seen = client.lastSeen,
-      now.timeIntervalSince(issued) < 86_400, now.timeIntervalSince(seen) < 1800,
+      now.timeIntervalSince(issued) < 86_400, now.timeIntervalSince(seen) < 1_800,
       csrf == nil || csrf == client.csrf
     else { throw BridgeFailure.denied }
     return id
@@ -177,7 +177,7 @@ import Foundation
   }
   private func openCursor(_ value: String?, client: UUID, list: String) throws -> String? {
     guard let value else { return nil }
-    guard value.utf8.count <= 8192, let data = Data(base64Encoded: value) else {
+    guard value.utf8.count <= 8_192, let data = Data(base64Encoded: value) else {
       throw BridgeFailure.invalid
     }
     do {
@@ -196,9 +196,9 @@ import Foundation
     }
     return sealed.base64EncodedString()
   }
-  public func read(_ token: String, list: String, after: String? = nil, before: String? = nil)
-    async throws -> ReminderPage
-  {
+  public func read(
+    _ token: String, list: String, after: String? = nil, before: String? = nil
+  ) async throws -> ReminderPage {
     let id: UUID = try session(token)
     let revision: UInt64 = try require(id, list: list)
     guard after == nil || before == nil else { throw BridgeFailure.invalid }
@@ -238,7 +238,8 @@ import Foundation
       ? Dictionary(
         items.map {
           ($0.id, SectionLabel.unknown("list over \(ReminderPage.sectionReadLimit) reminders"))
-        }, uniquingKeysWith: { first, _ in first })
+        }
+      ) { first, _ in first }
       : await store.sectionLabels(in: list, ids: items.map(\.id))
     _ = try session(token)
     guard try require(id, list: list) == revision else { throw BridgeFailure.denied }
@@ -321,6 +322,7 @@ import Foundation
           guard current == base else { throw BridgeFailure.conflict }
           switch command.action {
           case .create: throw BridgeFailure.invalid
+
           case .edit:
             guard let fields = command.fields, fields.completed == current.fields.completed else {
               throw BridgeFailure.invalid
@@ -329,6 +331,7 @@ import Foundation
             outcome = .unknown
             clients[id]!.uncertain.insert(command.operationID)
             result = try store.save(current, replacing: base)
+
           case .move:
             guard let destination = command.destination else { throw BridgeFailure.invalid }
             _ = try require(id, list: destination, action: .move)
@@ -336,11 +339,13 @@ import Foundation
             outcome = .unknown
             clients[id]!.uncertain.insert(command.operationID)
             result = try store.save(current, replacing: base)
+
           case .complete, .reopen:
             current.fields.completed = command.action == .complete
             outcome = .unknown
             clients[id]!.uncertain.insert(command.operationID)
             result = try store.save(current, replacing: base)
+
           case .delete:
             guard command.confirmation == current.fields.title else { throw BridgeFailure.invalid }
             outcome = .unknown

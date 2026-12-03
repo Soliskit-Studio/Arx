@@ -11,20 +11,20 @@ import XCTest
 internal final class FixtureUITests: XCTestCase {
   private var app: XCUIApplication!
 
-  override internal func setUpWithError() throws {
+  override internal func setUpWithError() {
     continueAfterFailure = false
     app = XCUIApplication()
     app.launchArguments = ["--bridge-fixtures"]
     app.launch()
   }
 
-  override internal func tearDownWithError() throws {
+  override internal func tearDownWithError() {
     app.terminate()
     app = nil
   }
 
   @MainActor
-  internal func testSectionsStatusIsReadOnly() throws {
+  internal func testSectionsStatusIsReadOnly() {
     let status: XCUIElement = app.staticTexts["sections-status"]
     XCTAssertTrue(status.waitForExistence(timeout: 10))
     // Fixture mode serves fixture labels, so the read-only wording applies.
@@ -33,7 +33,7 @@ internal final class FixtureUITests: XCTestCase {
   }
 
   @MainActor
-  internal func testFixtureBannerAndGrantControls() throws {
+  internal func testFixtureBannerAndGrantControls() {
     XCTAssertTrue(
       app.staticTexts["Fixture data - no real Reminders access"].waitForExistence(timeout: 10))
     for id in ["inbox", "weekend", "later"] {
@@ -43,7 +43,7 @@ internal final class FixtureUITests: XCTestCase {
   }
 
   @MainActor
-  internal func testGrantCheckboxToggles() throws {
+  internal func testGrantCheckboxToggles() {
     let inbox: XCUIElement = app.checkBoxes["list-grant-inbox"]
     XCTAssertTrue(inbox.waitForExistence(timeout: 10))
     XCTAssertEqual(inbox.value as? Int, 0)

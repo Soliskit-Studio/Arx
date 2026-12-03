@@ -57,7 +57,7 @@ public struct ReminderDate: Codable, Equatable, Sendable {
     self.timeZone = timeZone
   }
   public func validate() throws {
-    guard (1...9999).contains(year), (1...12).contains(month), (1...31).contains(day),
+    guard (1...9_999).contains(year), (1...12).contains(month), (1...31).contains(day),
       (hour == nil) == (minute == nil), hour.map({ (0...23).contains($0) }) ?? true,
       minute.map({ (0...59).contains($0) }) ?? true,
       timeZone.map({ TimeZone(identifier: $0) != nil }) ?? true
@@ -170,20 +170,21 @@ public struct ReminderRepeat: Codable, Equatable, Sendable {
 
 public struct ReminderFields: Codable, Equatable, Sendable {
   public var title: String = ""
-  public var notes: String? = nil
-  public var url: String? = nil
-  public var location: String? = nil
+  public var notes: String?
+  public var url: String?
+  public var location: String?
   public var priority: Int = 0
-  public var start: ReminderDate? = nil
-  public var due: ReminderDate? = nil
+  public var start: ReminderDate?
+  public var due: ReminderDate?
   public var completed: Bool = false
   public var alarms: [ReminderAlarm] = []
   public var repeats: [ReminderRepeat] = []
   public init(title: String = "") { self.title = title }
   public func validate() throws {
-    guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, title.count <= 1024,
-      (notes?.count ?? 0) <= 32_768, (location?.count ?? 0) <= 1024,
-      (url?.count ?? 0) <= 2048, (0...9).contains(priority), alarms.count <= 10, repeats.count <= 10
+    guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, title.count <= 1_024,
+      (notes?.count ?? 0) <= 32_768, (location?.count ?? 0) <= 1_024,
+      (url?.count ?? 0) <= 2_048, (0...9).contains(priority), alarms.count <= 10,
+      repeats.count <= 10
     else { throw BridgeFailure.invalid }
     if let url {
       guard let u = URL(string: url), ["http", "https"].contains(u.scheme?.lowercased() ?? ""),
@@ -259,11 +260,11 @@ public struct Mutation: Codable, Sendable {
 public struct SectionLabel: Codable, Equatable, Sendable {
   public var name: String?
   public var unknownReason: String?
-  public static func named(_ name: String) -> SectionLabel { .init(name: name, unknownReason: nil) }
-  public static func unknown(_ reason: String) -> SectionLabel {
+  public static func named(_ name: String) -> Self { .init(name: name, unknownReason: nil) }
+  public static func unknown(_ reason: String) -> Self {
     .init(name: nil, unknownReason: reason)
   }
-  public static let unavailable: SectionLabel = SectionLabel.unknown("section reading unavailable")
+  public static let unavailable: SectionLabel = Self.unknown("section reading unavailable")
 }
 
 public struct ReminderPage: Codable, Sendable {
@@ -292,7 +293,7 @@ public struct ReminderPage: Codable, Sendable {
 }
 
 extension ReminderStore {
-  public func sectionLabels(in list: String, ids: [String]) async -> [String: SectionLabel] {
-    Dictionary(ids.map { ($0, SectionLabel.unavailable) }, uniquingKeysWith: { first, _ in first })
+  public func sectionLabels(in _: String, ids: [String]) -> [String: SectionLabel] {
+    Dictionary(ids.map { ($0, SectionLabel.unavailable) }) { first, _ in first }
   }
 }
