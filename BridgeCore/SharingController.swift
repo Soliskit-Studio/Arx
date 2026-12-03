@@ -17,11 +17,11 @@ private let maxFailedPairings: Int = 10
 private let sessionTokenBytes: Int = 32
 private let sessionAge: TimeInterval = 86_400  // One day.
 private let sessionIdle: TimeInterval = 1_800  // 30 minutes.
-private let maxCursorBytes: Int = 8_192
-private let maxReadsPerClient: Int = 4
-private let maxRecordedOps: Int = 500
-private let maxAlarmsPerReminder: Int = 10
-private let maxRepeatRules: Int = 10
+internal let maxCursorBytes: Int = 8_192
+internal let maxReadsPerClient: Int = 4
+internal let maxRecordedOps: Int = 500
+internal let maxAlarmsPerReminder: Int = 10
+internal let maxRepeatRules: Int = 10
 
 #if canImport(CryptoKit)
   import CryptoKit
@@ -45,19 +45,19 @@ public final class SharingController {
     internal var uncertain: Set<UUID> = []
   }
 
-  private struct Cursor: Codable {
-    var client: UUID
-    var list: String
-    var boundary: String
+  internal struct Cursor: Codable {
+    internal var client: UUID
+    internal var list: String
+    internal var boundary: String
   }
 
   /// The reminder store this controller shares with paired clients.
   public let store: any ReminderStore
   /// Whether the controller is accepting client traffic.
   public private(set) var running: Bool = false
-  private var clients: [UUID: Client] = [:]
+  internal var clients: [UUID: Client] = [:]
   private var failedPairings: [Date] = []
-  private let clock: @Sendable () -> Date
+  internal let clock: @Sendable () -> Date
   private let credentialDigest: (String) -> String
 
   /// Paired clients, sorted by label.
@@ -66,8 +66,8 @@ public final class SharingController {
     return clients.values.map(\.info).sorted { $0.label < $1.label }
   }
 
-  private var activeReads: Set<UUID> = []
-  private let cursorKey: SymmetricKey = SymmetricKey(size: .bits256)
+  internal var activeReads: Set<UUID> = []
+  internal let cursorKey: SymmetricKey = SymmetricKey(size: .bits256)
 
   /// Creates a controller that digests pairing credentials with the built-in digest.
   public convenience init(
@@ -181,7 +181,7 @@ public final class SharingController {
   public func authorizeMutationEnvelope(_ token: String, csrf: String) throws {
     _ = try identity(token, csrf: csrf)
   }
-  private func identity(_ token: String, csrf: String? = nil) throws -> UUID {
+  internal func identity(_ token: String, csrf: String?) throws -> UUID {
     guard running, token.utf8.count <= maxSecretBytes else { throw BridgeFailure.denied }
     let presented: String = credentialDigest(token)
     let now: Date = clock()
@@ -192,7 +192,7 @@ public final class SharingController {
     else { throw BridgeFailure.denied }
     return id
   }
-  private func session(_ token: String, csrf: String? = nil) throws -> UUID {
+  internal func session(_ token: String, csrf: String?) throws -> UUID {
     guard running, store.authorized else {
       stop()
       throw BridgeFailure.denied
@@ -203,13 +203,13 @@ public final class SharingController {
   }
   /// Returns the rights and CSRF token for a valid session token.
   public func sessionState(_ token: String) throws -> (rights: ClientRights, csrf: String) {
-    let id: UUID = try session(token)
+    let id: UUID = try session(token, csrf: nil)
     guard let client = clients[id], let csrf = client.csrf else { throw BridgeFailure.denied }
     return (client.info.rights, csrf)
   }
   /// Returns the reminder lists shared with the session's client, without source inventory.
   public func sharedLists(_ token: String) throws -> [ReminderList] {
-    let id: UUID = try session(token)
+    let id: UUID = try session(token, csrf: nil)
     guard let client = clients[id] else { throw BridgeFailure.denied }
     let rights: ClientRights = client.info.rights
     guard rights.read else { throw BridgeFailure.denied }
@@ -218,287 +218,8 @@ public final class SharingController {
       ReminderList(id: list.id, title: list.title, writable: list.writable)
     }
   }
-  private func require(_ id: UUID, list: String, action: Mutation.Action? = nil) throws -> UInt64 {
-    guard running, store.authorized, let client = clients[id],
-      client.info.rights.lists.contains(list),
-      try store.lists().contains(where: { $0.id == list })
-    else { throw BridgeFailure.denied }
-    if let action {
-      guard action == .delete ? client.info.rights.delete : client.info.rights.manage,
-        try store.lists().contains(where: { $0.id == list && $0.writable })
-      else { throw BridgeFailure.denied }
-    } else if !client.info.rights.read {
-      throw BridgeFailure.denied
-    }
-    return client.revision
-  }
-
-  private func openCursor(_ value: String?, client: UUID, list: String) throws -> String? {
-    guard let value else {
-      return nil
-    }
-    guard value.utf8.count <= maxCursorBytes, let data = Data(base64Encoded: value) else {
-      throw BridgeFailure.invalid
-    }
-    do {
-      let bytes: Data = try AES.GCM.open(AES.GCM.SealedBox(combined: data), using: cursorKey)
-      let cursor: SharingController.Cursor = try JSONDecoder().decode(Cursor.self, from: bytes)
-      guard cursor.client == client, cursor.list == list else { throw BridgeFailure.invalid }
-      return cursor.boundary
-    } catch { throw BridgeFailure.invalid }
-  }
-  private func sealCursor(_ boundary: String?, client: UUID, list: String) throws -> String? {
-    guard let boundary else {
-      return nil
-    }
-    let bytes: Data = try JSONEncoder().encode(
-      Cursor(client: client, list: list, boundary: boundary)
-    )
-    guard let sealed = try AES.GCM.seal(bytes, using: cursorKey).combined else {
-      throw BridgeFailure.unavailable
-    }
-    return sealed.base64EncodedString()
-  }
-  /// Reads a page of reminders from a shared list, optionally paged by sealed cursors.
-  public func read(
-    _ token: String, list: String, after: String? = nil, before: String? = nil
-  ) async throws -> ReminderPage {
-    let id: UUID = try session(token)
-    let revision: UInt64 = try require(id, list: list)
-    guard after == nil || before == nil else { throw BridgeFailure.invalid }
-    let afterID: String? = try openCursor(after, client: id, list: list)
-    let beforeID: String? = try openCursor(before, client: id, list: list)
-    guard activeReads.count < maxReadsPerClient, !activeReads.contains(id) else {
-      throw BridgeFailure.rateLimited
-    }
-    activeReads.insert(id)
-    defer { activeReads.remove(id) }
-    let identifiers: [String] = try await store.reminderIDs(in: list)
-    _ = try session(token)
-    guard try require(id, list: list) == revision else { throw BridgeFailure.denied }
-    // EventKit has no paged fetch API. Only identifiers survive its fetch; at
-    // most one page is converted to wire snapshots. Cursors are not grants.
-    let sorted: [String] = Set(identifiers).sorted()
-    let page: [String] = pageWindow(
-      sorted: sorted,
-      afterID: afterID,
-      beforeID: beforeID,
-      before: before
-    )
-    // Current store membership, not the asynchronous snapshot, is authoritative.
-    let items: [SharedReminder] = currentPageItems(page: page, list: list, store: store)
-    // Labels are read after the items so that they describe the same page. Re-check the
-    // client's access afterwards, as for the identifier fetch above.
-    // A list over the helper's bound reads as Unknown without starting a read. The
-    // count comes from this same fetch, so a list that shrinks is read again.
-    let labels: [String: SectionLabel] =
-      identifiers.count > ReminderPage.sectionReadLimit
-      ? Dictionary(
-        items.map { item in
-          (item.id, SectionLabel.unknown("list over \(ReminderPage.sectionReadLimit) reminders"))
-        }
-      ) { first, _ in first }
-      : await store.sectionLabels(in: list, ids: items.map(\.id))
-    _ = try session(token)
-    guard try require(id, list: list) == revision else { throw BridgeFailure.denied }
-    var sections: [String: SectionLabel] = [:]
-    for item in items { sections[item.id] = labels[item.id] ?? .unavailable }
-    return ReminderPage(
-      items: items,
-      sections: sections,
-      next: try sealCursor(
-        page.last.flatMap { last in sorted.last.map { $0 > last } == true ? last : nil },
-        client: id,
-        list: list
-      ),
-      previous: try sealCursor(
-        page.first.flatMap { first in sorted.first.map { $0 < first } == true ? first : nil },
-        client: id,
-        list: list
-      )
-    )
-  }
-  private func validateCommandFields(_ command: Mutation) throws {
-    if let fields = command.fields {
-      var basic: ReminderFields = fields
-      basic.alarms = []
-      basic.repeats = []
-      try basic.validate()
-      if fields.alarms != command.base?.fields.alarms {
-        guard fields.alarms.count <= maxAlarmsPerReminder else { throw BridgeFailure.invalid }
-        for alarm in fields.alarms { try alarm.validate() }
-      }
-      if fields.repeats != command.base?.fields.repeats {
-        guard fields.repeats.count <= maxRepeatRules else { throw BridgeFailure.invalid }
-        for rule in fields.repeats { try rule.validate() }
-      }
-    }
-  }
-  private func verifiedCurrent(
-    _ command: Mutation
-  ) throws -> (base: SharedReminder, current: SharedReminder) {
-    guard let itemID = command.itemID, let base = command.base,
-      base.id == itemID, base.listID == command.listID
-    else { throw BridgeFailure.denied }
-    let current: SharedReminder
-    do { current = try store.current(itemID) } catch { throw BridgeFailure.denied }
-    guard current.listID == command.listID else { throw BridgeFailure.denied }
-    guard current == base else { throw BridgeFailure.conflict }
-    return (base, current)
-  }
-  private func applyMutation(
-    _ command: Mutation,
-    id: UUID,
-    outcome: inout WriteOutcome
-  ) throws -> SharedReminder? {
-    var result: SharedReminder?
-    // Mark before entering store: a throwing save may already have committed.
-    do {
-      if command.action == .create {
-        guard let fields = command.fields, command.itemID == nil, command.base == nil else {
-          throw BridgeFailure.invalid
-        }
-        outcome = .unknown
-        clients[id]?.uncertain.insert(command.operationID)
-        result = try store.create(in: command.listID, fields: fields)
-      } else {
-        result = try applyVerified(command, id: id, outcome: &outcome)
-      }
-    } catch let refusal as PrecommitRefusal {
-      clients[id]?.uncertain.remove(command.operationID)
-      throw WriteFailure(refusal.failure, outcome: .refused)
-    }
-    return result
-  }
-  /// Applies a mutation on behalf of a session, preserving outcome certainty across provider loss.
-  public func mutate(_ token: String, csrf: String, command: Mutation) throws -> SharedReminder? {
-    var outcome: WriteOutcome = WriteOutcome.unknown
-    do {
-      let id: UUID = try identity(token, csrf: csrf)
-      guard clients[id] != nil else { throw BridgeFailure.denied }
-      // Preserve certainty before provider loss can invalidate all clients.
-      if clients[id]?.operations[command.operationID] != nil { outcome = .committed }
-      guard store.authorized else {
-        stop()
-        throw BridgeFailure.denied
-      }
-      clients[id]?.lastSeen = clock()
-      let encoder: JSONEncoder = JSONEncoder()
-      encoder.outputFormatting = .sortedKeys
-      let encoded: Data = try encoder.encode(command)
-      if let previous = clients[id]?.operations[command.operationID] {
-        outcome = .committed
-        guard previous.0 == encoded else { throw BridgeFailure.conflict }
-        _ = try require(id, list: command.listID, action: command.action)
-        guard let prior = previous.1 else {
-          return nil
-        }
-        // Certainty survives access changes, but cached contents do not cross them.
-        let current: SharedReminder = try store.current(prior.id)
-        _ = try require(id, list: current.listID)
-        return current
-      }
-      guard clients[id]?.uncertain.contains(command.operationID) != true else {
-        throw BridgeFailure.ambiguous
-      }
-      outcome = .refused
-      _ = try require(id, list: command.listID, action: command.action)
-      // The replay record is never evicted: a session past the cap must pair again.
-      let recordedOps: Int =
-        (clients[id]?.operations.count ?? 0) + (clients[id]?.uncertain.count ?? 0)
-      guard recordedOps < maxRecordedOps else {
-        throw BridgeFailure.sessionFull
-      }
-      try validateCommandFields(command)
-      let result: SharedReminder? = try applyMutation(command, id: id, outcome: &outcome)
-      clients[id]?.operations[command.operationID] = (encoded, result)
-      clients[id]?.uncertain.remove(command.operationID)
-      return result
-    } catch let failure as WriteFailure {
-      throw failure
-    } catch {
-      throw WriteFailure(error as? BridgeFailure ?? .ambiguous, outcome: outcome)
-    }
-  }
-
-  private func applyVerified(
-    _ command: Mutation,
-    id: UUID,
-    outcome: inout WriteOutcome
-  ) throws -> SharedReminder? {
-    let verified: (base: SharedReminder, current: SharedReminder) = try verifiedCurrent(command)
-    var current: SharedReminder = verified.current
-    let base: SharedReminder = verified.base
-    switch command.action {
-    case .create:
-      throw BridgeFailure.invalid
-
-    case .edit:
-      guard let fields = command.fields, fields.completed == current.fields.completed else {
-        throw BridgeFailure.invalid
-      }
-      current.fields = fields
-      outcome = .unknown
-      clients[id]?.uncertain.insert(command.operationID)
-      return try store.save(current, replacing: base)
-
-    case .move:
-      guard let destination = command.destination else { throw BridgeFailure.invalid }
-      _ = try require(id, list: destination, action: .move)
-      current.listID = destination
-      outcome = .unknown
-      clients[id]?.uncertain.insert(command.operationID)
-      return try store.save(current, replacing: base)
-
-    case .complete, .reopen:
-      current.fields.completed = command.action == .complete
-      outcome = .unknown
-      clients[id]?.uncertain.insert(command.operationID)
-      return try store.save(current, replacing: base)
-
-    case .delete:
-      guard command.confirmation == current.fields.title else { throw BridgeFailure.invalid }
-      outcome = .unknown
-      clients[id]?.uncertain.insert(command.operationID)
-      try store.remove(current)
-      return nil
-    }
-  }
 
   deinit {
     // Clients and sessions live in memory only; no teardown is required.
-  }
-}
-
-// One page of identifiers around the open cursors. A concurrent deletion may
-// remove everything beyond a valid boundary; recover the nearest remaining
-// page rather than claiming the whole list is empty.
-private func pageWindow(
-  sorted: [String], afterID: String?, beforeID: String?, before: String?
-) -> [String] {
-  let candidates: [String] = sorted.filter { key in
-    if let afterID, key <= afterID {
-      return false
-    }
-    if let beforeID, key >= beforeID {
-      return false
-    }
-    return true
-  }
-  if candidates.isEmpty, afterID != nil || beforeID != nil {
-    return before == nil ? Array(sorted.suffix(100)) : Array(sorted.prefix(100))
-  }
-  return before == nil ? Array(candidates.prefix(100)) : Array(candidates.suffix(100))
-}
-
-@MainActor
-private func currentPageItems(
-  page: [String], list: String, store: any ReminderStore
-) -> [SharedReminder] {
-  page.compactMap { key -> SharedReminder? in
-    guard let item = try? store.current(key), item.listID == list else {
-      return nil
-    }
-    return item
   }
 }
