@@ -16,6 +16,7 @@ public protocol ReminderStore: AnyObject {
 }
 
 extension ReminderStore {
+  /// Maps reminder identifiers to their section labels; the default reports every label as unavailable.
   public func sectionLabels(in _: String, ids: [String]) -> [String: SectionLabel] {
     Dictionary(ids.map { ($0, SectionLabel.unavailable) }) { first, _ in first }
   }

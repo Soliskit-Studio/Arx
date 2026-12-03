@@ -29,6 +29,7 @@ private let maxRepeatRules: Int = 10
   import Crypto
 #endif
 
+/// Coordinates pairing, sessions and scoped reminder access for paired bridge clients.
 @MainActor
 public final class SharingController {
   internal struct Client {
@@ -50,13 +51,16 @@ public final class SharingController {
     var boundary: String
   }
 
+  /// The reminder store this controller shares with paired clients.
   public let store: any ReminderStore
+  /// Whether the controller is accepting client traffic.
   public private(set) var running: Bool = false
   private var clients: [UUID: Client] = [:]
   private var failedPairings: [Date] = []
   private let clock: @Sendable () -> Date
   private let credentialDigest: (String) -> String
 
+  /// Paired clients, sorted by label.
   public var clientInfo: [ClientInfo] {
     prune()
     return clients.values.map(\.info).sorted { $0.label < $1.label }
@@ -65,6 +69,7 @@ public final class SharingController {
   private var activeReads: Set<UUID> = []
   private let cursorKey: SymmetricKey = SymmetricKey(size: .bits256)
 
+  /// Creates a controller that digests pairing credentials with the built-in digest.
   public convenience init(
     store: any ReminderStore, clock: @escaping @Sendable () -> Date = { Date() }
   ) {
@@ -90,16 +95,20 @@ public final class SharingController {
     SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
   }
 
+  /// Marks the controller running; throws `BridgeFailure.unavailable` if already running or unauthorized.
   public func start() throws {
     guard !running, store.authorized else { throw BridgeFailure.unavailable }
     running = true
   }
+  /// Stops the controller and forgets every paired client and pairing failure.
   public func stop() {
     running = false
     clients.removeAll()
     failedPairings.removeAll()
   }
+  /// Removes the paired client with the given identifier, if present.
   public func revoke(_ id: UUID) { clients.removeValue(forKey: id) }
+  /// Returns the store's reminder lists; stops and throws `BridgeFailure.unavailable` when unauthorized.
   public func inventory() throws -> [ReminderList] {
     guard store.authorized else {
       stop()
@@ -107,6 +116,7 @@ public final class SharingController {
     }
     return try store.lists()
   }
+  /// Registers a new client and returns its identifier and single-use pairing secret.
   public func pairClient(label: String, rights: ClientRights) throws -> (UUID, String) {
     prune()
     guard running, clients.count < maxClients, !label.isEmpty, label.count <= maxLabelLength,
@@ -122,6 +132,7 @@ public final class SharingController {
     )
     return (id, secret)
   }
+  /// Exchanges a single-use pairing secret for a session token and CSRF token.
   public func exchange(_ secret: String) throws -> (token: String, csrf: String) {
     guard running, store.authorized else {
       stop()
@@ -190,11 +201,13 @@ public final class SharingController {
     clients[id]?.lastSeen = clock()
     return id
   }
+  /// Returns the rights and CSRF token for a valid session token.
   public func sessionState(_ token: String) throws -> (rights: ClientRights, csrf: String) {
     let id: UUID = try session(token)
     guard let client = clients[id], let csrf = client.csrf else { throw BridgeFailure.denied }
     return (client.info.rights, csrf)
   }
+  /// Returns the reminder lists shared with the session's client, without source inventory.
   public func sharedLists(_ token: String) throws -> [ReminderList] {
     let id: UUID = try session(token)
     guard let client = clients[id] else { throw BridgeFailure.denied }
@@ -246,6 +259,7 @@ public final class SharingController {
     }
     return sealed.base64EncodedString()
   }
+  /// Reads a page of reminders from a shared list, optionally paged by sealed cursors.
   public func read(
     _ token: String, list: String, after: String? = nil, before: String? = nil
   ) async throws -> ReminderPage {
@@ -392,6 +406,7 @@ public final class SharingController {
     }
     return result
   }
+  /// Applies a mutation on behalf of a session, preserving outcome certainty across provider loss.
   public func mutate(_ token: String, csrf: String, command: Mutation) throws -> SharedReminder? {
     var outcome: WriteOutcome = WriteOutcome.unknown
     do {
