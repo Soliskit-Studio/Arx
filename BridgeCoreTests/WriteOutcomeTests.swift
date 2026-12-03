@@ -4,37 +4,6 @@ import Testing
 @testable import BridgeCore
 
 @MainActor
-private final class OutcomeStore: ReminderStore {
-  let fixture: FixtureStore = FixtureStore()
-  var mode: String = "normal"
-  var writes: Int = 0
-  var authorized: Bool { fixture.authorized }
-
-  func lists() throws -> [ReminderList] { try fixture.lists() }
-  func reminderIDs(in list: String) async throws -> [String] {
-    try await fixture.reminderIDs(in: list)
-  }
-  func current(_ id: String) throws -> SharedReminder { try fixture.current(id) }
-  func create(in list: String, fields: ReminderFields) throws -> SharedReminder {
-    if mode == "refuse" { throw PrecommitRefusal(.denied) }
-    writes += 1
-    let item: SharedReminder = try fixture.create(in: list, fields: fields)
-    if mode == "throw-after-write" { throw BridgeFailure.denied }
-    return item
-  }
-  func save(_ item: SharedReminder, replacing base: SharedReminder) throws -> SharedReminder {
-    try fixture.save(item, replacing: base)
-  }
-  func remove(_ item: SharedReminder) throws { try fixture.remove(item) }
-}
-
-private struct OutcomeFixture {
-  fileprivate let store: OutcomeStore
-  fileprivate let controller: SharingController
-  fileprivate let token: String
-  fileprivate let csrf: String
-}
-@MainActor
 internal struct WriteOutcomeTests {
   private func setup() throws -> OutcomeFixture {
     let store: OutcomeStore = OutcomeStore()

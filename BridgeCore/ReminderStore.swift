@@ -1,0 +1,22 @@
+import Foundation
+
+@MainActor
+public protocol ReminderStore: AnyObject {
+  var authorized: Bool { get }
+
+  func lists() throws -> [ReminderList]
+  func reminderIDs(in list: String) async throws -> [String]
+  func current(_ id: String) throws -> SharedReminder
+  func create(in list: String, fields: ReminderFields) throws -> SharedReminder
+  func save(_ item: SharedReminder, replacing base: SharedReminder) throws -> SharedReminder
+  func remove(_ item: SharedReminder) throws
+  /// Read-only section labels for reminders already read from `list`. A store that
+  /// cannot read sections answers Unknown for every id. Never writes.
+  func sectionLabels(in list: String, ids: [String]) async -> [String: SectionLabel]
+}
+
+extension ReminderStore {
+  public func sectionLabels(in _: String, ids: [String]) -> [String: SectionLabel] {
+    Dictionary(ids.map { ($0, SectionLabel.unavailable) }) { first, _ in first }
+  }
+}

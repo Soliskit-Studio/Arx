@@ -10,35 +10,6 @@ import Testing
 
 @testable import BridgeCore
 
-private let testClockStart: TimeInterval = 1_900_000_000  // Fixed clock for deterministic tests.
-
-@MainActor
-private final class TestClock: @unchecked Sendable {
-  var value: Date = Date(timeIntervalSince1970: testClockStart)
-
-  nonisolated func now() -> Date { MainActor.assumeIsolated { value } }
-}
-
-@MainActor
-private final class UncertainStore: ReminderStore {
-  let fixture: FixtureStore = FixtureStore()
-  var authorized: Bool { fixture.authorized }
-
-  func lists() throws -> [ReminderList] { try fixture.lists() }
-  func reminderIDs(in list: String) async throws -> [String] {
-    try await fixture.reminderIDs(in: list)
-  }
-  func current(_ id: String) throws -> SharedReminder { try fixture.current(id) }
-  func create(in list: String, fields: ReminderFields) throws -> SharedReminder {
-    _ = try fixture.create(in: list, fields: fields)
-    throw BridgeFailure.ambiguous
-  }
-  func save(_ item: SharedReminder, replacing base: SharedReminder) throws -> SharedReminder {
-    try fixture.save(item, replacing: base)
-  }
-  func remove(_ item: SharedReminder) throws { try fixture.remove(item) }
-}
-
 @MainActor
 internal struct LifecycleTests {
   private func grant(_ controller: SharingController) throws -> String {

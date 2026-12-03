@@ -1,0 +1,13 @@
+import Foundation
+import Testing
+
+@testable import BridgeCore
+
+private let testClockStart: TimeInterval = 1_900_000_000  // Fixed clock for deterministic tests.
+
+@MainActor
+internal final class TestClock: @unchecked Sendable {
+  internal var value: Date = Date(timeIntervalSince1970: testClockStart)
+
+  nonisolated internal func now() -> Date { MainActor.assumeIsolated { value } }
+}

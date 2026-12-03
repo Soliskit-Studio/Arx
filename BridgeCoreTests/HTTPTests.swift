@@ -124,35 +124,3 @@ internal struct HTTPTests {
     sharing.stop()
   }
 }
-
-// Hummingbird's live convenience client fixes authority to localhost. Use its
-// bound port with a separate real connection so the test sends exactly the
-// remote Host authority, not a second raw Host beside localhost.
-private struct WireFixture {
-  let connection: TestClient
-
-  func execute(
-    uri: String,
-    method: HTTPRequest.Method,
-    headers: HTTPFields,
-    body: String? = nil,
-    duplicateHost: String? = nil,
-    testCallback: (TestClient.Response) async throws -> Void
-  ) async throws {
-    var fields: HTTPFields = headers
-    let host: HTTPField.Name = try #require(HTTPField.Name("Host"))
-    let authority: String? = fields[host]
-    fields[host] = duplicateHost
-    let request: TestClient.Request = TestClient.Request(
-      uri,
-      method: method,
-      authority: authority,
-      headers: fields,
-      body: body.map { .init(string: $0) }
-    )
-    let response: TestClient.Response = try await connection.execute(request)
-    try await testCallback(response)
-  }
-}
-
-private struct WireSession: Decodable { var csrf: String }

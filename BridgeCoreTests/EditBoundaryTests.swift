@@ -5,12 +5,6 @@ import Testing
 
 @testable import BridgeCore
 
-private struct EditBoundaryFixture {
-  fileprivate let store: FixtureStore
-  fileprivate let controller: SharingController
-  fileprivate let token: String
-  fileprivate let csrf: String
-}
 @MainActor
 internal struct EditBoundaryTests {
   private func setup() throws -> EditBoundaryFixture {
