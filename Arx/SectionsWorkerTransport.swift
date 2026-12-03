@@ -9,10 +9,14 @@
 import Darwin
 import Foundation
 
-nonisolated private let sectionsRowByteCap: Int = 65_536  // Fixed-shape rows in a batch reply, 64 KiB.
-nonisolated private let sectionsReplySlackBytes: Int = 64  // Marker prefix and framing on top of the rows.
-nonisolated private let markerScanPrefixBytes: Int = 33  // A line still open at 33+ bytes is never a marker.
-nonisolated private let maxMarkerLineBytes: Int = 32  // Longest valid marker line, newline included.
+// Fixed-shape rows in a batch reply, 64 KiB.
+nonisolated private let sectionsRowByteCap: Int = 65_536
+// Marker prefix and framing on top of the rows.
+nonisolated private let sectionsReplySlackBytes: Int = 64
+// A line still open at 33+ bytes is never a marker.
+nonisolated private let markerScanPrefixBytes: Int = 33
+// Longest valid marker line, newline included.
+nonisolated private let maxMarkerLineBytes: Int = 32
 nonisolated private let newlineByte: UInt8 = 0x0A
 nonisolated private let stagePrefixLength: Int = 6  // "stage=".
 nonisolated private let beforeSuffix: Int = 7  // ".before".
@@ -21,10 +25,12 @@ nonisolated private let nanosecondsPerSecond: UInt64 = 1_000_000_000
 nonisolated private let gitRevisionHexLength: Int = 40
 nonisolated private let manifestHexLength: Int = 64
 nonisolated private let maxInputBytes: Int = 4_096
-nonisolated private let defaultDeadlineNanoseconds: UInt64 = 10_000_000_000  // 10 seconds.
+// 10 seconds.
+nonisolated private let defaultDeadlineNanoseconds: UInt64 = 10_000_000_000
 nonisolated private let pipeRetrySleepSeconds: Double = 0.025
 nonisolated private let readChunkBytes: Int = 8_192
-nonisolated private let timeoutExitStatus: Int32 = 124  // The worker's self-terminating alarm.
+// The worker's self-terminating alarm.
+nonisolated private let timeoutExitStatus: Int32 = 124
 nonisolated private let unavailableExitStatus: Int32 = 69  // EX_UNAVAILABLE.
 nonisolated private let protocolExitStatus: Int32 = 77  // EX_PROTOCOL.
 nonisolated private let openBraceByte: UInt8 = 0x7B  // '{'.
