@@ -5,8 +5,14 @@ import Testing
 
 @testable import BridgeCore
 
+private struct EditBoundaryFixture {
+  fileprivate let store: FixtureStore
+  fileprivate let controller: SharingController
+  fileprivate let token: String
+  fileprivate let csrf: String
+}
 @MainActor internal struct EditBoundaryTests {
-  private func setup() throws -> (FixtureStore, SharingController, String, String) {
+  private func setup() throws -> EditBoundaryFixture {
     let store: FixtureStore = FixtureStore()
     let c: SharingController = SharingController(store: store)
     try c.start()
@@ -16,10 +22,14 @@ import Testing
     rights.manage = true
     let state: (token: String, csrf: String) = try c.exchange(
       c.pairClient(label: "Boundary fixture", rights: rights).1)
-    return (store, c, state.token, state.csrf)
+    return EditBoundaryFixture(store: store, controller: c, token: state.token, csrf: state.csrf)
   }
   @Test internal func changedAdvancedCountsAreRefusedBeforeStore() throws {
-    let (store, c, token, csrf): (FixtureStore, SharingController, String, String) = try setup()
+    let fixture: EditBoundaryFixture = try setup()
+    let store: FixtureStore = fixture.store
+    let c: SharingController = fixture.controller
+    let token: String = fixture.token
+    let csrf: String = fixture.csrf
     for count in [11, 5000] {
       let base: SharedReminder = try store.current("book")
       for alarms in [true, false] {
@@ -45,7 +55,11 @@ import Testing
     }
   }
   @Test internal func unchangedLargeNativeArraysArePreservedButChangesAreBounded() throws {
-    let (store, c, token, csrf): (FixtureStore, SharingController, String, String) = try setup()
+    let fixture: EditBoundaryFixture = try setup()
+    let store: FixtureStore = fixture.store
+    let c: SharingController = fixture.controller
+    let token: String = fixture.token
+    let csrf: String = fixture.csrf
     store.rows["book"]!.fields.alarms = Array(repeating: .init(relativeOffset: -60), count: 11)
     store.rows["book"]!.fields.repeats = Array(
       repeating: .init(frequency: "monthly", interval: 1, calendarIdentifier: "hebrew"), count: 11)
@@ -69,7 +83,10 @@ import Testing
   }
   @Test internal func removedTailAndHeadRecoverCurrentPage() async throws {
     for forward in [true, false] {
-      let (store, c, token, _): (FixtureStore, SharingController, String, String) = try setup()
+      let fixture: EditBoundaryFixture = try setup()
+      let store: FixtureStore = fixture.store
+      let c: SharingController = fixture.controller
+      let token: String = fixture.token
       store.rows.removeAll()
       for index in 0..<105 {
         let id: String = String(format: "row-%03d", index)
@@ -101,7 +118,8 @@ import Testing
   @Test internal func normalizedDefaultPortAcceptsBrowserAuthorityButRejectsOtherAuthority()
     async throws
   {
-    let (_, sharing, _, _): (FixtureStore, SharingController, String, String) = try setup()
+    let fixture: EditBoundaryFixture = try setup()
+    let sharing: SharingController = fixture.controller
     let server: BridgeServer = BridgeServer(
       sharing: sharing,
       configuration: try .init(origin: "https://bridge.example.com:443", port: 18801))

@@ -26,8 +26,14 @@ import Testing
   func remove(_ item: SharedReminder) throws { try fixture.remove(item) }
 }
 
+private struct OutcomeFixture {
+  fileprivate let store: OutcomeStore
+  fileprivate let controller: SharingController
+  fileprivate let token: String
+  fileprivate let csrf: String
+}
 @MainActor internal struct WriteOutcomeTests {
-  private func setup() throws -> (OutcomeStore, SharingController, String, String) {
+  private func setup() throws -> OutcomeFixture {
     let store: OutcomeStore = OutcomeStore()
     let c: SharingController = SharingController(store: store)
     try c.start()
@@ -37,10 +43,14 @@ import Testing
     rights.manage = true
     let state: (token: String, csrf: String) = try c.exchange(
       c.pairClient(label: "Outcome fixture", rights: rights).1)
-    return (store, c, state.token, state.csrf)
+    return OutcomeFixture(store: store, controller: c, token: state.token, csrf: state.csrf)
   }
   @Test internal func provedStoreRefusalsDoNotConsumeUncertainAllowance() throws {
-    let (store, c, token, csrf): (OutcomeStore, SharingController, String, String) = try setup()
+    let fixture: OutcomeFixture = try setup()
+    let store: OutcomeStore = fixture.store
+    let c: SharingController = fixture.controller
+    let token: String = fixture.token
+    let csrf: String = fixture.csrf
     store.mode = "refuse"
     for _ in 0..<600 {
       #expect(throws: WriteFailure(.denied, outcome: .refused)) {
@@ -57,7 +67,11 @@ import Testing
         command: .init(action: .create, listID: "inbox", fields: .init(title: "Allowed"))) != nil)
   }
   @Test internal func unknownReplayStaysUnknownAfterPayloadAndRightsChangeAndAtCap() throws {
-    let (store, c, token, csrf): (OutcomeStore, SharingController, String, String) = try setup()
+    let fixture: OutcomeFixture = try setup()
+    let store: OutcomeStore = fixture.store
+    let c: SharingController = fixture.controller
+    let token: String = fixture.token
+    let csrf: String = fixture.csrf
     store.mode = "throw-after-write"
     let command: Mutation = Mutation(
       action: .create, listID: "inbox", fields: .init(title: "Uncertain"))
@@ -85,7 +99,11 @@ import Testing
     #expect(store.writes == 500)
   }
   @Test internal func committedReplayNeverBecomesRefusedOrDisclosesLostAccess() throws {
-    let (store, c, token, csrf): (OutcomeStore, SharingController, String, String) = try setup()
+    let fixture: OutcomeFixture = try setup()
+    let store: OutcomeStore = fixture.store
+    let c: SharingController = fixture.controller
+    let token: String = fixture.token
+    let csrf: String = fixture.csrf
     let command: Mutation = Mutation(
       action: .create, listID: "inbox", fields: .init(title: "Private"))
     let item: SharedReminder = try #require(try c.mutate(token, csrf: csrf, command: command))
@@ -102,7 +120,11 @@ import Testing
     #expect(store.writes == 1)
   }
   @Test internal func committedCertaintySurvivesProviderPermissionLossWithoutCachedData() throws {
-    let (store, c, token, csrf): (OutcomeStore, SharingController, String, String) = try setup()
+    let fixture: OutcomeFixture = try setup()
+    let store: OutcomeStore = fixture.store
+    let c: SharingController = fixture.controller
+    let token: String = fixture.token
+    let csrf: String = fixture.csrf
     let command: Mutation = Mutation(
       action: .create, listID: "inbox", fields: .init(title: "Private"))
     _ = try c.mutate(token, csrf: csrf, command: command)

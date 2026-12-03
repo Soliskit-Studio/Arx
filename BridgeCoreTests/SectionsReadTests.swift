@@ -10,10 +10,13 @@ import Testing
 
 @testable import BridgeCore
 
+internal struct SectionsFixture {
+  internal let store: FixtureStore
+  internal let controller: SharingController
+  internal let token: String
+}
 @MainActor internal struct SectionsReadTests {
-  internal func setup(lists: Set<String> = ["inbox"]) throws -> (
-    FixtureStore, SharingController, String
-  ) {
+  internal func setup(lists: Set<String> = ["inbox"]) throws -> SectionsFixture {
     let store: FixtureStore = FixtureStore()
     let controller: SharingController = SharingController(store: store)
     try controller.start()
@@ -23,11 +26,14 @@ import Testing
     let (_, secret): (UUID, String) = try controller.pairClient(
       label: "Section reader", rights: rights)
     let session: (token: String, csrf: String) = try controller.exchange(secret)
-    return (store, controller, session.token)
+    return SectionsFixture(store: store, controller: controller, token: session.token)
   }
 
   @Test internal func namedAndUnknownLabelsTravelWithThePage() async throws {
-    let (store, controller, token): (FixtureStore, SharingController, String) = try setup()
+    let fixture: SectionsFixture = try setup()
+    let store: FixtureStore = fixture.store
+    let controller: SharingController = fixture.controller
+    let token: String = fixture.token
     store.rows["a"] = .init(id: "a", listID: "inbox", fields: .init(title: "A"))
     store.rows["b"] = .init(id: "b", listID: "inbox", fields: .init(title: "B"))
     store.sectionLabelsByID = [
@@ -44,7 +50,9 @@ import Testing
   }
 
   @Test internal func aStoreWithoutSectionReadingAnswersUnknownForEveryReminder() async throws {
-    let (_, controller, token): (FixtureStore, SharingController, String) = try setup()
+    let fixture: SectionsFixture = try setup()
+    let controller: SharingController = fixture.controller
+    let token: String = fixture.token
     let page: ReminderPage = try await controller.read(token, list: "inbox")
     #expect(!page.items.isEmpty)
     for item in page.items { #expect(page.sections[item.id] == .unavailable) }
@@ -53,7 +61,10 @@ import Testing
   }
 
   @Test internal func labelsOnlyDescribeRemindersOnTheReturnedPage() async throws {
-    let (store, controller, token): (FixtureStore, SharingController, String) = try setup()
+    let fixture: SectionsFixture = try setup()
+    let store: FixtureStore = fixture.store
+    let controller: SharingController = fixture.controller
+    let token: String = fixture.token
     store.sectionLabelsByID = ["book": .named("Alpha"), "walk": .named("Bravo")]
     let page: ReminderPage = try await controller.read(token, list: "inbox")
     // "walk" belongs to another list, so its label never leaks into this page.
@@ -61,7 +72,10 @@ import Testing
   }
 
   @Test internal func listsOverTheReadLimitAreUnknownWithoutStartingARead() async throws {
-    let (store, controller, token): (FixtureStore, SharingController, String) = try setup()
+    let fixture: SectionsFixture = try setup()
+    let store: FixtureStore = fixture.store
+    let controller: SharingController = fixture.controller
+    let token: String = fixture.token
     for index in 0..<ReminderPage.sectionReadLimit {
       let id: String = String(format: "r-%03d", index)
       store.rows[id] = .init(id: id, listID: "inbox", fields: .init(title: id))
@@ -76,7 +90,10 @@ import Testing
   }
 
   @Test internal func aListAtTheLimitIsStillRead() async throws {
-    let (store, controller, token): (FixtureStore, SharingController, String) = try setup()
+    let fixture: SectionsFixture = try setup()
+    let store: FixtureStore = fixture.store
+    let controller: SharingController = fixture.controller
+    let token: String = fixture.token
     for index in 0..<(ReminderPage.sectionReadLimit - 1) {
       let id: String = String(format: "r-%03d", index)
       store.rows[id] = .init(id: id, listID: "inbox", fields: .init(title: id))
@@ -86,7 +103,10 @@ import Testing
   }
 
   @Test internal func wireShapeIsNameOrReasonAndPageDecodes() async throws {
-    let (store, controller, token): (FixtureStore, SharingController, String) = try setup()
+    let fixture: SectionsFixture = try setup()
+    let store: FixtureStore = fixture.store
+    let controller: SharingController = fixture.controller
+    let token: String = fixture.token
     store.sectionLabelsByID = ["book": .named("Alpha")]
     let page: ReminderPage = try await controller.read(token, list: "inbox")
     let encoder: JSONEncoder = JSONEncoder()

@@ -11,8 +11,13 @@ import Testing
   var ready: Bool = false
   var result: String?
 }
+private struct ListenerFixture {
+  fileprivate let task: Task<Void, Never>
+  fileprivate let state: ListenerState
+  fileprivate let sharing: SharingController
+}
 @MainActor internal struct ListenerQualificationTests {
-  private func launch(_ port: Int) throws -> (Task<Void, Never>, ListenerState, SharingController) {
+  private func launch(_ port: Int) throws -> ListenerFixture {
     let sharing: SharingController = SharingController(store: FixtureStore())
     try sharing.start()
     let server: BridgeServer = BridgeServer(
@@ -24,7 +29,7 @@ import Testing
         state.result = "returned"
       } catch { state.result = String(describing: error) }
     }
-    return (task, state, sharing)
+    return ListenerFixture(task: task, state: state, sharing: sharing)
   }
   private func settle(_ state: ListenerState) async throws {
     for _ in 0..<100 where !state.ready && state.result == nil {
@@ -39,14 +44,18 @@ import Testing
   @Test(arguments: ["no-client", "closed-client", "open-client"])
   internal func restartSucceedsAndLivePortStaysExclusive(connection: String) async throws {
     let port: Int = Int.random(in: 20000...60000)
-    let (first, firstState, firstSharing): (Task<Void, Never>, ListenerState, SharingController) =
-      try launch(port)
+    let fixture: ListenerFixture = try launch(port)
+    let first: Task<Void, Never> = fixture.task
+    let firstState: ListenerState = fixture.state
+    let firstSharing: SharingController = fixture.sharing
     var client: TestClient?
     do {
       try await settle(firstState)
       try #require(firstState.ready, "Fixture listener did not start")
-      let (second, secondState, secondSharing):
-        (Task<Void, Never>, ListenerState, SharingController) = try launch(port)
+      let secondFixture: ListenerFixture = try launch(port)
+      let second: Task<Void, Never> = secondFixture.task
+      let secondState: ListenerState = secondFixture.state
+      let secondSharing: SharingController = secondFixture.sharing
       do {
         try await settle(secondState)
         #expect(!secondState.ready)
@@ -77,8 +86,10 @@ import Testing
       first.cancel()
       await first.value
       // For open-client, leave the client object alive through the next bind.
-      let (restart, restartState, restartSharing):
-        (Task<Void, Never>, ListenerState, SharingController) = try launch(port)
+      let restartFixture: ListenerFixture = try launch(port)
+      let restart: Task<Void, Never> = restartFixture.task
+      let restartState: ListenerState = restartFixture.state
+      let restartSharing: SharingController = restartFixture.sharing
       do {
         try await settle(restartState)
         try #require(
