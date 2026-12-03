@@ -300,7 +300,8 @@ private func securityHeaders() throws -> HTTPFields {
   fields[.cacheControl] = "no-store"
   fields[.xContentTypeOptions] = "nosniff"
   fields[.contentSecurityPolicy] =
-    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self';"
+    + " img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
   guard let referrerPolicy = HTTPField.Name("Referrer-Policy"),
     let frameOptions = HTTPField.Name("X-Frame-Options")
   else { throw BridgeFailure.unavailable }

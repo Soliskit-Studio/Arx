@@ -56,7 +56,9 @@ internal struct ContentView: View {
           Button("Refresh lists") { model.refresh() }
         } else {
           Text(
-            "Apple grants full Reminders access. Arx shares only the lists and actions you select for each paired client. Clients that can read a list also see its section names."
+            "Apple grants full Reminders access. Arx shares only the lists and actions you"
+              + " select for each paired client. Clients that can read a list also see its"
+              + " section names."
           )
           Button("Connect Reminders") { Task { await model.connect() } }.buttonStyle(
             .borderedProminent

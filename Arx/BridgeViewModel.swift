@@ -105,7 +105,8 @@ internal final class BridgeViewModel {
         } catch {
           if generation == identity, !Task.isCancelled {
             message =
-              "The local listener stopped or could not bind. Check the port and refresh. No wider network bind was attempted."
+              "The local listener stopped or could not bind. Check the port and refresh."
+              + " No wider network bind was attempted."
           }
         }
         guard generation == identity else {
@@ -156,7 +157,8 @@ internal final class BridgeViewModel {
       pairingSecret = secret
       clients = sharing.clientInfo
       message =
-        "Single-use pairing secret expires in two minutes. Enter it privately on the HTTPS browser page. Never put it in chat."
+        "Single-use pairing secret expires in two minutes. Enter it privately on the HTTPS"
+        + " browser page. Never put it in chat."
     } catch { message = "Could not prepare pairing. Start the service and check selected lists." }
   }
   internal func revoke(_ client: ClientInfo) {

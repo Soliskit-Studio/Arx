@@ -45,9 +45,8 @@ internal actor SectionsReadQueue {
   private let startDeadlineNanoseconds: UInt64
   private let perform: @Sendable (Key) async -> SectionsReply
 
-  internal init(
-    startDeadlineSeconds: UInt64 = SectionsReadQueue.startDeadlineSeconds,
-    perform: @escaping @Sendable (Key) async -> SectionsReply = { key in
+  internal init() {
+    self.init(startDeadlineSeconds: Self.startDeadlineSeconds) { key in
       // 35 seconds covers the helper's own 30-second self-terminating alarm.
       await Task.detached {
         SectionsWorkerTransport.call(
@@ -57,6 +56,11 @@ internal actor SectionsReadQueue {
         )
       }.value
     }
+  }
+
+  internal init(
+    startDeadlineSeconds: UInt64,
+    perform: @escaping @Sendable (Key) async -> SectionsReply
   ) {
     self.startDeadlineNanoseconds = startDeadlineSeconds * nanosecondsPerSecond
     self.perform = perform
