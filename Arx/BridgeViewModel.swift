@@ -10,7 +10,9 @@ import EventKit
 import Foundation
 import Observation
 
-@MainActor @Observable internal final class BridgeViewModel {
+@MainActor
+@Observable
+internal final class BridgeViewModel {
   internal let store: any ReminderStore
   internal let sharing: SharingController
   internal var lists: [ReminderList] = []
@@ -29,6 +31,7 @@ import Observation
   private var generation: UUID = UUID()
   private var serverTask: Task<Void, Never>?
   private var observer: NSObjectProtocol?
+
   internal init(fixture: Bool = ProcessInfo.processInfo.arguments.contains("--bridge-fixtures")) {
     self.fixture = fixture
     let store: any ReminderStore = fixture ? FixtureStore() : EventKitStore()

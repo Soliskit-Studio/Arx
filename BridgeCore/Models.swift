@@ -14,12 +14,14 @@ public enum BridgeFailure: Error, Equatable, Sendable {
 /// Only a store path proved to run before any persistent write may throw this.
 public struct PrecommitRefusal: Error, Sendable {
   public let failure: BridgeFailure
+
   public init(_ failure: BridgeFailure) { self.failure = failure }
 }
 public enum WriteOutcome: String, Codable, Sendable { case refused, unknown, committed }
 public struct WriteFailure: Error, Equatable, Sendable {
   public let failure: BridgeFailure
   public let outcome: WriteOutcome
+
   public init(_ failure: BridgeFailure, outcome: WriteOutcome) {
     self.failure = failure
     self.outcome = outcome
@@ -31,6 +33,7 @@ public struct ReminderList: Codable, Identifiable, Equatable, Sendable {
   public var title: String
   public var source: String
   public var writable: Bool
+
   public init(id: String, title: String, source: String = "", writable: Bool = true) {
     self.id = id
     self.title = title
@@ -46,6 +49,7 @@ public struct ReminderDate: Codable, Equatable, Sendable {
   public var hour: Int?
   public var minute: Int?
   public var timeZone: String?
+
   public init(
     year: Int, month: Int, day: Int, hour: Int? = nil, minute: Int? = nil, timeZone: String? = nil
   ) {
@@ -79,6 +83,7 @@ public struct ReminderAlarm: Codable, Equatable, Sendable {
   public var radius: Double?
   public var proximity: String?
   public var label: String?
+
   public init(
     absoluteDate: Date? = nil, relativeOffset: Double? = nil, latitude: Double? = nil,
     longitude: Double? = nil, radius: Double? = nil, proximity: String? = nil, label: String? = nil
@@ -112,6 +117,7 @@ public struct ReminderAlarm: Codable, Equatable, Sendable {
 public struct RepeatDay: Codable, Equatable, Sendable {
   public var day: Int
   public var week: Int
+
   public init(day: Int, week: Int) {
     self.day = day
     self.week = week
@@ -130,6 +136,7 @@ public struct ReminderRepeat: Codable, Equatable, Sendable {
   public var count: Int?
   public var calendarIdentifier: String?
   public var firstDayOfWeek: Int?
+
   public init(
     frequency: String, interval: Int, daysOfWeek: [RepeatDay]? = nil, daysOfMonth: [Int]? = nil,
     monthsOfYear: [Int]? = nil, weeksOfYear: [Int]? = nil, daysOfYear: [Int]? = nil,
@@ -179,6 +186,7 @@ public struct ReminderFields: Codable, Equatable, Sendable {
   public var completed: Bool = false
   public var alarms: [ReminderAlarm] = []
   public var repeats: [ReminderRepeat] = []
+
   public init(title: String = "") { self.title = title }
   public func validate() throws {
     guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, title.count <= 1_024,
@@ -203,6 +211,7 @@ public struct SharedReminder: Codable, Identifiable, Equatable, Sendable {
   public var listID: String
   public var fields: ReminderFields
   public var unsupportedAlarms: Bool = false
+
   public init(id: String, listID: String, fields: ReminderFields, unsupportedAlarms: Bool = false) {
     self.id = id
     self.listID = listID
@@ -216,6 +225,7 @@ public struct ClientRights: Codable, Equatable, Sendable {
   public var read: Bool = false
   public var manage: Bool = false
   public var delete: Bool = false
+
   public init() {}
 }
 
@@ -230,6 +240,7 @@ public struct Mutation: Codable, Sendable {
   public enum Action: String, Codable, Sendable {
     case create, edit, move, complete, reopen, delete
   }
+
   public var operationID: UUID
   public var action: Action
   public var listID: String
@@ -238,6 +249,7 @@ public struct Mutation: Codable, Sendable {
   public var fields: ReminderFields?
   public var destination: String?
   public var confirmation: String?
+
   public init(
     operationID: UUID = UUID(), action: Action, listID: String, itemID: String? = nil,
     base: SharedReminder? = nil, fields: ReminderFields? = nil, destination: String? = nil,
@@ -260,10 +272,12 @@ public struct Mutation: Codable, Sendable {
 public struct SectionLabel: Codable, Equatable, Sendable {
   public var name: String?
   public var unknownReason: String?
+
   public static func named(_ name: String) -> Self { .init(name: name, unknownReason: nil) }
   public static func unknown(_ reason: String) -> Self {
     .init(name: nil, unknownReason: reason)
   }
+
   public static let unavailable: SectionLabel = Self.unknown("section reading unavailable")
 }
 
@@ -279,8 +293,10 @@ public struct ReminderPage: Codable, Sendable {
   public var previous: String?
 }
 
-@MainActor public protocol ReminderStore: AnyObject {
+@MainActor
+public protocol ReminderStore: AnyObject {
   var authorized: Bool { get }
+
   func lists() throws -> [ReminderList]
   func reminderIDs(in list: String) async throws -> [String]
   func current(_ id: String) throws -> SharedReminder

@@ -14,7 +14,9 @@ import Testing
 @testable import BridgeCore
 
 internal struct HTTPTests {
-  @Test @MainActor internal func realListenerAndRoutes() async throws {
+  @Test
+  @MainActor
+  internal func realListenerAndRoutes() async throws {
     let sharing: SharingController = SharingController(store: FixtureStore())
     try sharing.start()
     var rights: ClientRights = ClientRights()
@@ -116,6 +118,7 @@ internal struct HTTPTests {
 // remote Host authority, not a second raw Host beside localhost.
 private struct WireFixture {
   let connection: TestClient
+
   func execute(
     uri: String, method: HTTPRequest.Method, headers: HTTPFields,
     body: String? = nil, duplicateHost: String? = nil,

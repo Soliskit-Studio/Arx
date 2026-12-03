@@ -11,7 +11,8 @@ private struct EditBoundaryFixture {
   fileprivate let token: String
   fileprivate let csrf: String
 }
-@MainActor internal struct EditBoundaryTests {
+@MainActor
+internal struct EditBoundaryTests {
   private func setup() throws -> EditBoundaryFixture {
     let store: FixtureStore = FixtureStore()
     let c: SharingController = SharingController(store: store)
@@ -24,7 +25,8 @@ private struct EditBoundaryFixture {
       c.pairClient(label: "Boundary fixture", rights: rights).1)
     return EditBoundaryFixture(store: store, controller: c, token: state.token, csrf: state.csrf)
   }
-  @Test internal func changedAdvancedCountsAreRefusedBeforeStore() throws {
+  @Test
+  internal func changedAdvancedCountsAreRefusedBeforeStore() throws {
     let fixture: EditBoundaryFixture = try setup()
     let store: FixtureStore = fixture.store
     let c: SharingController = fixture.controller
@@ -54,7 +56,8 @@ private struct EditBoundaryFixture {
       }
     }
   }
-  @Test internal func unchangedLargeNativeArraysArePreservedButChangesAreBounded() throws {
+  @Test
+  internal func unchangedLargeNativeArraysArePreservedButChangesAreBounded() throws {
     let fixture: EditBoundaryFixture = try setup()
     let store: FixtureStore = fixture.store
     let c: SharingController = fixture.controller
@@ -81,7 +84,8 @@ private struct EditBoundaryFixture {
     )
     #expect(bounded.fields.alarms.count == 10 && bounded.fields.repeats.count == 10)
   }
-  @Test internal func removedTailAndHeadRecoverCurrentPage() async throws {
+  @Test
+  internal func removedTailAndHeadRecoverCurrentPage() async throws {
     for forward in [true, false] {
       let fixture: EditBoundaryFixture = try setup()
       let store: FixtureStore = fixture.store
@@ -104,7 +108,8 @@ private struct EditBoundaryFixture {
       #expect(recovered.next == nil && recovered.previous == nil)
     }
   }
-  @Test internal func defaultHTTPSPortNormalizesButOtherPortsStayExplicit() throws {
+  @Test
+  internal func defaultHTTPSPortNormalizesButOtherPortsStayExplicit() throws {
     let plain: BridgeConfiguration = try BridgeConfiguration(origin: "https://bridge.example.com")
     let explicit: BridgeConfiguration = try BridgeConfiguration(
       origin: "https://BRIDGE.example.com:443/")

@@ -31,6 +31,7 @@ nonisolated internal final class QueueProbe: @unchecked Sendable {
     inFlight -= 1
     lock.unlock()
   }
+
   internal var snapshot: (starts: [String], peak: Int) {
     lock.lock()
     defer { lock.unlock() }
@@ -70,7 +71,8 @@ internal struct SectionsReadQueueTests {
     }
   }
 
-  @Test internal func readsNeverOverlap() async {
+  @Test
+  internal func readsNeverOverlap() async {
     let probe: QueueProbe = QueueProbe()
     let queue: SectionsReadQueue = makeQueue(probe)
     await withTaskGroup(of: Void.self) { group in
@@ -82,7 +84,8 @@ internal struct SectionsReadQueueTests {
     #expect(probe.snapshot.peak == 1)
   }
 
-  @Test internal func aCallerNeverJoinsAReadThatAlreadyStarted() async {
+  @Test
+  internal func aCallerNeverJoinsAReadThatAlreadyStarted() async {
     let probe: QueueProbe = QueueProbe()
     let gate: QueueGate = QueueGate()
     let queue: SectionsReadQueue = makeQueue(probe, gate: gate)
@@ -98,7 +101,8 @@ internal struct SectionsReadQueueTests {
     #expect(probe.snapshot.peak == 1)
   }
 
-  @Test internal func callersForOneWaitingListShareOneRead() async {
+  @Test
+  internal func callersForOneWaitingListShareOneRead() async {
     let probe: QueueProbe = QueueProbe()
     let gate: QueueGate = QueueGate()
     let queue: SectionsReadQueue = makeQueue(probe, gate: gate)
@@ -115,7 +119,8 @@ internal struct SectionsReadQueueTests {
     #expect(probe.snapshot.starts == ["a", "b"])
   }
 
-  @Test internal func aReadThatDoesNotStartBeforeItsDeadlineIsDroppedAsBusy() async {
+  @Test
+  internal func aReadThatDoesNotStartBeforeItsDeadlineIsDroppedAsBusy() async {
     let probe: QueueProbe = QueueProbe()
     let gate: QueueGate = QueueGate()
     let queue: SectionsReadQueue = makeQueue(probe, gate: gate, deadline: 20_000_000)

@@ -3,11 +3,13 @@ import Testing
 
 @testable import BridgeCore
 
-@MainActor private final class OutcomeStore: ReminderStore {
+@MainActor
+private final class OutcomeStore: ReminderStore {
   let fixture: FixtureStore = FixtureStore()
   var mode: String = "normal"
   var writes: Int = 0
   var authorized: Bool { fixture.authorized }
+
   func lists() throws -> [ReminderList] { try fixture.lists() }
   func reminderIDs(in list: String) async throws -> [String] {
     try await fixture.reminderIDs(in: list)
@@ -32,7 +34,8 @@ private struct OutcomeFixture {
   fileprivate let token: String
   fileprivate let csrf: String
 }
-@MainActor internal struct WriteOutcomeTests {
+@MainActor
+internal struct WriteOutcomeTests {
   private func setup() throws -> OutcomeFixture {
     let store: OutcomeStore = OutcomeStore()
     let c: SharingController = SharingController(store: store)
@@ -45,7 +48,8 @@ private struct OutcomeFixture {
       c.pairClient(label: "Outcome fixture", rights: rights).1)
     return OutcomeFixture(store: store, controller: c, token: state.token, csrf: state.csrf)
   }
-  @Test internal func provedStoreRefusalsDoNotConsumeUncertainAllowance() throws {
+  @Test
+  internal func provedStoreRefusalsDoNotConsumeUncertainAllowance() throws {
     let fixture: OutcomeFixture = try setup()
     let store: OutcomeStore = fixture.store
     let c: SharingController = fixture.controller
@@ -66,7 +70,8 @@ private struct OutcomeFixture {
         token, csrf: csrf,
         command: .init(action: .create, listID: "inbox", fields: .init(title: "Allowed"))) != nil)
   }
-  @Test internal func unknownReplayStaysUnknownAfterPayloadAndRightsChangeAndAtCap() throws {
+  @Test
+  internal func unknownReplayStaysUnknownAfterPayloadAndRightsChangeAndAtCap() throws {
     let fixture: OutcomeFixture = try setup()
     let store: OutcomeStore = fixture.store
     let c: SharingController = fixture.controller
@@ -98,7 +103,8 @@ private struct OutcomeFixture {
     }
     #expect(store.writes == 500)
   }
-  @Test internal func committedReplayNeverBecomesRefusedOrDisclosesLostAccess() throws {
+  @Test
+  internal func committedReplayNeverBecomesRefusedOrDisclosesLostAccess() throws {
     let fixture: OutcomeFixture = try setup()
     let store: OutcomeStore = fixture.store
     let c: SharingController = fixture.controller
@@ -119,7 +125,8 @@ private struct OutcomeFixture {
     #expect(try store.fixture.current(item.id).fields.title == "Private")
     #expect(store.writes == 1)
   }
-  @Test internal func committedCertaintySurvivesProviderPermissionLossWithoutCachedData() throws {
+  @Test
+  internal func committedCertaintySurvivesProviderPermissionLossWithoutCachedData() throws {
     let fixture: OutcomeFixture = try setup()
     let store: OutcomeStore = fixture.store
     let c: SharingController = fixture.controller

@@ -14,6 +14,7 @@ public struct BridgeConfiguration: Sendable {
   public let origin: String
   public let host: String
   public let port: Int
+
   public init(origin: String, port: Int = 8_765) throws {
     guard let url = URL(string: origin), url.scheme == "https", let host = url.host,
       url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
@@ -40,6 +41,7 @@ public struct BridgeServer: Sendable {
   ]
   internal let sharing: SharingController
   public let configuration: BridgeConfiguration
+
   public init(sharing: SharingController, configuration: BridgeConfiguration) {
     self.sharing = sharing
     self.configuration = configuration
@@ -158,7 +160,9 @@ public struct BridgeServer: Sendable {
   }
   private struct EnvelopeMiddleware: RouterMiddleware {
     typealias Context = BasicRequestContext
+
     let server: BridgeServer
+
     func handle(
       _ request: Request, context: Context,
       next: (Request, Context) async throws -> Response

@@ -8,8 +8,10 @@
 import BridgeCore
 import Foundation
 
-@main internal struct FixtureServer {
-  @MainActor internal static func main() async throws {
+@main
+internal struct FixtureServer {
+  @MainActor
+  internal static func main() async throws {
     // This executable never constructs EventKitStore or requests Apple access.
     guard CommandLine.arguments.count == 4 else { throw BridgeFailure.invalid }
     let origin: String = CommandLine.arguments[1]

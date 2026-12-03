@@ -34,8 +34,10 @@ internal actor SectionsReadQueue {
   private var order: [Key] = []
   private var waiting: [Key: [Waiter]] = [:]
   private var nextID: UInt64 = 0
+
   private typealias Check = @Sendable (Bool, Int, Int) -> Bool
   private typealias Observer = (check: Check, done: CheckedContinuation<Void, Never>)
+
   private var observers: [Observer] = []
   private let startDeadlineNanoseconds: UInt64
   private let perform: @Sendable (Key) async -> SectionsReply

@@ -7,7 +7,8 @@ import Testing
 
 @testable import BridgeCore
 
-@MainActor private final class ListenerState {
+@MainActor
+private final class ListenerState {
   var ready: Bool = false
   var result: String?
 }
@@ -16,7 +17,8 @@ private struct ListenerFixture {
   fileprivate let state: ListenerState
   fileprivate let sharing: SharingController
 }
-@MainActor internal struct ListenerQualificationTests {
+@MainActor
+internal struct ListenerQualificationTests {
   private func launch(_ port: Int) throws -> ListenerFixture {
     let sharing: SharingController = SharingController(store: FixtureStore())
     try sharing.start()

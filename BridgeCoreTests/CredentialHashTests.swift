@@ -3,8 +3,10 @@ import Testing
 
 @testable import BridgeCore
 
-@MainActor internal struct CredentialHashTests {
-  @Test internal func pairingHashesOnceWithTwentyClientsAndPreservesRateLimit() throws {
+@MainActor
+internal struct CredentialHashTests {
+  @Test
+  internal func pairingHashesOnceWithTwentyClientsAndPreservesRateLimit() throws {
     var hashes: Int = 0
     let c: SharingController = SharingController(store: FixtureStore()) { value in
       hashes += 1
@@ -45,7 +47,8 @@ import Testing
     }
   }
 
-  @Test internal func sessionsHashOnceWithTwentyClientsAndRejectOversizedBeforeHashing() throws {
+  @Test
+  internal func sessionsHashOnceWithTwentyClientsAndRejectOversizedBeforeHashing() throws {
     var hashes: Int = 0
     let c: SharingController = SharingController(store: FixtureStore()) { value in
       hashes += 1
@@ -80,7 +83,8 @@ import Testing
       #expect(hashes == before)
     }
   }
-  @Test internal func mutationIdentityAndEnvelopeEachHashOnceWithTwentyClients() throws {
+  @Test
+  internal func mutationIdentityAndEnvelopeEachHashOnceWithTwentyClients() throws {
     var hashes: Int = 0
     let c: SharingController = SharingController(store: FixtureStore()) { value in
       hashes += 1

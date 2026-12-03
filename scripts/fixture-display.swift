@@ -10,7 +10,8 @@ import CoreGraphics
 import Foundation
 
 // CI-only: use an advertised mode for the fixture child, then restore it.
-@MainActor internal func withFixtureDisplay() throws -> Int32 {
+@MainActor
+internal func withFixtureDisplay() throws -> Int32 {
   guard ProcessInfo.processInfo.environment["CI"] == "true" else {
     throw NSError(
       domain: "FixtureDisplay", code: 1,

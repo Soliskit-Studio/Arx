@@ -11,7 +11,8 @@ import Testing
 @testable import BridgeCore
 
 internal struct ModelTests {
-  @Test internal func validDatesAndAlarmsRoundTrip() throws {
+  @Test
+  internal func validDatesAndAlarmsRoundTrip() throws {
     var fields: ReminderFields = ReminderFields(title: "Test")
     fields.start = .init(year: 2_030, month: 1, day: 1)
     fields.due = .init(
@@ -27,7 +28,8 @@ internal struct ModelTests {
     #expect(
       try JSONDecoder().decode(ReminderFields.self, from: JSONEncoder().encode(fields)) == fields)
   }
-  @Test internal func badDatesRejected() throws {
+  @Test
+  internal func badDatesRejected() throws {
     for date in [
       ReminderDate(year: 2_030, month: 2, day: 30), .init(year: 2_030, month: 1, day: 1, hour: 12),
       .init(year: 2_030, month: 1, day: 1, hour: 25, minute: 0),
@@ -36,7 +38,8 @@ internal struct ModelTests {
       #expect(throws: BridgeFailure.invalid) { try date.validate() }
     }
   }
-  @Test internal func invalidTextURLAlarmAndRecurrence() throws {
+  @Test
+  internal func invalidTextURLAlarmAndRecurrence() throws {
     var fields: ReminderFields = ReminderFields(title: " ")
     #expect(throws: BridgeFailure.invalid) { try fields.validate() }
     fields.title = "Test"

@@ -29,14 +29,16 @@ internal struct SectionsReaderTests {
     return value
   }
 
-  @Test internal func verifiedRowsAreNamed() {
+  @Test
+  internal func verifiedRowsAreNamed() {
     let out: [String: SectionLabel] = SectionsReader.labels(
       from: reply([row("a", "Alpha"), row("b", "Bravo")]), ids: ["a", "b"])
     #expect(out["a"] == .named("Alpha"))
     #expect(out["b"] == .named("Bravo"))
   }
 
-  @Test internal func everyOtherRowIsUnknown() {
+  @Test
+  internal func everyOtherRowIsUnknown() {
     let rows: [SectionsEntry] = [
       row("a", nil, state: "unknown", reason: "membership_none_3009"),
       row("b", "Bravo", reason: "exact_object_candidate"),
@@ -50,7 +52,8 @@ internal struct SectionsReaderTests {
     }
   }
 
-  @Test internal func rowsForOtherIDsAreIgnoredAndRepeatsAreUnknown() {
+  @Test
+  internal func rowsForOtherIDsAreIgnoredAndRepeatsAreUnknown() {
     let rows: [SectionsEntry] = [
       row("a", "Alpha"), row("a", "Bravo"), row("other", "Zed"), row(nil, "Nil"),
     ]
@@ -59,7 +62,8 @@ internal struct SectionsReaderTests {
     #expect(out["a"]?.name == nil)
   }
 
-  @Test internal func unboundOrFailedRepliesAreAllUnknown() {
+  @Test
+  internal func unboundOrFailedRepliesAreAllUnknown() {
     let unbound: [String: SectionLabel] = SectionsReader.labels(
       from: reply([row("a", "Alpha")], bound: nil), ids: ["a"])
     #expect(unbound["a"]?.name == nil)
@@ -69,7 +73,8 @@ internal struct SectionsReaderTests {
     #expect(failed.values.allSatisfy { $0.name == nil && $0.unknownReason != nil })
   }
 
-  @Test internal func missingBuildBindingIsAllUnknown() {
+  @Test
+  internal func missingBuildBindingIsAllUnknown() {
     for build in [nil, false] as [Bool?] {
       let out: [String: SectionLabel] = SectionsReader.labels(
         from: reply([row("a", "Alpha")], build: build), ids: ["a"])
@@ -78,7 +83,8 @@ internal struct SectionsReaderTests {
     }
   }
 
-  @Test internal func unattributedBuildsNeverReadSections() async {
+  @Test
+  internal func unattributedBuildsNeverReadSections() async {
     guard !SectionsReader.buildAttributed else { return }
     let out: [String: SectionLabel] = await SectionsReader.read(
       sourceID: "s", listID: "l", ids: ["a", "b"])
@@ -86,7 +92,8 @@ internal struct SectionsReaderTests {
     #expect(out.values.allSatisfy { $0.name == nil && $0.unknownReason != nil })
   }
 
-  @Test internal func overlongOrMultilineNamesAreUnknown() {
+  @Test
+  internal func overlongOrMultilineNamesAreUnknown() {
     let long: String = String(repeating: "x", count: 257)
     let out: [String: SectionLabel] = SectionsReader.labels(
       from: reply([row("a", long), row("b", "two\nlines")]), ids: ["a", "b"])
@@ -94,14 +101,16 @@ internal struct SectionsReaderTests {
     #expect(out["b"]?.name == nil)
   }
 
-  @Test internal func repeatedIdsNeverTrapOnFailureOrOverLimitPaths() {
+  @Test
+  internal func repeatedIdsNeverTrapOnFailureOrOverLimitPaths() {
     let failed: [String: SectionLabel] = SectionsReader.labels(
       from: SectionsReply(state: "unknown", reason: "timeout"), ids: ["a", "a", "b"])
     #expect(failed.count == 2)
     #expect(failed.values.allSatisfy { $0.name == nil && $0.unknownReason != nil })
   }
 
-  @Test internal func noReasonPhraseReadsAsNoSection() {
+  @Test
+  internal func noReasonPhraseReadsAsNoSection() {
     let keys: [String] = [
       "existing_permission_unavailable",
       "label_bound_exceeded",

@@ -15,7 +15,8 @@ internal struct SectionsFixture {
   internal let controller: SharingController
   internal let token: String
 }
-@MainActor internal struct SectionsReadTests {
+@MainActor
+internal struct SectionsReadTests {
   internal func setup(lists: Set<String> = ["inbox"]) throws -> SectionsFixture {
     let store: FixtureStore = FixtureStore()
     let controller: SharingController = SharingController(store: store)
@@ -29,7 +30,8 @@ internal struct SectionsFixture {
     return SectionsFixture(store: store, controller: controller, token: session.token)
   }
 
-  @Test internal func namedAndUnknownLabelsTravelWithThePage() async throws {
+  @Test
+  internal func namedAndUnknownLabelsTravelWithThePage() async throws {
     let fixture: SectionsFixture = try setup()
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
@@ -49,7 +51,8 @@ internal struct SectionsFixture {
     #expect(page.sections.count == page.items.count)
   }
 
-  @Test internal func aStoreWithoutSectionReadingAnswersUnknownForEveryReminder() async throws {
+  @Test
+  internal func aStoreWithoutSectionReadingAnswersUnknownForEveryReminder() async throws {
     let fixture: SectionsFixture = try setup()
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -60,7 +63,8 @@ internal struct SectionsFixture {
     #expect(SectionLabel.unavailable.unknownReason != nil)
   }
 
-  @Test internal func labelsOnlyDescribeRemindersOnTheReturnedPage() async throws {
+  @Test
+  internal func labelsOnlyDescribeRemindersOnTheReturnedPage() async throws {
     let fixture: SectionsFixture = try setup()
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
@@ -71,7 +75,8 @@ internal struct SectionsFixture {
     #expect(page.sections.keys.sorted() == ["book"])
   }
 
-  @Test internal func listsOverTheReadLimitAreUnknownWithoutStartingARead() async throws {
+  @Test
+  internal func listsOverTheReadLimitAreUnknownWithoutStartingARead() async throws {
     let fixture: SectionsFixture = try setup()
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
@@ -89,7 +94,8 @@ internal struct SectionsFixture {
     #expect(page.sections.values.allSatisfy { $0.name == nil && $0.unknownReason != nil })
   }
 
-  @Test internal func aListAtTheLimitIsStillRead() async throws {
+  @Test
+  internal func aListAtTheLimitIsStillRead() async throws {
     let fixture: SectionsFixture = try setup()
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
@@ -102,7 +108,8 @@ internal struct SectionsFixture {
     #expect(store.sectionReadCount == 1)
   }
 
-  @Test internal func wireShapeIsNameOrReasonAndPageDecodes() async throws {
+  @Test
+  internal func wireShapeIsNameOrReasonAndPageDecodes() async throws {
     let fixture: SectionsFixture = try setup()
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
@@ -122,7 +129,8 @@ internal struct SectionsFixture {
     #expect(decoded.sections["book"] == .named("Alpha"))
   }
 
-  @Test internal func sectionReadingAddsNoWritePath() throws {
+  @Test
+  internal func sectionReadingAddsNoWritePath() throws {
     // Edit bases and mutation bodies carry no section data.
     let item: SharedReminder = SharedReminder(id: "x", listID: "inbox", fields: .init(title: "X"))
     let itemJSON: String = String(decoding: try JSONEncoder().encode(item), as: UTF8.self)

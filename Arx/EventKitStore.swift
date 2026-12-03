@@ -10,9 +10,11 @@ import CoreLocation
 @preconcurrency import EventKit
 import Foundation
 
-@MainActor internal final class EventKitStore: ReminderStore {
+@MainActor
+internal final class EventKitStore: ReminderStore {
   private let store: EKEventStore = EKEventStore()
   internal var authorized: Bool { EKEventStore.authorizationStatus(for: .reminder) == .fullAccess }
+
   internal func connect() async throws {
     guard try await store.requestFullAccessToReminders() else { throw BridgeFailure.denied }
   }

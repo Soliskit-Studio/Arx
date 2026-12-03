@@ -7,7 +7,8 @@
 
 import Foundation
 
-@MainActor public final class FixtureStore: ReminderStore {
+@MainActor
+public final class FixtureStore: ReminderStore {
   public var authorized: Bool = true
   public var collections: [ReminderList] = [
     .init(id: "inbox", title: "Inbox", source: "Fixture account"),
@@ -24,6 +25,7 @@ import Foundation
   /// Number of section reads requested, for tests of the read bound.
   public private(set) var sectionReadCount: Int = 0
   public var beforeFetch: (@MainActor () async -> Void)?
+
   public init() {}
   public func lists() throws -> [ReminderList] {
     guard authorized else { throw BridgeFailure.unavailable }

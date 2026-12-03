@@ -13,7 +13,8 @@ import Foundation
   import Crypto
 #endif
 
-@MainActor public final class SharingController {
+@MainActor
+public final class SharingController {
   internal struct Client {
     internal var info: ClientInfo
     internal var pairingHash: String?
@@ -26,12 +27,14 @@ import Foundation
     internal var operations: [UUID: (Data, SharedReminder?)] = [:]
     internal var uncertain: Set<UUID> = []
   }
+
   public let store: any ReminderStore
   public private(set) var running: Bool = false
   private var clients: [UUID: Client] = [:]
   private var failedPairings: [Date] = []
   private let clock: @Sendable () -> Date
   private let credentialDigest: (String) -> String
+
   public convenience init(
     store: any ReminderStore, clock: @escaping @Sendable () -> Date = { Date() }
   ) {
@@ -45,10 +48,12 @@ import Foundation
     self.clock = clock
     self.credentialDigest = credentialDigest
   }
+
   public var clientInfo: [ClientInfo] {
     prune()
     return clients.values.map(\.info).sorted { $0.label < $1.label }
   }
+
   public func start() throws {
     guard !running, store.authorized else { throw BridgeFailure.unavailable }
     running = true
@@ -168,8 +173,10 @@ import Foundation
     }
     return c.revision
   }
+
   private var activeReads: Set<UUID> = []
   private let cursorKey: SymmetricKey = SymmetricKey(size: .bits256)
+
   private struct Cursor: Codable {
     var client: UUID
     var list: String
@@ -321,7 +328,8 @@ import Foundation
           guard current.listID == command.listID else { throw BridgeFailure.denied }
           guard current == base else { throw BridgeFailure.conflict }
           switch command.action {
-          case .create: throw BridgeFailure.invalid
+          case .create:
+            throw BridgeFailure.invalid
 
           case .edit:
             guard let fields = command.fields, fields.completed == current.fields.completed else {
