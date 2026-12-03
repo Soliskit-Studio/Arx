@@ -2,7 +2,7 @@ import Foundation
 
 public struct Mutation: Codable, Sendable {
   public enum Action: String, Codable, Sendable {
-    case create, edit, move, complete, reopen, delete
+    case complete, create, delete, edit, move, reopen
   }
 
   public var operationID: UUID
