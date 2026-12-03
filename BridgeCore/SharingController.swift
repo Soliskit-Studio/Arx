@@ -72,7 +72,7 @@ public final class SharingController {
   }
   internal init(
     store: any ReminderStore,
-    clock: @escaping @Sendable () -> Date = { Date() },
+    clock: @escaping @Sendable () -> Date,
     credentialDigest: @escaping (String) -> String
   ) {
     self.store = store

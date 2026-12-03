@@ -5,8 +5,12 @@ import Foundation
 nonisolated internal enum SectionsDiagnostics {
 
   // Closed vocabulary at the final display/copy boundary. Never echo worker text.
+  nonisolated internal static func diagnosticReason(_ reason: String) -> String {
+    diagnosticReason(reason, stage: nil)
+  }
+
   nonisolated internal static func diagnosticReason(
-    _ reason: String, stage: String? = nil
+    _ reason: String, stage: String?
   ) -> String {
     // The interval phrase is parent-composed from validated marker lines only.
     let interval: String = stage.map { " " + $0 } ?? ""

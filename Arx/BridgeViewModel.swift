@@ -32,7 +32,11 @@ internal final class BridgeViewModel {
   private var serverTask: Task<Void, Never>?
   private var observer: NSObjectProtocol?
 
-  internal init(fixture: Bool = ProcessInfo.processInfo.arguments.contains("--bridge-fixtures")) {
+  internal convenience init() {
+    self.init(fixture: ProcessInfo.processInfo.arguments.contains("--bridge-fixtures"))
+  }
+
+  internal init(fixture: Bool) {
     self.fixture = fixture
     let store: any ReminderStore = fixture ? FixtureStore() : EventKitStore()
     self.store = store

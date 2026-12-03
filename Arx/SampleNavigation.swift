@@ -20,7 +20,11 @@ internal struct SampleNavigation {
     selectedList?.reminders.first { $0.id == reminderID }
   }
 
-  internal init(lists: [SampleList] = SampleList.examples) {
+  internal init() {
+    self.init(lists: SampleList.examples)
+  }
+
+  internal init(lists: [SampleList]) {
     self.lists = lists
     listID = lists.first?.id
   }

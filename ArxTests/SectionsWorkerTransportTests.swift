@@ -191,7 +191,13 @@ internal struct SectionsWorkerTransportTests {
     _ child: URL, action: String = "labels", fields: [String: String] = [:]
   ) async -> SectionsReply {
     await Task.detached {
-      SectionsWorkerTransport.call(executable: child, arguments: [], action: action, fields: fields)
+      SectionsWorkerTransport.call(
+        executable: child,
+        arguments: [],
+        action: action,
+        fields: fields,
+        expectations: SectionsWorkerTransport.ExchangeExpectations()
+      )
     }.value
   }
 
@@ -519,7 +525,8 @@ internal struct SectionsWorkerTransportTests {
         executable: app,
         arguments: ["--sections-local-worker", "--sections-local-fixtures"],
         action: "read",
-        fields: Self.readFields
+        fields: Self.readFields,
+        expectations: SectionsWorkerTransport.ExchangeExpectations()
       )
     }.value
     #expect(reply.state == "unknown")
@@ -809,7 +816,7 @@ internal struct SectionsWorkerTransportTests {
         arguments: [],
         action: "labels",
         fields: [:],
-        expectedNonce: nonce
+        expectations: SectionsWorkerTransport.ExchangeExpectations(expectedNonce: nonce)
       )
     }.value
     #expect(reply.requestBound == true)
@@ -836,7 +843,7 @@ internal struct SectionsWorkerTransportTests {
           arguments: [],
           action: "labels",
           fields: [:],
-          expectedNonce: nonce
+          expectations: SectionsWorkerTransport.ExchangeExpectations(expectedNonce: nonce)
         )
       }.value
       #expect(reply.state == "unknown")
@@ -876,9 +883,11 @@ internal struct SectionsWorkerTransportTests {
           arguments: [],
           action: "labels",
           fields: [:],
-          expectedNonce: nonce,
-          expectedRevision: revision,
-          expectedManifest: manifest
+          expectations: SectionsWorkerTransport.ExchangeExpectations(
+            expectedNonce: nonce,
+            expectedRevision: revision,
+            expectedManifest: manifest
+          )
         )
       }.value
       #expect(reply.buildBound == (wrong ? nil : true))
@@ -936,9 +945,8 @@ internal struct SectionsWorkerTransportTests {
           executable: link,
           action: "labels",
           fields: [:],
-          attributionEnabled: enabled,
-          revision: "",
-          manifest: ""
+          stamps: SectionsWorkerTransport.BuildStamps(enabled: enabled, revision: "", manifest: ""),
+          budgetSeconds: 10
         )
       }.value
       // An accidentally imposed helper-hash admission would refuse this symlink.
@@ -973,9 +981,12 @@ internal struct SectionsWorkerTransportTests {
           executable: child,
           action: "labels",
           fields: [:],
-          attributionEnabled: true,
-          revision: revision,
-          manifest: manifest
+          stamps: SectionsWorkerTransport.BuildStamps(
+            enabled: true,
+            revision: revision,
+            manifest: manifest
+          ),
+          budgetSeconds: 10
         )
       }.value
       if mutate {

@@ -12,7 +12,7 @@ import Testing
 
 @MainActor
 internal struct SectionsReadTests {
-  internal func setup(lists: Set<String> = ["inbox"]) throws -> SectionsFixture {
+  internal func setup(lists: Set<String>) throws -> SectionsFixture {
     let store: FixtureStore = FixtureStore()
     let controller: SharingController = SharingController(store: store)
     try controller.start()
@@ -29,7 +29,7 @@ internal struct SectionsReadTests {
 
   @Test
   internal func namedAndUnknownLabelsTravelWithThePage() async throws {
-    let fixture: SectionsFixture = try setup()
+    let fixture: SectionsFixture = try setup(lists: ["inbox"])
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -50,7 +50,7 @@ internal struct SectionsReadTests {
 
   @Test
   internal func aStoreWithoutSectionReadingAnswersUnknownForEveryReminder() async throws {
-    let fixture: SectionsFixture = try setup()
+    let fixture: SectionsFixture = try setup(lists: ["inbox"])
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
     let page: ReminderPage = try await controller.read(token, list: "inbox")
@@ -62,7 +62,7 @@ internal struct SectionsReadTests {
 
   @Test
   internal func labelsOnlyDescribeRemindersOnTheReturnedPage() async throws {
-    let fixture: SectionsFixture = try setup()
+    let fixture: SectionsFixture = try setup(lists: ["inbox"])
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -74,7 +74,7 @@ internal struct SectionsReadTests {
 
   @Test
   internal func listsOverTheReadLimitAreUnknownWithoutStartingARead() async throws {
-    let fixture: SectionsFixture = try setup()
+    let fixture: SectionsFixture = try setup(lists: ["inbox"])
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -93,7 +93,7 @@ internal struct SectionsReadTests {
 
   @Test
   internal func aListAtTheLimitIsStillRead() async throws {
-    let fixture: SectionsFixture = try setup()
+    let fixture: SectionsFixture = try setup(lists: ["inbox"])
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -107,7 +107,7 @@ internal struct SectionsReadTests {
 
   @Test
   internal func wireShapeIsNameOrReasonAndPageDecodes() async throws {
-    let fixture: SectionsFixture = try setup()
+    let fixture: SectionsFixture = try setup(lists: ["inbox"])
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token

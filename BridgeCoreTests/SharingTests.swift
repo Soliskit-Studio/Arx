@@ -28,11 +28,20 @@ private let editedRepeatCount: Int = 4
 
 @MainActor
 internal struct SharingTests {
+  private func setupDefault() throws -> SharingFixture {
+    try setup(
+      read: true,
+      manage: true,
+      delete: true,
+      lists: ["inbox", "weekend"]
+    )
+  }
+
   internal func setup(
-    read: Bool = true,
-    manage: Bool = true,
-    delete: Bool = true,
-    lists: Set<String> = ["inbox", "weekend"]
+    read: Bool,
+    manage: Bool,
+    delete: Bool,
+    lists: Set<String>
   ) throws -> SharingFixture {
     let store: FixtureStore = FixtureStore()
     let sharing: SharingController = SharingController(store: FixtureStore())
@@ -72,9 +81,14 @@ internal struct SharingTests {
   }
   @Test
   internal func selectedListsAndSourcePrivacy() throws {
-    let fixture: SharingFixture = try setup(lists: [
-      "inbox"
-    ])
+    let fixture: SharingFixture = try setup(
+      read: true,
+      manage: true,
+      delete: true,
+      lists: [
+        "inbox"
+      ]
+    )
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
     let lists: [ReminderList] = try controller.sharedLists(token)
@@ -83,9 +97,14 @@ internal struct SharingTests {
   }
   @Test
   internal func unsharedAndMissingFailSame() async throws {
-    let fixture: SharingFixture = try setup(lists: [
-      "inbox"
-    ])
+    let fixture: SharingFixture = try setup(
+      read: true,
+      manage: true,
+      delete: true,
+      lists: [
+        "inbox"
+      ]
+    )
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
     await #expect(throws: BridgeFailure.denied) {
@@ -97,9 +116,14 @@ internal struct SharingTests {
   }
   @Test
   internal func independentClients() throws {
-    let fixture: SharingFixture = try setup(lists: [
-      "inbox"
-    ])
+    let fixture: SharingFixture = try setup(
+      read: true,
+      manage: true,
+      delete: true,
+      lists: [
+        "inbox"
+      ]
+    )
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
     var rights: ClientRights = ClientRights()
@@ -125,7 +149,7 @@ internal struct SharingTests {
   }
   @Test
   internal func revocationAndRestart() throws {
-    let fixture: SharingFixture = try setup()
+    let fixture: SharingFixture = try setupDefault()
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
     controller.revoke(controller.clientInfo[0].id)
@@ -139,7 +163,8 @@ internal struct SharingTests {
     let fixture: SharingFixture = try setup(
       read: false,
       manage: false,
-      delete: false
+      delete: false,
+      lists: ["inbox", "weekend"]
     )
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -147,7 +172,7 @@ internal struct SharingTests {
   }
   @Test
   internal func revokeDuringFetch() async throws {
-    let fixture: SharingFixture = try setup()
+    let fixture: SharingFixture = try setupDefault()
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -156,7 +181,7 @@ internal struct SharingTests {
   }
   @Test
   internal func permissionLossDuringFetch() async throws {
-    let fixture: SharingFixture = try setup()
+    let fixture: SharingFixture = try setupDefault()
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -166,9 +191,14 @@ internal struct SharingTests {
   }
   @Test
   internal func moveOutDuringFetch() async throws {
-    let fixture: SharingFixture = try setup(lists: [
-      "inbox"
-    ])
+    let fixture: SharingFixture = try setup(
+      read: true,
+      manage: true,
+      delete: true,
+      lists: [
+        "inbox"
+      ]
+    )
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -177,7 +207,7 @@ internal struct SharingTests {
   }
   @Test
   internal func removedListFailsClosed() async throws {
-    let fixture: SharingFixture = try setup()
+    let fixture: SharingFixture = try setupDefault()
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -190,9 +220,14 @@ internal struct SharingTests {
   }
   @Test
   internal func pagesTraverseMoreThan5000WithoutLossOrDuplicates() async throws {
-    let fixture: SharingFixture = try setup(lists: [
-      "inbox"
-    ])
+    let fixture: SharingFixture = try setup(
+      read: true,
+      manage: true,
+      delete: true,
+      lists: [
+        "inbox"
+      ]
+    )
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -237,9 +272,14 @@ internal struct SharingTests {
   }
   @Test
   internal func movedBoundaryDoesNotLeakThroughCursor() async throws {
-    let fixture: SharingFixture = try setup(lists: [
-      "inbox"
-    ])
+    let fixture: SharingFixture = try setup(
+      read: true,
+      manage: true,
+      delete: true,
+      lists: [
+        "inbox"
+      ]
+    )
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -279,7 +319,7 @@ internal struct SharingTests {
   }
   @Test
   internal func overlappingReadsAreBounded() async throws {
-    let fixture: SharingFixture = try setup()
+    let fixture: SharingFixture = try setupDefault()
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -294,7 +334,7 @@ internal struct SharingTests {
   }
   @Test
   internal func createAndReplayNoDuplicate() throws {
-    let fixture: SharingFixture = try setup()
+    let fixture: SharingFixture = try setupDefault()
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -311,7 +351,7 @@ internal struct SharingTests {
   }
   @Test
   internal func allBasicMutations() throws {
-    let fixture: SharingFixture = try setup()
+    let fixture: SharingFixture = try setupDefault()
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -350,7 +390,7 @@ internal struct SharingTests {
   }
   @Test
   internal func unchangedUnsupportedRecurrenceIsPreserved() throws {
-    let fixture: SharingFixture = try setup()
+    let fixture: SharingFixture = try setupDefault()
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -382,7 +422,10 @@ internal struct SharingTests {
   @Test
   internal func csrfAndDeleteSeparate() throws {
     let fixture: SharingFixture = try setup(
-      delete: false
+      read: true,
+      manage: true,
+      delete: false,
+      lists: ["inbox", "weekend"]
     )
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
@@ -410,7 +453,7 @@ internal struct SharingTests {
   }
   @Test
   internal func deleteConfirmationRequired() throws {
-    let fixture: SharingFixture = try setup()
+    let fixture: SharingFixture = try setupDefault()
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -434,6 +477,9 @@ internal struct SharingTests {
   @Test
   internal func writableBothEndsAndNoManage() throws {
     let fixture: SharingFixture = try setup(
+      read: true,
+      manage: true,
+      delete: true,
       lists: ["inbox", "readonly"]
     )
     let store: FixtureStore = fixture.store
@@ -455,7 +501,10 @@ internal struct SharingTests {
       )
     }
     let readonlyFixture: SharingFixture = try setup(
-      manage: false
+      read: true,
+      manage: false,
+      delete: true,
+      lists: ["inbox", "weekend"]
     )
     let readonly: SharingController = readonlyFixture.controller
     let readonlyToken: String = readonlyFixture.token
@@ -470,7 +519,7 @@ internal struct SharingTests {
   }
   @Test
   internal func staleEditsAndIDsFailClosed() throws {
-    let fixture: SharingFixture = try setup()
+    let fixture: SharingFixture = try setupDefault()
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -510,9 +559,14 @@ internal struct SharingTests {
   }
   @Test
   internal func emptyAndStoreDeniedAreDifferent() async throws {
-    let fixture: SharingFixture = try setup(lists: [
-      "later"
-    ])
+    let fixture: SharingFixture = try setup(
+      read: true,
+      manage: true,
+      delete: true,
+      lists: [
+        "later"
+      ]
+    )
     let store: FixtureStore = fixture.store
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
@@ -533,6 +587,9 @@ internal struct SharingTests {
   @Test
   internal func replayAfterExternalMoveDoesNotDiscloseUnsharedContent() throws {
     let fixture: SharingFixture = try setup(
+      read: true,
+      manage: true,
+      delete: true,
       lists: ["inbox"]
     )
     let store: FixtureStore = fixture.store
@@ -555,7 +612,7 @@ internal struct SharingTests {
   }
   @Test
   internal func rejectedCommandsDoNotConsumeUncertainStorage() throws {
-    let fixture: SharingFixture = try setup()
+    let fixture: SharingFixture = try setupDefault()
     let controller: SharingController = fixture.controller
     let token: String = fixture.token
     let csrf: String = fixture.csrf

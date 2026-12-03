@@ -44,6 +44,25 @@ internal enum SectionsWorkerTransport {
     internal let output: Pipe
   }
 
+  internal struct BuildStamps {
+    internal var enabled: Bool
+    internal var revision: String
+    internal var manifest: String
+  }
+
+  internal struct ExchangeExpectations {
+    internal var expectedNonce: String?
+    internal var expectedRevision: String?
+    internal var expectedManifest: String?
+    internal var deadline: UInt64?
+  }
+
+  internal struct SummaryMarkers {
+    internal var exitStatus: Int32?
+    internal var startsWithBrace: Bool?
+    internal var stage: String?
+  }
+
   nonisolated internal struct ExchangeOutcome {
     internal let drained: DrainOutcome
     internal let split: MarkerSplit
@@ -200,25 +219,8 @@ internal enum SectionsWorkerTransport {
     return MarkerSplit(stage: stage, rest: rest, overflow: false, malformed: false)
   }
 
-  // Closed format only: fixed tokens and decimal counts computed by the parent.
-  // No byte of the worker's output is copied into the summary.
-  nonisolated internal static func transportSummary(
-    path: String,
-    total: Int,
-    body: Int,
-    exitStatus: Int32? = nil,
-    startsWithBrace: Bool? = nil,
-    stage: String? = nil
-  ) -> String {
-    var parts: [String] = ["path=" + path, "bytes=\(total)", "body=\(body)"]
-    if let exitStatus { parts.append("exit=\(exitStatus)") }
-    if let startsWithBrace { parts.append("starts_with_brace=" + (startsWithBrace ? "yes" : "no")) }
-    if let stage { parts.append("stage=" + stage) }
-    return parts.joined(separator: "; ")
-  }
-
   nonisolated internal static func call(
-    action: String, fields: [String: String], budgetSeconds: UInt64 = 10
+    action: String, fields: [String: String], budgetSeconds: UInt64
   ) -> SectionsReply {
     guard let executable = Bundle.main.url(forAuxiliaryExecutable: "ArxSectionsWorker") else {
       return SectionsReply(state: "unknown", reason: "spawn_unavailable")
@@ -227,9 +229,11 @@ internal enum SectionsWorkerTransport {
       executable: executable,
       action: action,
       fields: fields,
-      attributionEnabled: ARXSectionWorker.requiresAttribution(),
-      revision: ARXSectionWorker.sourceRevision(),
-      manifest: ARXSectionWorker.sourceManifest(),
+      stamps: BuildStamps(
+        enabled: ARXSectionWorker.requiresAttribution(),
+        revision: ARXSectionWorker.sourceRevision(),
+        manifest: ARXSectionWorker.sourceManifest()
+      ),
       budgetSeconds: budgetSeconds
     )
   }
@@ -240,18 +244,16 @@ internal enum SectionsWorkerTransport {
     executable: URL,
     action: String,
     fields: [String: String],
-    attributionEnabled: Bool,
-    revision: String,
-    manifest: String,
-    budgetSeconds: UInt64 = 10
+    stamps: BuildStamps,
+    budgetSeconds: UInt64
   ) -> SectionsReply {
     // All admission hashing and the child exchange share one budget. Batch
     // callers pass a budget above the worker's 30-second self-terminating
     // alarm; every other caller keeps the original 10 seconds.
     let stampsAdmitted: Bool =
-      attributionEnabled
-      && SectionsBuildAttribution.lowercaseHex(revision, count: gitRevisionHexLength)
-      && SectionsBuildAttribution.lowercaseHex(manifest, count: manifestHexLength)
+      stamps.enabled
+      && SectionsBuildAttribution.lowercaseHex(stamps.revision, count: gitRevisionHexLength)
+      && SectionsBuildAttribution.lowercaseHex(stamps.manifest, count: manifestHexLength)
     if !stampsAdmitted {
       return sectionsOrdinaryReply(
         executable: executable,
@@ -264,7 +266,7 @@ internal enum SectionsWorkerTransport {
       executable: executable,
       action: action,
       fields: fields,
-      stamps: (revision: revision, manifest: manifest),
+      stamps: (revision: stamps.revision, manifest: stamps.manifest),
       budgetSeconds: budgetSeconds
     )
   }
@@ -276,12 +278,12 @@ internal enum SectionsWorkerTransport {
     arguments: [String],
     action: String,
     fields: [String: String],
-    expectedNonce: String? = nil,
-    expectedRevision: String? = nil,
-    expectedManifest: String? = nil,
-    deadline: UInt64? = nil
+    expectations: ExchangeExpectations
   ) -> SectionsReply {
-    guard let bytes = encodeInput(action: action, fields: fields, expectedNonce: expectedNonce)
+    guard
+      let bytes = encodeInput(
+        action: action, fields: fields, expectedNonce: expectations.expectedNonce
+      )
     else {
       return SectionsReply(state: "unknown", reason: "input_unavailable")
     }
@@ -297,7 +299,7 @@ internal enum SectionsWorkerTransport {
     // One deadline bounds everything that waits on the child: the input write,
     // the run and the output drain. Launch itself is a single spawn call that
     // refuses fast on a missing child. The worker enforces SIGALRM at entry.
-    guard let until: UInt64 = exchangeDeadline(deadline) else {
+    guard let until: UInt64 = exchangeDeadline(expectations.deadline) else {
       return SectionsReply(state: "unknown", reason: "timeout")
     }
     do {
@@ -308,16 +310,12 @@ internal enum SectionsWorkerTransport {
     }
     // Both pipe ends must be nonblocking so no child behavior can stall the
     // parent past the deadline; failing to set that refuses the exchange closed.
-    let descriptor: Int32 = child.output.fileHandleForReading.fileDescriptor
-    let writeDescriptor: Int32 = child.input.fileHandleForWriting.fileDescriptor
-    guard makeNonblocking(descriptor), makeNonblocking(writeDescriptor) else {
-      kill(process.processIdentifier, SIGKILL)
-      process.waitUntilExit()
+    guard let pipes = preparePipes(child, process: process) else {
       return SectionsReply(state: "unknown", reason: "pipe_setup_failed")
     }
     // The input write shares the deadline: a child that never reads cannot stall
     // the parent, and a fast refusal closing stdin fails the write with EPIPE.
-    let writeComplete: Bool = writeInput(bytes, to: writeDescriptor, until: until)
+    let writeComplete: Bool = writeInput(bytes, to: pipes.input, until: until)
     try? child.input.fileHandleForWriting.close()
     // Drain stdout while the child runs so a full pipe can never stall it into
     // the deadline; bytes past the aggregate bound are counted and discarded.
@@ -325,7 +323,7 @@ internal enum SectionsWorkerTransport {
     // cannot hold the parent past it.
     let caps: (nonMarker: Int, aggregate: Int) = outputCaps(for: action)
     let drained: DrainOutcome = drainOutput(
-      from: descriptor,
+      from: pipes.output,
       process: process,
       until: until,
       caps: caps
@@ -343,9 +341,9 @@ internal enum SectionsWorkerTransport {
       writeComplete: writeComplete,
       output: ExchangeOutcome(drained: drained, split: split, caps: caps),
       bindings: ExpectedBindings(
-        nonce: expectedNonce,
-        revision: expectedRevision,
-        manifest: expectedManifest
+        nonce: expectations.expectedNonce,
+        revision: expectations.expectedRevision,
+        manifest: expectations.expectedManifest
       )
     )
   }
@@ -367,8 +365,10 @@ nonisolated private func sectionsOrdinaryReply(
     arguments: [],
     action: action,
     fields: fields,
-    expectedNonce: nonce,
-    deadline: deadline
+    expectations: SectionsWorkerTransport.ExchangeExpectations(
+      expectedNonce: nonce,
+      deadline: deadline
+    )
   )
   ordinary.requestNonce = nonce
   return ordinary
@@ -400,10 +400,12 @@ nonisolated private func sectionsVerifiedReply(
       arguments: [],
       action: action,
       fields: fields,
-      expectedNonce: nonce,
-      expectedRevision: stamps.revision,
-      expectedManifest: stamps.manifest,
-      deadline: deadline
+      expectations: SectionsWorkerTransport.ExchangeExpectations(
+        expectedNonce: nonce,
+        expectedRevision: stamps.revision,
+        expectedManifest: stamps.manifest,
+        deadline: deadline
+      )
     )
     let afterHash: String = try SectionsBuildAttribution.helperDigest(
       executable,
@@ -629,10 +631,11 @@ nonisolated private func classifyOutcome(
     return SectionsReply(
       state: "unknown",
       reason: "output_undecodable",
-      transport: SectionsWorkerTransport.transportSummary(
+      transport: transportSummary(
         path: "markers",
         total: output.drained.total,
-        body: output.split.rest.count
+        body: output.split.rest.count,
+        markers: SectionsWorkerTransport.SummaryMarkers()
       )
     )
   }
@@ -680,13 +683,15 @@ nonisolated private func decodeOutcome(
     return SectionsReply(
       state: "unknown",
       reason: "output_undecodable",
-      transport: SectionsWorkerTransport.transportSummary(
+      transport: transportSummary(
         path: "json",
         total: output.drained.total,
         body: output.split.rest.count,
-        exitStatus: process.terminationStatus,
-        startsWithBrace: output.split.rest.first == openBraceByte,
-        stage: output.split.stage
+        markers: SectionsWorkerTransport.SummaryMarkers(
+          exitStatus: process.terminationStatus,
+          startsWithBrace: output.split.rest.first == openBraceByte,
+          stage: output.split.stage
+        )
       )
     )
   }
@@ -740,4 +745,34 @@ nonisolated private func timeoutReply(stage: String?) -> SectionsReply {
     reason: "timeout",
     stage: stage ?? SectionsWorkerTransport.noMarkerStage
   )
+}
+
+// Closed format only: fixed tokens and decimal counts computed by the parent.
+// No byte of the worker's output is copied into the summary.
+nonisolated private func transportSummary(
+  path: String,
+  total: Int,
+  body: Int,
+  markers: SectionsWorkerTransport.SummaryMarkers
+) -> String {
+  var parts: [String] = ["path=" + path, "bytes=\(total)", "body=\(body)"]
+  if let exitStatus = markers.exitStatus { parts.append("exit=\(exitStatus)") }
+  if let startsWithBrace = markers.startsWithBrace {
+    parts.append("starts_with_brace=" + (startsWithBrace ? "yes" : "no"))
+  }
+  if let stage = markers.stage { parts.append("stage=" + stage) }
+  return parts.joined(separator: "; ")
+}
+
+nonisolated private func preparePipes(
+  _ child: SectionsWorkerTransport.ChildChannels, process: Process
+) -> (output: Int32, input: Int32)? {
+  let descriptor: Int32 = child.output.fileHandleForReading.fileDescriptor
+  let writeDescriptor: Int32 = child.input.fileHandleForWriting.fileDescriptor
+  guard makeNonblocking(descriptor), makeNonblocking(writeDescriptor) else {
+    kill(process.processIdentifier, SIGKILL)
+    process.waitUntilExit()
+    return nil
+  }
+  return (descriptor, writeDescriptor)
 }

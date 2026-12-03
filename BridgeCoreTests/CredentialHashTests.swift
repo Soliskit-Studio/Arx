@@ -8,10 +8,14 @@ internal struct CredentialHashTests {
   @Test
   internal func pairingHashesOnceWithTwentyClientsAndPreservesRateLimit() throws {
     var hashes: Int = 0
-    let controller: SharingController = SharingController(store: FixtureStore()) { value in
-      hashes += 1
-      return SharingController.digest(value)
-    }
+    let controller: SharingController = SharingController(
+      store: FixtureStore(),
+      clock: { Date() },
+      credentialDigest: { value in
+        hashes += 1
+        return SharingController.digest(value)
+      }
+    )
     try controller.start()
     var secrets: [String] = []
     for index in 0..<20 {
@@ -50,10 +54,14 @@ internal struct CredentialHashTests {
   @Test
   internal func sessionsHashOnceWithTwentyClientsAndRejectOversizedBeforeHashing() throws {
     var hashes: Int = 0
-    let controller: SharingController = SharingController(store: FixtureStore()) { value in
-      hashes += 1
-      return SharingController.digest(value)
-    }
+    let controller: SharingController = SharingController(
+      store: FixtureStore(),
+      clock: { Date() },
+      credentialDigest: { value in
+        hashes += 1
+        return SharingController.digest(value)
+      }
+    )
     try controller.start()
     var tokens: [String] = []
     for index in 0..<20 {
@@ -88,10 +96,14 @@ internal struct CredentialHashTests {
   @Test
   internal func mutationIdentityAndEnvelopeEachHashOnceWithTwentyClients() throws {
     var hashes: Int = 0
-    let controller: SharingController = SharingController(store: FixtureStore()) { value in
-      hashes += 1
-      return SharingController.digest(value)
-    }
+    let controller: SharingController = SharingController(
+      store: FixtureStore(),
+      clock: { Date() },
+      credentialDigest: { value in
+        hashes += 1
+        return SharingController.digest(value)
+      }
+    )
     try controller.start()
     var states: [(token: String, csrf: String)] = []
     var rights: ClientRights = ClientRights()
