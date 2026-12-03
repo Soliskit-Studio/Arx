@@ -708,7 +708,10 @@ internal struct SectionsWorkerTransportTests {
     let child: URL = try makeChild(
       """
       cat > /dev/null
-      printf 'stage=input.read.before\nstage=input.read.after\nstage=permission.check.before\nstage=permission.check.after\nstage=store.create.before\nstage=store.create.after\nstage=lists.enumerate.before\nstage=lists.enumerate.after\nstage=labels.validate.before\nstage=labels.validate.after\nstage=reply.encode.before\nstage=reply.encode.after\n'
+      printf 'stage=input.read.before\nstage=input.read.after\nstage=permission.check.before\n'
+      printf 'stage=permission.check.after\nstage=store.create.before\nstage=store.create.after\n'
+      printf 'stage=lists.enumerate.before\nstage=lists.enumerate.after\nstage=labels.validate.before\n'
+      printf 'stage=labels.validate.after\nstage=reply.encode.before\nstage=reply.encode.after\n'
       printf '%s' '{"state":"labels","reason":"local_selection_only","lists":[]}'
       exit 0
       """,
@@ -834,7 +837,8 @@ internal struct SectionsWorkerTransportTests {
       let child: URL = try makeChild(
         """
         cat >/dev/null
-        printf '%s' '{"state":"section","reason":"exact_object_candidate","sectionMatched":true,"requestBound":true\(echo)}'
+        printf '%s' '{"state":"section","reason":"exact_object_candidate",'
+        printf '%s' '"sectionMatched":true,"requestBound":true\(echo)}'
         exit 0
         """,
         into: artifacts
@@ -874,7 +878,8 @@ internal struct SectionsWorkerTransportTests {
       let child: URL = try makeChild(
         """
         cat >/dev/null
-        printf '%s' '{"state":"unknown","reason":"fixture_no_provider","requestNonce":"\(nonce)","buildBound":true\(stampFields)}'
+        printf '%s' '{"state":"unknown","reason":"fixture_no_provider",'
+        printf '%s' '"requestNonce":"\(nonce)","buildBound":true\(stampFields)}'
         exit 69
         """,
         into: artifacts
@@ -934,7 +939,10 @@ internal struct SectionsWorkerTransportTests {
     defer { artifacts.removeAll() }
     let child: URL = try makeChild(
       """
-      /usr/bin/python3 -c 'import json,sys; r=json.load(sys.stdin); print(json.dumps({"state":"unknown","reason":"fixture_no_provider","requestNonce":r["requestNonce"],"buildBound":True}))'
+      /usr/bin/python3 -c 'import json,sys
+      r=json.load(sys.stdin)
+      d={"state":"unknown","reason":"fixture_no_provider","requestNonce":r["requestNonce"],"buildBound":True}
+      print(json.dumps(d))'
       exit 69
       """,
       into: artifacts
@@ -973,7 +981,12 @@ internal struct SectionsWorkerTransportTests {
       let child: URL = try makeChild(
         """
         \(mutation)
-        /usr/bin/python3 -c 'import json,sys; r=json.load(sys.stdin); print(json.dumps({"state":"unknown","reason":"fixture_no_provider","requestNonce":r["requestNonce"],"sourceRevision":"\(revision)","sourceManifest":"\(manifest)"}))'
+        /usr/bin/python3 -c 'import json,sys
+        r=json.load(sys.stdin)
+        d={"state":"unknown","reason":"fixture_no_provider","requestNonce":r["requestNonce"]}
+        d["sourceRevision"]="\(revision)"
+        d["sourceManifest"]="\(manifest)"
+        print(json.dumps(d))'
         exit 69
         """,
         into: artifacts
