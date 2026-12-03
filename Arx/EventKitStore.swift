@@ -326,10 +326,17 @@ private func ekRecurrenceRule(from value: ReminderRepeat) throws -> EKRecurrence
       guard let weekday = EKWeekday(rawValue: day.day) else { throw BridgeFailure.invalid }
       return EKRecurrenceDayOfWeek(weekday, weekNumber: day.week)
     },
+    // EventKit's EKRecurrenceRule declares these five parameters [NSNumber]?;
+    // no Swift-value-type overload exists, so a code change cannot satisfy the rule.
+    // swiftlint:disable:next legacy_objc_type
     daysOfTheMonth: value.daysOfMonth?.map(NSNumber.init(value:)),
+    // swiftlint:disable:next legacy_objc_type
     monthsOfTheYear: value.monthsOfYear?.map(NSNumber.init(value:)),
+    // swiftlint:disable:next legacy_objc_type
     weeksOfTheYear: value.weeksOfYear?.map(NSNumber.init(value:)),
+    // swiftlint:disable:next legacy_objc_type
     daysOfTheYear: value.daysOfYear?.map(NSNumber.init(value:)),
+    // swiftlint:disable:next legacy_objc_type
     setPositions: value.positions?.map(NSNumber.init(value:)),
     end: end
   )
