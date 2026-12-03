@@ -9,18 +9,16 @@
 import XCTest
 
 internal final class FixtureUITests: XCTestCase {
-  private var app: XCUIApplication!
+  private lazy var app: XCUIApplication = XCUIApplication()
 
   override internal func setUpWithError() throws {
     continueAfterFailure = false
-    app = XCUIApplication()
     app.launchArguments = ["--bridge-fixtures"]
     app.launch()
   }
 
   override internal func tearDownWithError() throws {
     app.terminate()
-    app = nil
   }
 
   @MainActor
@@ -34,8 +32,8 @@ internal final class FixtureUITests: XCTestCase {
 
   @MainActor
   internal func testFixtureBannerAndGrantControls() {
-    XCTAssertTrue(
-      app.staticTexts["Fixture data - no real Reminders access"].waitForExistence(timeout: 10))
+    let banner: XCUIElement = app.staticTexts["Fixture data - no real Reminders access"]
+    XCTAssertTrue(banner.waitForExistence(timeout: 10))
     for id in ["inbox", "weekend", "later"] {
       XCTAssertTrue(app.checkBoxes["list-grant-" + id].exists, "Missing grant control for \(id)")
     }
@@ -51,5 +49,9 @@ internal final class FixtureUITests: XCTestCase {
     XCTAssertEqual(inbox.value as? Int, 1)
     inbox.click()
     XCTAssertEqual(inbox.value as? Int, 0)
+  }
+
+  deinit {
+    // The lazy app instance is released with the test case.
   }
 }
