@@ -26,7 +26,9 @@ internal struct SampleNavigation {
   }
 
   internal mutating func selectList(_ id: String?) {
-    guard listID != id else { return }
+    guard listID != id else {
+      return
+    }
     listID = lists.first { $0.id == id }?.id
     reminderID = nil
   }

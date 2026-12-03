@@ -204,7 +204,9 @@ private func dateValue(_ dateComponents: DateComponents?) -> ReminderDate? {
   )
 }
 private func components(_ value: ReminderDate?) -> DateComponents? {
-  guard let value else { return nil }
+  guard let value else {
+    return nil
+  }
   return DateComponents(
     calendar: Calendar(identifier: .gregorian),
     timeZone: value.timeZone.flatMap(TimeZone.init(identifier:)),

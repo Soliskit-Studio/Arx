@@ -78,7 +78,9 @@ internal final class BridgeViewModel {
     }
   }
   internal func start() {
-    guard !running, !starting, !stopping, serverTask == nil else { return }
+    guard !running, !starting, !stopping, serverTask == nil else {
+      return
+    }
     do {
       let config: BridgeConfiguration = try BridgeConfiguration(
         origin: origin,
@@ -100,7 +102,9 @@ internal final class BridgeViewModel {
               "The local listener stopped or could not bind. Check the port and refresh. No wider network bind was attempted."
           }
         }
-        guard generation == identity else { return }
+        guard generation == identity else {
+          return
+        }
         let wasStopping: Bool = stopping
         sharing.stop()
         serverTask = nil
@@ -118,7 +122,9 @@ internal final class BridgeViewModel {
     }
   }
   private func listenerStarted(port: Int, identity: UUID) {
-    guard starting, generation == identity else { return }
+    guard starting, generation == identity else {
+      return
+    }
     running = true
     starting = false
     message = "Listening on 127.0.0.1:\(port). Remote HTTPS connectivity is not yet verified."

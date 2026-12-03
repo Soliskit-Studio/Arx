@@ -155,8 +155,12 @@ public final class SharingController {
   private func prune() {
     let now: Date = clock()
     clients = clients.filter { _, client in
-      guard client.info.paired else { return client.pairingExpiry > now }
-      guard let issued = client.issued, let seen = client.lastSeen else { return false }
+      guard client.info.paired else {
+        return client.pairingExpiry > now
+      }
+      guard let issued = client.issued, let seen = client.lastSeen else {
+        return false
+      }
       return now.timeIntervalSince(issued) < sessionAge
         && now.timeIntervalSince(seen) < sessionIdle
     }
@@ -217,7 +221,9 @@ public final class SharingController {
   }
 
   private func openCursor(_ value: String?, client: UUID, list: String) throws -> String? {
-    guard let value else { return nil }
+    guard let value else {
+      return nil
+    }
     guard value.utf8.count <= maxCursorBytes, let data = Data(base64Encoded: value) else {
       throw BridgeFailure.invalid
     }
@@ -229,7 +235,9 @@ public final class SharingController {
     } catch { throw BridgeFailure.invalid }
   }
   private func sealCursor(_ boundary: String?, client: UUID, list: String) throws -> String? {
-    guard let boundary else { return nil }
+    guard let boundary else {
+      return nil
+    }
     let bytes: Data = try JSONEncoder().encode(
       Cursor(client: client, list: list, boundary: boundary)
     )
@@ -264,10 +272,7 @@ public final class SharingController {
       before: before
     )
     // Current store membership, not the asynchronous snapshot, is authoritative.
-    let items: [SharedReminder] = page.compactMap { key -> SharedReminder? in
-      guard let item = try? store.current(key), item.listID == list else { return nil }
-      return item
-    }
+    let items: [SharedReminder] = currentPageItems(page: page, list: list, store: store)
     // Labels are read after the items so that they describe the same page. Re-check the
     // client's access afterwards, as for the identifier fetch above.
     // A list over the helper's bound reads as Unknown without starting a read. The
@@ -406,7 +411,9 @@ public final class SharingController {
         outcome = .committed
         guard previous.0 == encoded else { throw BridgeFailure.conflict }
         _ = try require(id, list: command.listID, action: command.action)
-        guard let prior = previous.1 else { return nil }
+        guard let prior = previous.1 else {
+          return nil
+        }
         // Certainty survives access changes, but cached contents do not cross them.
         let current: SharedReminder = try store.current(prior.id)
         _ = try require(id, list: current.listID)
@@ -455,4 +462,16 @@ private func pageWindow(
     return before == nil ? Array(sorted.suffix(100)) : Array(sorted.prefix(100))
   }
   return before == nil ? Array(candidates.prefix(100)) : Array(candidates.suffix(100))
+}
+
+@MainActor
+private func currentPageItems(
+  page: [String], list: String, store: any ReminderStore
+) -> [SharedReminder] {
+  page.compactMap { key -> SharedReminder? in
+    guard let item = try? store.current(key), item.listID == list else {
+      return nil
+    }
+    return item
+  }
 }

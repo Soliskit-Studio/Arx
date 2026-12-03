@@ -93,7 +93,9 @@ internal actor SectionsReadQueue {
   /// For tests: resumes once the predicate holds for (running, waiting lists,
   /// waiting callers). Event driven, no polling.
   internal func waitUntil(_ check: @escaping @Sendable (Bool, Int, Int) -> Bool) async {
-    if check(running, order.count, waitingCallers) { return }
+    if check(running, order.count, waitingCallers) {
+      return
+    }
     await withCheckedContinuation { done in observers.append((check, done)) }
   }
 
@@ -132,7 +134,9 @@ internal actor SectionsReadQueue {
   }
 
   private func startNext() {
-    guard !running, !order.isEmpty else { return }
+    guard !running, !order.isEmpty else {
+      return
+    }
     let key: SectionsReadQueue.Key = order.removeFirst()
     let waiters: [SectionsReadQueue.Waiter] = waiting.removeValue(forKey: key) ?? []
     running = true

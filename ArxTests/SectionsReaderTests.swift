@@ -148,7 +148,9 @@ internal struct SectionsReaderTests {
 
   @Test
   internal func unattributedBuildsNeverReadSections() async {
-    guard !SectionsReader.buildAttributed else { return }
+    guard !SectionsReader.buildAttributed else {
+      return
+    }
     let out: [String: SectionLabel] = await SectionsReader.read(
       sourceID: "s",
       listID: "l",

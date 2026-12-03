@@ -8,7 +8,9 @@ import Testing
 internal struct BridgeRestartTests {
   private func waitUntil(_ condition: () -> Bool) async throws {
     for _ in 0..<100 {
-      if condition() { return }
+      if condition() {
+        return
+      }
       try await Task.sleep(for: .milliseconds(50))
     }
     try #require(condition(), "Fixture listener did not settle")

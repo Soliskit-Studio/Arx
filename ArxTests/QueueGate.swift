@@ -10,7 +10,9 @@ internal actor QueueGate {
   private var waiters: [CheckedContinuation<Void, Never>] = []
 
   internal func wait() async {
-    if isOpen { return }
+    if isOpen {
+      return
+    }
     await withCheckedContinuation { waiters.append($0) }
   }
   internal func open() {

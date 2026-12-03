@@ -513,7 +513,9 @@ nonisolated private func writeInput(
   var written: Int = 0
   while !writeComplete, DispatchTime.now().uptimeNanoseconds < until {
     let count: Int = bytes.withUnsafeBytes { buffer -> Int in
-      guard let base = buffer.baseAddress else { return 0 }
+      guard let base = buffer.baseAddress else {
+        return 0
+      }
       return write(writeDescriptor, base + written, buffer.count - written)
     }
     if count > 0 {
@@ -648,7 +650,9 @@ nonisolated private func classifyOutcome(
   }
   // Each transport leg names its own fixed stop reason; none of these tokens
   // carries worker output, only the failed leg and a tiny status number.
-  guard writeComplete else { return SectionsReply(state: "unknown", reason: "write_failed") }
+  guard writeComplete else {
+    return SectionsReply(state: "unknown", reason: "write_failed")
+  }
   guard process.terminationReason == .exit else {
     return SectionsReply(
       state: "unknown",

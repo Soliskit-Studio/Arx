@@ -111,7 +111,9 @@ internal struct SectionsWorkerTransportTests {
     internal var testDescription: String { "\(action) death after \(markerCount) markers" }
 
     internal var script: String {
-      guard markerCount > 0 else { return "cat > /dev/null\nkill -TRAP $$" }
+      guard markerCount > 0 else {
+        return "cat > /dev/null\nkill -TRAP $$"
+      }
       let sequence: [String] = (SectionsWorkerTransport.expectedStages[action] ?? []).flatMap {
         [$0 + ".before", $0 + ".after"]
       }

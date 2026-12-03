@@ -101,7 +101,9 @@ public struct BridgeServer: Sendable {
   }
 
   private func header(_ name: String, _ request: Request) -> String? {
-    guard let field = HTTPField.Name(name) else { return nil }
+    guard let field = HTTPField.Name(name) else {
+      return nil
+    }
     return request.headers[field]
   }
   private func handle(_ request: Request) async throws -> Response {
@@ -218,7 +220,9 @@ public struct BridgeServer: Sendable {
       let state: (rights: ClientRights, csrf: String) = try await sharing.sessionState(token)
       return try json(SessionResponse(rights: state.rights, csrf: state.csrf))
     }
-    if path == "/api/lists" { return try json(try await sharing.sharedLists(token)) }
+    if path == "/api/lists" {
+      return try json(try await sharing.sharedLists(token))
+    }
     // Read is POST so list identifiers don't enter access-log URLs/history.
     if path == "/api/read" {
       guard header("X-CSRF-Token", request) == (try await sharing.sessionState(token)).csrf else {
