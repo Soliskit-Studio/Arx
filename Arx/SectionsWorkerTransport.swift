@@ -57,12 +57,9 @@ internal enum SectionsWorkerTransport {
     internal var deadline: UInt64?
   }
 
-  // A summary marker that is genuinely three-valued: present-true,
-  // present-false, or never observed.
+  // A three-valued summary marker: observed true, observed false, or never observed.
   internal enum MarkerFlag {
-    case unknown
-    case yes
-    case no
+    case negative, unknown, yes
   }
 
   internal struct SummaryMarkers {

@@ -33,7 +33,6 @@ internal func withFixtureDisplay() throws -> Int32 {
     bounds.width < CGFloat(minScreenWidth) || bounds.height < CGFloat(minScreenHeight)
   if needsMode {
     try configureDisplay(smallestFittingMode(modes), display: display)
-
   }
   var result: Int32 = 1
   var childError: (any Error)?

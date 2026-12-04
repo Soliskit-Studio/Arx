@@ -3,7 +3,6 @@ import Foundation
 
 // Closed vocabulary for every reason shown or mapped at the display boundary.
 nonisolated internal enum SectionsDiagnostics {
-
   // Closed vocabulary at the final display/copy boundary. Never echo worker text.
   nonisolated internal static func diagnosticReason(_ reason: String) -> String {
     diagnosticReason(reason, stage: nil)

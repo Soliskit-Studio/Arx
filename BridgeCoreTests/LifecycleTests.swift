@@ -110,5 +110,4 @@ internal struct LifecycleTests {
     }
     #expect(store.fixture.rows.count == 502)
   }
-
 }

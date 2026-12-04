@@ -342,25 +342,25 @@ private func ekRecurrenceRule(from value: ReminderRepeat) throws -> EKRecurrence
       },
     // EventKit's EKRecurrenceRule declares these five parameters [NSNumber]?;
     // no Swift-value-type overload exists, so a code change cannot satisfy the rule.
-    // swiftlint:disable:next legacy_objc_type
     daysOfTheMonth: value.daysOfMonth.isEmpty
       ? nil
+      // swiftlint:disable:next legacy_objc_type
       : value.daysOfMonth.map(NSNumber.init(value:)),
-    // swiftlint:disable:next legacy_objc_type
     monthsOfTheYear: value.monthsOfYear.isEmpty
       ? nil
+      // swiftlint:disable:next legacy_objc_type
       : value.monthsOfYear.map(NSNumber.init(value:)),
-    // swiftlint:disable:next legacy_objc_type
     weeksOfTheYear: value.weeksOfYear.isEmpty
       ? nil
+      // swiftlint:disable:next legacy_objc_type
       : value.weeksOfYear.map(NSNumber.init(value:)),
-    // swiftlint:disable:next legacy_objc_type
     daysOfTheYear: value.daysOfYear.isEmpty
       ? nil
+      // swiftlint:disable:next legacy_objc_type
       : value.daysOfYear.map(NSNumber.init(value:)),
-    // swiftlint:disable:next legacy_objc_type
     setPositions: value.positions.isEmpty
       ? nil
+      // swiftlint:disable:next legacy_objc_type
       : value.positions.map(NSNumber.init(value:)),
     end: end
   )

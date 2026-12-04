@@ -631,7 +631,6 @@ internal struct SharingTests {
       )
         != nil)
   }
-
 }
 
 @MainActor

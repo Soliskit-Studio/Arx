@@ -34,7 +34,7 @@ public struct ReminderAlarm: Codable, Equatable, Sendable {
   }
   public func validate() throws {
     let geo: Bool = latitude != nil || longitude != nil || proximity != nil || radius != nil
-    guard [absoluteDate != nil, relativeOffset != nil, geo].filter({ $0 }).count == 1 else {
+    guard [absoluteDate != nil, relativeOffset != nil, geo].filter(\.self).count == 1 else {
       throw BridgeFailure.invalid
     }
     if let offset = relativeOffset {
@@ -43,10 +43,10 @@ public struct ReminderAlarm: Codable, Equatable, Sendable {
       }
     }
     if geo {
-      guard let lat = latitude, let lon = longitude, let radius = radius, let proximity = proximity,
-        lat.isFinite, lon.isFinite, radius.isFinite,
-        (-Self.maxLatitudeDegrees...Self.maxLatitudeDegrees).contains(lat),
-        (-Self.maxLongitudeDegrees...Self.maxLongitudeDegrees).contains(lon),
+      guard let latitude, let longitude, let radius, let proximity,
+        latitude.isFinite, longitude.isFinite, radius.isFinite,
+        (-Self.maxLatitudeDegrees...Self.maxLatitudeDegrees).contains(latitude),
+        (-Self.maxLongitudeDegrees...Self.maxLongitudeDegrees).contains(longitude),
         (0...Self.maxRadiusMeters).contains(radius), ["enter", "leave"].contains(proximity)
       else { throw BridgeFailure.invalid }
     }

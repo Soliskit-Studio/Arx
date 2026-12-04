@@ -1,6 +1,6 @@
 import Foundation
 
-@MainActor
+@preconcurrency @MainActor
 public protocol ReminderStore: AnyObject {
   var authorized: Bool { get }
 

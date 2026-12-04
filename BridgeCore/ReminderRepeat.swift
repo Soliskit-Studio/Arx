@@ -47,6 +47,26 @@ public struct ReminderRepeat: Codable, Equatable, Sendable {
     self.calendarIdentifier = calendarIdentifier
     self.firstDayOfWeek = firstDayOfWeek
   }
+  /// Tolerant decoding: clients may omit rule fields they never set, and a
+  /// missing by-day list means no filter, which the empty array now spells out.
+  nonisolated public init(from decoder: Decoder) throws {
+    let container: KeyedDecodingContainer<CodingKeys> = try decoder.container(
+      keyedBy: CodingKeys.self
+    )
+    frequency = try container.decode(String.self, forKey: .frequency)
+    interval = try container.decode(Int.self, forKey: .interval)
+    daysOfWeek = try container.decodeIfPresent([RepeatDay].self, forKey: .daysOfWeek) ?? []
+    daysOfMonth = try container.decodeIfPresent([Int].self, forKey: .daysOfMonth) ?? []
+    monthsOfYear = try container.decodeIfPresent([Int].self, forKey: .monthsOfYear) ?? []
+    weeksOfYear = try container.decodeIfPresent([Int].self, forKey: .weeksOfYear) ?? []
+    daysOfYear = try container.decodeIfPresent([Int].self, forKey: .daysOfYear) ?? []
+    positions = try container.decodeIfPresent([Int].self, forKey: .positions) ?? []
+    endDate = try container.decodeIfPresent(Date.self, forKey: .endDate)
+    count = try container.decodeIfPresent(Int.self, forKey: .count)
+    calendarIdentifier = try container.decodeIfPresent(String.self, forKey: .calendarIdentifier)
+    firstDayOfWeek = try container.decodeIfPresent(Int.self, forKey: .firstDayOfWeek)
+  }
+
   public func validate() throws {
     guard ["daily", "weekly", "monthly", "yearly"].contains(frequency),
       (1...Self.maxRecurrenceInterval).contains(interval),
@@ -70,26 +90,5 @@ public struct ReminderRepeat: Codable, Equatable, Sendable {
     }
     guard monthsOfYear.allSatisfy({ $0 > 0 }) else { throw BridgeFailure.invalid }
   }
-}
 
-extension ReminderRepeat {
-  // Clients may omit rule fields they never set: a missing by-day list means
-  // no filter, which the empty array now spells out.
-  nonisolated public init(from decoder: Decoder) throws {
-    let container: KeyedDecodingContainer<CodingKeys> = try decoder.container(
-      keyedBy: CodingKeys.self
-    )
-    frequency = try container.decode(String.self, forKey: .frequency)
-    interval = try container.decode(Int.self, forKey: .interval)
-    daysOfWeek = try container.decodeIfPresent([RepeatDay].self, forKey: .daysOfWeek) ?? []
-    daysOfMonth = try container.decodeIfPresent([Int].self, forKey: .daysOfMonth) ?? []
-    monthsOfYear = try container.decodeIfPresent([Int].self, forKey: .monthsOfYear) ?? []
-    weeksOfYear = try container.decodeIfPresent([Int].self, forKey: .weeksOfYear) ?? []
-    daysOfYear = try container.decodeIfPresent([Int].self, forKey: .daysOfYear) ?? []
-    positions = try container.decodeIfPresent([Int].self, forKey: .positions) ?? []
-    endDate = try container.decodeIfPresent(Date.self, forKey: .endDate)
-    count = try container.decodeIfPresent(Int.self, forKey: .count)
-    calendarIdentifier = try container.decodeIfPresent(String.self, forKey: .calendarIdentifier)
-    firstDayOfWeek = try container.decodeIfPresent(Int.self, forKey: .firstDayOfWeek)
-  }
 }

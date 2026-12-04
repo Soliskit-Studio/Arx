@@ -59,7 +59,9 @@ internal struct ContentView: View {
           .borderedProminent
         )
       }
-    }.padding().navigationTitle("Lists to share")
+    }
+    .padding()
+    .navigationTitle("Lists to share")
       .accessibilityElement(children: .contain)
       .accessibilityLabel("Lists to share")
       .navigationSplitViewColumnWidth(min: columnMin, ideal: columnIdeal, max: columnMax)
@@ -74,7 +76,8 @@ internal struct ContentView: View {
           model.fixture || SectionsReader.buildAttributed
             ? SectionsReader.statusAttributed : SectionsReader.statusUnattributed
         )
-        .font(.caption).foregroundStyle(.secondary)
+        .font(.caption)
+        .foregroundStyle(.secondary)
         .accessibilityIdentifier("sections-status")
         connectionSection
         newClientSection

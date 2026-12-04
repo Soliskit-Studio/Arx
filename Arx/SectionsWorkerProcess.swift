@@ -223,7 +223,7 @@ nonisolated private func decodeOutcome(
         body: output.split.rest.count,
         markers: SectionsWorkerTransport.SummaryMarkers(
           exitStatus: process.terminationStatus,
-          startsWithBrace: output.split.rest.first == openBraceByte ? .yes : .no,
+          startsWithBrace: output.split.rest.first == openBraceByte ? .yes : .negative,
           stage: output.split.stage
         )
       )
@@ -294,8 +294,10 @@ nonisolated private func transportSummary(
   switch markers.startsWithBrace {
   case .yes:
     parts.append("starts_with_brace=yes")
-  case .no:
+
+  case .negative:
     parts.append("starts_with_brace=no")
+
   case .unknown:
     break
   }

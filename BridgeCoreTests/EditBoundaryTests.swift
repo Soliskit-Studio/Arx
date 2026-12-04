@@ -181,5 +181,4 @@ internal struct EditBoundaryTests {
     }
     sharing.stop()
   }
-
 }

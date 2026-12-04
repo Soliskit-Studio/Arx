@@ -153,10 +153,11 @@ internal struct SectionsWorkerTransportTests {
     ]
 
   private static func sectionsOutput(
-    reminders: Int, inner: [String]? = nil, closing: Bool = true, body: String = "{}"
+    reminders: Int, inner: [String] = SectionsWorkerTransportTests.sectionsInner, closing: Bool = true,
+    body: String = "{}"
   ) -> Data {
     var text: String = sectionsOuterPrefix.joined()
-    for _ in 0..<reminders { text += (inner ?? sectionsInner).joined() }
+    for _ in 0..<reminders { text += inner.joined() }
     if closing {
       text += "stage=sections.read.after\nstage=reply.encode.before\nstage=reply.encode.after\n"
     }
@@ -1269,5 +1270,4 @@ internal struct SectionsWorkerTransportTests {
       #expect((reply.reason == "output_too_large") == tooLarge)
     }
   }
-
 }

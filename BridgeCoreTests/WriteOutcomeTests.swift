@@ -135,5 +135,4 @@ internal struct WriteOutcomeTests {
     #expect(!controller.running)
     #expect(controller.clientInfo.isEmpty)
   }
-
 }

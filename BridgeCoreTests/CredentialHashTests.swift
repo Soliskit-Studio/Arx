@@ -130,5 +130,4 @@ internal struct CredentialHashTests {
       #expect(hashes == before + 1)
     }
   }
-
 }

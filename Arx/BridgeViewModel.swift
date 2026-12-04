@@ -122,7 +122,6 @@ internal final class BridgeViewModel {
         clients = []
         pairingSecret = ""
       }
-
     } catch {
       message =
         "Enter an exact HTTPS origin without a path, and a local port from 1024 to 65535."

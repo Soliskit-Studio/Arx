@@ -45,6 +45,8 @@ internal actor SectionsReadQueue {
   private let startDeadlineNanoseconds: UInt64
   private let perform: @Sendable (Key) async -> SectionsReply
 
+  private var waitingCallers: Int { waiting.values.reduce(0) { $0 + $1.count } }
+
   internal init() {
     self.init(startDeadlineSeconds: Self.startDeadlineSeconds) { key in
       // 35 seconds covers the helper's own 30-second self-terminating alarm.
@@ -102,8 +104,6 @@ internal actor SectionsReadQueue {
     }
     await withCheckedContinuation { done in observers.append((check, done)) }
   }
-
-  private var waitingCallers: Int { waiting.values.reduce(0) { $0 + $1.count } }
 
   private func notify() {
     let isRunning: Bool = running
