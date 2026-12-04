@@ -9,12 +9,12 @@ public struct ReminderRepeat: Codable, Equatable, Sendable {
   private static let maxRecurrenceInterval: Int = 999
   public var frequency: String
   public var interval: Int
-  public var daysOfWeek: [RepeatDay]?
-  public var daysOfMonth: [Int]?
-  public var monthsOfYear: [Int]?
-  public var weeksOfYear: [Int]?
-  public var daysOfYear: [Int]?
-  public var positions: [Int]?
+  public var daysOfWeek: [RepeatDay] = []
+  public var daysOfMonth: [Int] = []
+  public var monthsOfYear: [Int] = []
+  public var weeksOfYear: [Int] = []
+  public var daysOfYear: [Int] = []
+  public var positions: [Int] = []
   public var endDate: Date?
   public var count: Int?
   public var calendarIdentifier: String?
@@ -23,12 +23,12 @@ public struct ReminderRepeat: Codable, Equatable, Sendable {
   public init(
     frequency: String,
     interval: Int,
-    daysOfWeek: [RepeatDay]? = nil,
-    daysOfMonth: [Int]? = nil,
-    monthsOfYear: [Int]? = nil,
-    weeksOfYear: [Int]? = nil,
-    daysOfYear: [Int]? = nil,
-    positions: [Int]? = nil,
+    daysOfWeek: [RepeatDay] = [],
+    daysOfMonth: [Int] = [],
+    monthsOfYear: [Int] = [],
+    weeksOfYear: [Int] = [],
+    daysOfYear: [Int] = [],
+    positions: [Int] = [],
     endDate: Date? = nil,
     count: Int? = nil,
     calendarIdentifier: String? = nil,
@@ -53,21 +53,43 @@ public struct ReminderRepeat: Codable, Equatable, Sendable {
       !(count != nil && endDate != nil),
       count.map({ (1...Self.maxRecurrenceCount).contains($0) }) ?? true,
       calendarIdentifier == nil || calendarIdentifier == "gregorian",
-      firstDayOfWeek == nil || firstDayOfWeek == 0, (daysOfWeek?.count ?? 0) <= 100,
-      daysOfWeek?.allSatisfy({ dayOfWeek in
+      firstDayOfWeek == nil || firstDayOfWeek == 0, daysOfWeek.count <= 100,
+      daysOfWeek.allSatisfy({ dayOfWeek in
         (1...Self.daysPerWeek).contains(dayOfWeek.day)
           && (-Self.maxWeeksPerYear...Self.maxWeeksPerYear).contains(dayOfWeek.week)
-      }) ?? true
+      })
     else { throw BridgeFailure.invalid }
     for (values, limit) in [
       (daysOfMonth, ReminderDate.maxDaysPerMonth), (monthsOfYear, ReminderDate.monthsPerYear),
       (weeksOfYear, Self.maxWeeksPerYear),
       (daysOfYear, Self.maxDaysPerYear), (positions, Self.maxDaysPerYear),
     ] {
-      guard (values?.count ?? 0) <= Self.maxRuleValues,
-        values?.allSatisfy({ $0 != 0 && (-limit...limit).contains($0) }) ?? true
+      guard values.count <= Self.maxRuleValues,
+        values.allSatisfy({ $0 != 0 && (-limit...limit).contains($0) })
       else { throw BridgeFailure.invalid }
     }
-    guard monthsOfYear?.allSatisfy({ $0 > 0 }) ?? true else { throw BridgeFailure.invalid }
+    guard monthsOfYear.allSatisfy({ $0 > 0 }) else { throw BridgeFailure.invalid }
+  }
+}
+
+extension ReminderRepeat {
+  // Clients may omit rule fields they never set: a missing by-day list means
+  // no filter, which the empty array now spells out.
+  public init(from decoder: Decoder) throws {
+    let container: KeyedDecodingContainer<CodingKeys> = try decoder.container(
+      keyedBy: CodingKeys.self
+    )
+    frequency = try container.decode(String.self, forKey: .frequency)
+    interval = try container.decode(Int.self, forKey: .interval)
+    daysOfWeek = try container.decodeIfPresent([RepeatDay].self, forKey: .daysOfWeek) ?? []
+    daysOfMonth = try container.decodeIfPresent([Int].self, forKey: .daysOfMonth) ?? []
+    monthsOfYear = try container.decodeIfPresent([Int].self, forKey: .monthsOfYear) ?? []
+    weeksOfYear = try container.decodeIfPresent([Int].self, forKey: .weeksOfYear) ?? []
+    daysOfYear = try container.decodeIfPresent([Int].self, forKey: .daysOfYear) ?? []
+    positions = try container.decodeIfPresent([Int].self, forKey: .positions) ?? []
+    endDate = try container.decodeIfPresent(Date.self, forKey: .endDate)
+    count = try container.decodeIfPresent(Int.self, forKey: .count)
+    calendarIdentifier = try container.decodeIfPresent(String.self, forKey: .calendarIdentifier)
+    firstDayOfWeek = try container.decodeIfPresent(Int.self, forKey: .firstDayOfWeek)
   }
 }

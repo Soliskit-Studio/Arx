@@ -223,7 +223,7 @@ nonisolated private func decodeOutcome(
         body: output.split.rest.count,
         markers: SectionsWorkerTransport.SummaryMarkers(
           exitStatus: process.terminationStatus,
-          startsWithBrace: output.split.rest.first == openBraceByte,
+          startsWithBrace: output.split.rest.first == openBraceByte ? .yes : .no,
           stage: output.split.stage
         )
       )
@@ -234,8 +234,8 @@ nonisolated private func decodeOutcome(
   // own transport-fate replies attach one, composed from validated markers.
   result.stage = nil
   result.transport = nil
-  result.requestBound = nil
-  result.buildBound = nil
+  result.requestBound = false
+  result.buildBound = false
   result.helperFileSHA256 = nil
   if let nonce = bindings.nonce {
     guard result.requestNonce == nonce else {
@@ -291,8 +291,13 @@ nonisolated private func transportSummary(
 ) -> String {
   var parts: [String] = ["path=" + path, "bytes=\(total)", "body=\(body)"]
   if let exitStatus = markers.exitStatus { parts.append("exit=\(exitStatus)") }
-  if let startsWithBrace = markers.startsWithBrace {
-    parts.append("starts_with_brace=" + (startsWithBrace ? "yes" : "no"))
+  switch markers.startsWithBrace {
+  case .yes:
+    parts.append("starts_with_brace=yes")
+  case .no:
+    parts.append("starts_with_brace=no")
+  case .unknown:
+    break
   }
   if let stage = markers.stage { parts.append("stage=" + stage) }
   return parts.joined(separator: "; ")

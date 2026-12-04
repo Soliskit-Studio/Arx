@@ -70,7 +70,7 @@ internal struct SectionsReaderTests {
   }
 
   private func reply(
-    _ rows: [SectionsEntry], bound: Bool? = true, build: Bool? = true
+    _ rows: [SectionsEntry], bound: Bool = true, build: Bool = true
   ) -> SectionsReply {
     var value: SectionsReply = SectionsReply(
       state: "sections",
@@ -122,7 +122,7 @@ internal struct SectionsReaderTests {
   @Test
   internal func unboundOrFailedRepliesAreAllUnknown() {
     let unbound: [String: SectionLabel] = SectionsReader.labels(
-      from: reply([row("a", "Alpha")], bound: nil),
+      from: reply([row("a", "Alpha")], bound: false),
       ids: ["a"]
     )
     #expect(unbound["a"]?.name == nil)
@@ -136,7 +136,7 @@ internal struct SectionsReaderTests {
 
   @Test
   internal func missingBuildBindingIsAllUnknown() {
-    for build in [nil, false] as [Bool?] {
+    for build in [false] {
       let out: [String: SectionLabel] = SectionsReader.labels(
         from: reply([row("a", "Alpha")], build: build),
         ids: ["a"]

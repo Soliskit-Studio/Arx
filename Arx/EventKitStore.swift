@@ -291,12 +291,12 @@ private func repeatSnapshot(_ rule: EKRecurrenceRule) -> ReminderRepeat {
     interval: rule.interval,
     daysOfWeek: rule.daysOfTheWeek?.map { day in
       RepeatDay(day: day.dayOfTheWeek.rawValue, week: day.weekNumber)
-    },
-    daysOfMonth: rule.daysOfTheMonth?.map(\.intValue),
-    monthsOfYear: rule.monthsOfTheYear?.map(\.intValue),
-    weeksOfYear: rule.weeksOfTheYear?.map(\.intValue),
-    daysOfYear: rule.daysOfTheYear?.map(\.intValue),
-    positions: rule.setPositions?.map(\.intValue),
+    } ?? [],
+    daysOfMonth: rule.daysOfTheMonth?.map(\.intValue) ?? [],
+    monthsOfYear: rule.monthsOfTheYear?.map(\.intValue) ?? [],
+    weeksOfYear: rule.weeksOfTheYear?.map(\.intValue) ?? [],
+    daysOfYear: rule.daysOfTheYear?.map(\.intValue) ?? [],
+    positions: rule.setPositions?.map(\.intValue) ?? [],
     endDate: rule.recurrenceEnd?.endDate.map(canonicalDate),
     count: (rule.recurrenceEnd?.occurrenceCount ?? 0) > 0
       ? rule.recurrenceEnd?.occurrenceCount : nil,
@@ -334,22 +334,24 @@ private func ekRecurrenceRule(from value: ReminderRepeat) throws -> EKRecurrence
   return EKRecurrenceRule(
     recurrenceWith: frequency,
     interval: value.interval,
-    daysOfTheWeek: try value.daysOfWeek?.map { day in
-      guard let weekday = EKWeekday(rawValue: day.day) else { throw BridgeFailure.invalid }
-      return EKRecurrenceDayOfWeek(weekday, weekNumber: day.week)
-    },
+    daysOfTheWeek: try value.daysOfWeek.isEmpty
+      ? nil
+      : value.daysOfWeek.map { day in
+        guard let weekday = EKWeekday(rawValue: day.day) else { throw BridgeFailure.invalid }
+        return EKRecurrenceDayOfWeek(weekday, weekNumber: day.week)
+      },
     // EventKit's EKRecurrenceRule declares these five parameters [NSNumber]?;
     // no Swift-value-type overload exists, so a code change cannot satisfy the rule.
     // swiftlint:disable:next legacy_objc_type
-    daysOfTheMonth: value.daysOfMonth?.map(NSNumber.init(value:)),
+    daysOfTheMonth: value.daysOfMonth.isEmpty ? nil : value.daysOfMonth.map(NSNumber.init(value:)),
     // swiftlint:disable:next legacy_objc_type
-    monthsOfTheYear: value.monthsOfYear?.map(NSNumber.init(value:)),
+    monthsOfTheYear: value.monthsOfYear.isEmpty ? nil : value.monthsOfYear.map(NSNumber.init(value:)),
     // swiftlint:disable:next legacy_objc_type
-    weeksOfTheYear: value.weeksOfYear?.map(NSNumber.init(value:)),
+    weeksOfTheYear: value.weeksOfYear.isEmpty ? nil : value.weeksOfYear.map(NSNumber.init(value:)),
     // swiftlint:disable:next legacy_objc_type
-    daysOfTheYear: value.daysOfYear?.map(NSNumber.init(value:)),
+    daysOfTheYear: value.daysOfYear.isEmpty ? nil : value.daysOfYear.map(NSNumber.init(value:)),
     // swiftlint:disable:next legacy_objc_type
-    setPositions: value.positions?.map(NSNumber.init(value:)),
+    setPositions: value.positions.isEmpty ? nil : value.positions.map(NSNumber.init(value:)),
     end: end
   )
 }

@@ -225,7 +225,7 @@ internal struct SectionsWorkerTransportTests {
     )
     let reply: SectionsReply = await call(child)
     #expect(reply.state == "labels")
-    #expect(reply.lists?.isEmpty == true)
+    #expect(reply.lists.isEmpty)
   }
 
   @Test
@@ -723,7 +723,7 @@ internal struct SectionsWorkerTransportTests {
     )
     let reply: SectionsReply = await call(child)
     #expect(reply.state == "labels")
-    #expect(reply.lists?.isEmpty == true)
+    #expect(reply.lists.isEmpty)
   }
 
   @Test
@@ -901,7 +901,7 @@ internal struct SectionsWorkerTransportTests {
           )
         )
       }.value
-      #expect(reply.buildBound == (wrong ? nil : true))
+      #expect(reply.buildBound == (wrong ? false : true))
       #expect(reply.sourceRevision == nil)
       #expect(reply.sourceManifest == nil)
       if wrong { #expect(reply.reason == "build_binding_unverified") }
@@ -967,7 +967,7 @@ internal struct SectionsWorkerTransportTests {
       #expect(reply.reason == "fixture_no_provider")
       #expect(reply.requestBound == true)
       #expect(reply.requestNonce != nil)
-      #expect(reply.buildBound == nil)
+      #expect(reply.buildBound == false)
       #expect(reply.sourceRevision == nil)
       #expect(reply.sourceManifest == nil)
       #expect(reply.helperFileSHA256 == nil)

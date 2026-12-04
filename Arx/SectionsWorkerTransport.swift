@@ -57,9 +57,17 @@ internal enum SectionsWorkerTransport {
     internal var deadline: UInt64?
   }
 
+  // A summary marker that is genuinely three-valued: present-true,
+  // present-false, or never observed.
+  internal enum MarkerFlag {
+    case unknown
+    case yes
+    case no
+  }
+
   internal struct SummaryMarkers {
     internal var exitStatus: Int32?
-    internal var startsWithBrace: Bool?
+    internal var startsWithBrace: MarkerFlag = .unknown
     internal var stage: String?
   }
 

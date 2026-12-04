@@ -37,14 +37,14 @@ nonisolated internal enum SectionsReader {
   internal static func labels(from reply: SectionsReply, ids: [String]) -> [String: SectionLabel] {
     // Both bindings must hold: the reply answers this request, and the app and
     // helper were built from the same attributed source snapshot.
-    guard reply.state == "sections", reply.requestBound == true, reply.buildBound == true,
-      let rows = reply.results
+    guard reply.state == "sections", reply.requestBound, reply.buildBound
     else {
       let reason: String = SectionsDiagnostics.diagnosticReason(reply.reason)
       return Dictionary(
         ids.map { ($0, SectionLabel.unknown(reason)) }
       ) { first, _ in first }
     }
+    let rows: [SectionsEntry] = reply.results
     let wanted: Set<String> = Set(ids)
     var named: [String: String] = [:]
     var reasons: [String: String] = [:]
