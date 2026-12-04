@@ -60,8 +60,8 @@ internal struct ContentView: View {
         )
       }
     }
-  .padding()
-  .navigationTitle("Lists to share")
+    .padding()
+    .navigationTitle("Lists to share")
     .accessibilityElement(children: .contain)
     .accessibilityLabel("Lists to share")
     .navigationSplitViewColumnWidth(min: columnMin, ideal: columnIdeal, max: columnMax)
