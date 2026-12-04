@@ -70,8 +70,8 @@ public final class SharingController {
   internal let cursorKey: SymmetricKey = SymmetricKey(size: .bits256)
 
   /// Creates a controller that digests pairing credentials with the built-in digest.
-  public convenience init(
-    store: any ReminderStore, clock: @escaping @preconcurrency @Sendable () -> Date = { Date() }
+  @preconcurrency public convenience init(
+    store: any ReminderStore, clock: @escaping @Sendable () -> Date = { Date() }
   ) {
     self.init(store: store, clock: clock, credentialDigest: Self.digest)
   }

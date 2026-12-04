@@ -70,8 +70,8 @@ public struct BridgeServer: Sendable {
     self.sharing = sharing
     self.configuration = configuration
   }
-  public func application(
-    onRunning: @escaping @preconcurrency @Sendable () async -> Void = {
+  @preconcurrency public func application(
+    onRunning: @escaping @Sendable () async -> Void = {
       // No startup action by default.
     }
   ) -> some ApplicationProtocol {
@@ -96,8 +96,8 @@ public struct BridgeServer: Sendable {
       logger: logger
     )
   }
-  public func run(
-    onRunning: @escaping @preconcurrency @Sendable () async -> Void = {
+  @preconcurrency public func run(
+    onRunning: @escaping @Sendable () async -> Void = {
       // No startup action by default.
     }
   ) async throws {
