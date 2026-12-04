@@ -6,6 +6,9 @@ $(SRCROOT)/.credit-guard/publication_gate.py
 $(SRCROOT)/.credit-guard/qualification.txt
 $(SRCROOT)/.credit-guard/strict_guard.py
 $(SRCROOT)/.credit-guard/test_prepush_admission.py
+$(SRCROOT)/.github/ISSUE_TEMPLATE/bug---.md
+$(SRCROOT)/.github/ISSUE_TEMPLATE/config.yml
+$(SRCROOT)/.github/ISSUE_TEMPLATE/feature--------.md
 $(SRCROOT)/.github/actionlint.yaml
 $(SRCROOT)/.github/scripts/identity_check.py
 $(SRCROOT)/.github/workflows/build.yml
