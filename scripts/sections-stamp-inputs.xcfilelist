@@ -90,6 +90,8 @@ $(SRCROOT)/BridgeCore/RepeatDay.swift
 $(SRCROOT)/BridgeCore/SectionLabel.swift
 $(SRCROOT)/BridgeCore/SharedReminder.swift
 $(SRCROOT)/BridgeCore/SharingController.swift
+$(SRCROOT)/BridgeCore/SharingControllerMutations.swift
+$(SRCROOT)/BridgeCore/SharingControllerReads.swift
 $(SRCROOT)/BridgeCore/Web/app.js
 $(SRCROOT)/BridgeCore/Web/apple-touch-icon.png
 $(SRCROOT)/BridgeCore/Web/favicon-32.png
