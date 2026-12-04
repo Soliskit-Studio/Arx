@@ -17,6 +17,7 @@ $(SRCROOT)/.htmlvalidate.json
 $(SRCROOT)/.npmrc
 $(SRCROOT)/.shellcheckrc
 $(SRCROOT)/.stylelintrc.json
+$(SRCROOT)/.swiftlint.yml
 $(SRCROOT)/Arx.xcodeproj/project.xcproj
 $(SRCROOT)/Arx.xcodeproj/project.xcworkspace/contents.xcworkspacedata
 $(SRCROOT)/Arx.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
@@ -58,6 +59,7 @@ $(SRCROOT)/Arx/SectionsReply.swift
 $(SRCROOT)/Arx/SectionsWorkerProcess.swift
 $(SRCROOT)/Arx/SectionsWorkerReplies.swift
 $(SRCROOT)/Arx/SectionsWorkerTransport.swift
+$(SRCROOT)/ArxTests/.swiftlint.yml
 $(SRCROOT)/ArxTests/ArxTests.swift
 $(SRCROOT)/ArxTests/BasicFieldPreservationTests.swift
 $(SRCROOT)/ArxTests/BridgePanelTests.swift
@@ -101,6 +103,7 @@ $(SRCROOT)/BridgeCore/Web/logic.js
 $(SRCROOT)/BridgeCore/Web/style.css
 $(SRCROOT)/BridgeCore/WriteFailure.swift
 $(SRCROOT)/BridgeCore/WriteOutcome.swift
+$(SRCROOT)/BridgeCoreTests/.swiftlint.yml
 $(SRCROOT)/BridgeCoreTests/CredentialHashTests.swift
 $(SRCROOT)/BridgeCoreTests/EditBoundaryFixture.swift
 $(SRCROOT)/BridgeCoreTests/EditBoundaryTests.swift

@@ -4,6 +4,9 @@ pre-commit:
     swift-style:
       glob: "**/*.swift"
       run: swift format lint --strict -- {staged_files}
+    swiftlint:
+      glob: "**/*.swift"
+      run: swiftlint lint --strict -- {staged_files}
     non-swift:
       run: npm run lint
 

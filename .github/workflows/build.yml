@@ -236,6 +236,14 @@ jobs:
           npm run lint
       - name: Lint the Swift sources
         run: swift format lint --strict --recursive BridgeCore BridgeCoreTests BridgeFixtureServer Arx ArxTests ArxUITests Package.swift scripts/fixture-display.swift
+      - name: SwiftLint the Swift sources
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 -o "$RUNNER_TEMP/SwiftLint.pkg" https://github.com/realm/SwiftLint/releases/download/0.65.1/SwiftLint.pkg
+          echo "3fb0202842701762880cc2cf04fc394398bab3f16a04dd76e000e02d07e32486  $RUNNER_TEMP/SwiftLint.pkg" | shasum -a 256 --check
+          sudo installer -pkg "$RUNNER_TEMP/SwiftLint.pkg" -target /
+          swiftlint version | grep -Fx '0.65.1'
+          swiftlint lint --strict
       - name: Run bridge package tests
         run: |
           swift test --parallel

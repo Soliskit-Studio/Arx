@@ -1,0 +1,10 @@
+# David Solis: test suites keep related cases together in one
+# file, so they run longer than sources. Length limits are raised for the
+# test targets only (SharingTests is the long file here) instead of
+# splitting the suites; sources keep the parent limits.
+file_length:
+  warning: 750
+  error: 900
+type_body_length:
+  warning: 700
+  error: 800
