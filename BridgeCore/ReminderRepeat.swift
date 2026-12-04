@@ -90,5 +90,4 @@ public struct ReminderRepeat: Codable, Equatable, Sendable {
     }
     guard monthsOfYear.allSatisfy({ $0 > 0 }) else { throw BridgeFailure.invalid }
   }
-
 }

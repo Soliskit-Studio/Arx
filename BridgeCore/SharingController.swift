@@ -30,7 +30,8 @@ internal let maxRepeatRules: Int = 10
 #endif
 
 /// Coordinates pairing, sessions and scoped reminder access for paired bridge clients.
-@preconcurrency @MainActor
+@preconcurrency
+@MainActor
 public final class SharingController {
   internal struct Client {
     internal var info: ClientInfo
@@ -70,7 +71,8 @@ public final class SharingController {
   internal let cursorKey: SymmetricKey = SymmetricKey(size: .bits256)
 
   /// Creates a controller that digests pairing credentials with the built-in digest.
-  @preconcurrency public convenience init(
+  @preconcurrency
+  public convenience init(
     store: any ReminderStore, clock: @escaping @Sendable () -> Date = { Date() }
   ) {
     self.init(store: store, clock: clock, credentialDigest: Self.digest)
@@ -87,9 +89,11 @@ public final class SharingController {
 
   private static func secret(bytes: Int) -> String {
     var random: SystemRandomNumberGenerator = SystemRandomNumberGenerator()
-    return (0..<bytes).map { _ in
-      String(format: "%02x", UInt8.random(in: .min ... .max, using: &random))
-    }.joined()
+    return (0..<bytes)
+      .map { _ in
+        String(format: "%02x", UInt8.random(in: .min ... .max, using: &random))
+      }
+      .joined()
   }
   internal static func digest(_ value: String) -> String {
     SHA256.hash(data: Data(value.utf8))

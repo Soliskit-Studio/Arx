@@ -7,7 +7,8 @@
 
 import Foundation
 
-@preconcurrency @MainActor
+@preconcurrency
+@MainActor
 public final class FixtureStore: ReminderStore {
   public var authorized: Bool = true
   public var collections: [ReminderList] = [

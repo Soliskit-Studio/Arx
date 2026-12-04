@@ -292,10 +292,7 @@ internal enum SectionsWorkerTransport {
     else {
       return SectionsReply(state: "unknown", reason: "input_unavailable")
     }
-    let child: ChildChannels = makeChildProcess(
-      executable: executable,
-      arguments: arguments
-    )
+    let child: ChildChannels = makeChildProcess(executable: executable, arguments: arguments)
     let process: Process = child.process
     // A fast permission refusal may close stdin before this write. Ignore only
     // SIGPIPE for this thread so EPIPE becomes a caught error, not app death.

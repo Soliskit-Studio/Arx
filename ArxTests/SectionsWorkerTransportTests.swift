@@ -154,7 +154,7 @@ internal struct SectionsWorkerTransportTests {
 
   private static func sectionsOutput(
     reminders: Int,
-    inner: [String] = SectionsWorkerTransportTests.sectionsInner,
+    inner: [String] = Self.sectionsInner,
     closing: Bool = true,
     body: String = "{}"
   ) -> Data {
