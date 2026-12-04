@@ -11,13 +11,13 @@ import XCTest
 internal final class FixtureUITests: XCTestCase {
   private lazy var app: XCUIApplication = XCUIApplication()
 
-  override internal func setUpWithError() {
+  override internal func setUp() {
     continueAfterFailure = false
     app.launchArguments = ["--bridge-fixtures"]
     app.launch()
   }
 
-  override internal func tearDownWithError() {
+  override internal func tearDown() {
     app.terminate()
   }
 

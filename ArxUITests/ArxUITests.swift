@@ -10,7 +10,7 @@ import XCTest
 internal final class ArxUITests: XCTestCase {
   private var app: XCUIApplication?
 
-  override internal func setUpWithError() {
+  override internal func setUp() {
     // Put setup code here. This method is called before the invocation of each test method in the class.
 
     // In UI tests it is usually best to stop immediately when a failure occurs.
@@ -21,7 +21,7 @@ internal final class ArxUITests: XCTestCase {
     app = XCUIApplication()
   }
 
-  override internal func tearDownWithError() {
+  override internal func tearDown() {
     app?.terminate()
     app = nil
   }
