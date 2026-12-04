@@ -35,7 +35,7 @@ extension SectionsReply {
   // missing collections decode empty and missing flags decode false, which is
   // exactly how the parent already treats an absent value. Declared in an
   // extension so the memberwise initializer remains synthesized.
-  internal init(from decoder: Decoder) throws {
+  nonisolated internal init(from decoder: Decoder) throws {
     let container: KeyedDecodingContainer<CodingKeys> = try decoder.container(
       keyedBy: CodingKeys.self
     )

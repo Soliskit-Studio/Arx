@@ -75,7 +75,7 @@ public struct ReminderRepeat: Codable, Equatable, Sendable {
 extension ReminderRepeat {
   // Clients may omit rule fields they never set: a missing by-day list means
   // no filter, which the empty array now spells out.
-  public init(from decoder: Decoder) throws {
+  nonisolated public init(from decoder: Decoder) throws {
     let container: KeyedDecodingContainer<CodingKeys> = try decoder.container(
       keyedBy: CodingKeys.self
     )
