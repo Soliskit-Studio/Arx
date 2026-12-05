@@ -340,7 +340,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: arx-app
-          path: .build/Build/Products/Debug
+          path: .build/Build/Products/Debug/Arx.app
       - name: Restore the app's executable bits
         run: chmod +x .build/Build/Products/Debug/Arx.app/Contents/MacOS/Arx .build/Build/Products/Debug/Arx.app/Contents/MacOS/ArxSectionsWorker
       - name: Launch and capture fixture control panel
