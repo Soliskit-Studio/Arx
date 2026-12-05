@@ -27,6 +27,7 @@ $(SRCROOT)/.github/workflows/pr-description.yml
 $(SRCROOT)/.github/workflows/pr-metadata-recovery.yml
 $(SRCROOT)/.github/workflows/pr-title.yml
 $(SRCROOT)/.github/workflows/sections-local-proof.yml
+$(SRCROOT)/.github/workflows/swift-dependency-updates.yml
 $(SRCROOT)/.gitignore
 $(SRCROOT)/.htmlvalidate.json
 $(SRCROOT)/.npmrc
