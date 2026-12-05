@@ -261,8 +261,6 @@ jobs:
           name: arx-app
           retention-days: 1
           path: .build/Build/Products/Debug/Arx.app
-      - name: Run the Mac navigation tests
-        run: xcodebuild test -project Arx.xcodeproj -scheme Arx -destination 'platform=macOS' -only-testing:ArxTests CODE_SIGNING_ALLOWED=NO -derivedDataPath .build -resultBundlePath navigation-tests.xcresult
       - name: Verify effective signed entitlements
         run: |
           set -euo pipefail
@@ -303,6 +301,8 @@ jobs:
           grep -F 'fixture_no_provider' helper-smoke.out
           echo 'Applicability: the signed app spawns the signed helper in synthetic fixture mode.'
           echo 'A first pass is feasibility evidence for the composition, not decisive proof.'
+      - name: Run the Mac navigation tests
+        run: xcodebuild test -project Arx.xcodeproj -scheme Arx -destination 'platform=macOS' -only-testing:ArxTests CODE_SIGNING_ALLOWED=NO MACOSX_DEPLOYMENT_TARGET=27.0 -derivedDataPath .build-unit-tests -resultBundlePath navigation-tests.xcresult
 
       - uses: actions/upload-artifact@v4
         if: always()
