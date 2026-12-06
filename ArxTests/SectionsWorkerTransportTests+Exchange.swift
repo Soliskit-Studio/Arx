@@ -196,7 +196,7 @@ extension SectionsWorkerTransportTests {
   internal func nonexistentExecutableIsSpawnFailed() async {
     let missing: URL = FileManager.default.temporaryDirectory
       .appendingPathComponent("sections-transport-missing-" + UUID().uuidString)
-    let reply: SectionsReply = await call(missing)
+    let reply: SectionsReply = await call(missing, action: "labels", fields: [:])
     #expect(reply.state == "unknown")
     #expect(reply.reason == "spawn_failed")
   }
