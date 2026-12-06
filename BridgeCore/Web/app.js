@@ -3,6 +3,7 @@ import {
   TEXT_FIELDS,
   areaEl,
   busy,
+  csrf,
   editing,
   editorText,
   el,
@@ -228,10 +229,20 @@ void run(async () => {
 // same way the classic script exposed them. The module keeps its own
 // bindings and mirrors them here.
 Object.defineProperties(window, {
+  api: { value: api },
   busy: { get: () => busy },
-  rows: { get: () => rows },
+  csrf: {
+    get: () => csrf,
+    set: (/** @type {string} */ value) => {
+      setCsrf(value);
+    },
+  },
+  editing: { get: () => editing },
+  el: { value: el },
   lists: { get: () => lists },
-  uncertainWrites: { value: uncertainWrites },
+  openEditor: { value: openEditor },
+  rows: { get: () => rows },
   run: { value: run },
   refresh: { value: refresh },
+  uncertainWrites: { value: uncertainWrites },
 });
