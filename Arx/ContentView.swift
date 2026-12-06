@@ -73,9 +73,9 @@ internal struct ContentView: View {
         Text("Arx bridge").font(.largeTitle)
         Text(model.message).accessibilityIdentifier("bridge-status")
         Text(SectionsReader.status)
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .accessibilityIdentifier("sections-status")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+          .accessibilityIdentifier("sections-status")
         connectionSection
         newClientSection
         clientsSection
