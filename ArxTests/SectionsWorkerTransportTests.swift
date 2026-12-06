@@ -164,23 +164,37 @@ internal struct SectionsWorkerTransportTests {
     return Data((text + body).utf8)
   }
 
+  // Marker knobs for sectionsLines. standardLines covers the full-marker
+  // case; window cases set only the knobs they lose.
+  internal struct SectionsLinesOptions {
+    internal var readBefore: Bool
+    internal var readAfter: Bool
+    internal var encode: Bool
+    internal var afterEncode: [String]
+    internal var body: String
+  }
+
+  internal static let standardLines: SectionsLinesOptions = SectionsLinesOptions(
+    readBefore: true,
+    readAfter: true,
+    encode: true,
+    afterEncode: [],
+    body: "{}"
+  )
+
   // Flexible marker builder for window cases. `outer` marker groups are named
   // so a case can drop one (a lost marker) without touching the others.
   internal static func sectionsLines(
     inner: [String],
-    readBefore: Bool,
-    readAfter: Bool,
-    encode: Bool,
-    afterEncode: [String],
-    body: String
+    options: SectionsLinesOptions
   ) -> Data {
     var text: String = Self.sectionsOuterPrefix.dropLast().joined()
-    if readBefore { text += "stage=sections.read.before\n" }
+    if options.readBefore { text += "stage=sections.read.before\n" }
     text += inner.joined()
-    if readAfter { text += "stage=sections.read.after\n" }
-    if encode { text += "stage=reply.encode.before\nstage=reply.encode.after\n" }
-    text += afterEncode.joined()
-    return Data((text + body).utf8)
+    if options.readAfter { text += "stage=sections.read.after\n" }
+    if options.encode { text += "stage=reply.encode.before\nstage=reply.encode.after\n" }
+    text += options.afterEncode.joined()
+    return Data((text + options.body).utf8)
   }
 
   internal func makeChild(_ body: String, into artifacts: TempArtifacts) throws -> URL {
