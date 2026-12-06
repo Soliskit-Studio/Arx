@@ -86,10 +86,10 @@ $(SRCROOT)/ArxTests/QueueGate.swift
 $(SRCROOT)/ArxTests/QueueProbe.swift
 $(SRCROOT)/ArxTests/SectionsReadQueueTests.swift
 $(SRCROOT)/ArxTests/SectionsReaderTests.swift
-$(SRCROOT)/ArxTests/SectionsWorkerTransportBindingTests.swift
-$(SRCROOT)/ArxTests/SectionsWorkerTransportExchangeTests.swift
-$(SRCROOT)/ArxTests/SectionsWorkerTransportMarkerTests.swift
-$(SRCROOT)/ArxTests/SectionsWorkerTransportReaderMarkerTests.swift
+$(SRCROOT)/ArxTests/SectionsWorkerTransportTests+Binding.swift
+$(SRCROOT)/ArxTests/SectionsWorkerTransportTests+Exchange.swift
+$(SRCROOT)/ArxTests/SectionsWorkerTransportTests+Marker.swift
+$(SRCROOT)/ArxTests/SectionsWorkerTransportTests+ReaderMarker.swift
 $(SRCROOT)/ArxTests/SectionsWorkerTransportTests.swift
 $(SRCROOT)/ArxUITests/ArxUITests.swift
 $(SRCROOT)/ArxUITests/FixtureUITests.swift

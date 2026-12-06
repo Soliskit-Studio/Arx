@@ -15,10 +15,10 @@ import Testing
 // reachable from any child these tests launch.
 @Suite(.serialized)
 internal struct SectionsWorkerTransportTests {
-  final class TempArtifacts {
-    var paths: [URL] = []
+  internal final class TempArtifacts {
+    internal var paths: [URL] = []
 
-    func removeAll() {
+    internal func removeAll() {
       for path in paths {
         try? FileManager.default.removeItem(at: path)
       }
@@ -126,7 +126,7 @@ internal struct SectionsWorkerTransportTests {
     }
   }
 
-  private static let readFields: [String: String] = [
+  internal static let readFields: [String: String] = [
     "sourceID": "fixture-source",
     "listID": "fixture-list",
     "reminderID": "fixture-item",
@@ -138,19 +138,19 @@ internal struct SectionsWorkerTransportTests {
   // sections.read window; a stream may lose lines or repeat a cycle. These fixtures
   // reproduce that exact shape (the real
   // native failure was 13 outer lines, 355 bytes, then objects.bind.before).
-  private static let sectionsOuterPrefix: [String] =
+  internal static let sectionsOuterPrefix: [String] =
     [
       "input.read", "permission.check", "store.create", "calendar.bind", "sections.enumerate",
       "framework.load",
     ].flatMap { ["stage=\($0).before\n", "stage=\($0).after\n"] }
     + ["stage=sections.read.before\n"]
-  private static let sectionsInner: [String] =
+  internal static let sectionsInner: [String] =
     [
       "stage=objects.bind.before\n", "stage=objects.bind.after\n",
       "stage=membership.call.before\n", "stage=membership.call.after\n",
     ]
 
-  private static func sectionsOutput(
+  internal static func sectionsOutput(
     reminders: Int,
     inner: [String] = Self.sectionsInner,
     closing: Bool = true,
@@ -166,7 +166,7 @@ internal struct SectionsWorkerTransportTests {
 
   // Flexible marker builder for window cases. `outer` marker groups are named
   // so a case can drop one (a lost marker) without touching the others.
-  private static func sectionsLines(
+  internal static func sectionsLines(
     inner: [String],
     readBefore: Bool = true,
     readAfter: Bool = true,
@@ -183,7 +183,7 @@ internal struct SectionsWorkerTransportTests {
     return Data((text + body).utf8)
   }
 
-  func makeChild(_ body: String, into artifacts: TempArtifacts) throws -> URL {
+  internal func makeChild(_ body: String, into artifacts: TempArtifacts) throws -> URL {
     let directory: URL = FileManager.default.temporaryDirectory
       .appendingPathComponent("sections-transport-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -194,8 +194,8 @@ internal struct SectionsWorkerTransportTests {
     return script
   }
 
-  func call(
-    _ child: URL, action: String = "labels", fields: [String: String] = [:]
+  internal func call(
+    _ child: URL, action: String, fields: [String: String]
   ) async -> SectionsReply {
     await Task.detached {
       SectionsWorkerTransport.call(
@@ -208,8 +208,7 @@ internal struct SectionsWorkerTransportTests {
     }.value
   }
 
-  func isMalformed(_ data: Data) -> Bool {
+  internal func isMalformed(_ data: Data) -> Bool {
     SectionsWorkerTransport.splitMarkers(data, action: "sections").malformed
   }
-
 }

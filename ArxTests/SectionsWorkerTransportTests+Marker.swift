@@ -1,5 +1,5 @@
 //
-//  SectionsWorkerTransportMarkerTests.swift
+//  SectionsWorkerTransportTests+Marker.swift
 //  Arx
 //
 //  Created by David Solis on 12/5/26.
@@ -180,7 +180,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child)
+    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
     #expect(reply.state == "labels")
     #expect(reply.lists.isEmpty)
   }
@@ -199,7 +199,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child)
+    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
     #expect(reply.state == "unknown")
     #expect(reply.reason == String(repeating: "x", count: 16_000))
   }
@@ -219,7 +219,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child)
+    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
     #expect(reply.state == "unknown")
     #expect(reply.reason == "output_too_large")
   }
@@ -264,5 +264,4 @@ extension SectionsWorkerTransportTests {
         == "worker timed out no stage marker received (checkpoint not reached or output lost); read unknown"
     )
   }
-
 }

@@ -1,5 +1,5 @@
 //
-//  SectionsWorkerTransportBindingTests.swift
+//  SectionsWorkerTransportTests+Binding.swift
 //  Arx
 //
 //  Created by David Solis on 12/5/26.
@@ -226,5 +226,4 @@ extension SectionsWorkerTransportTests {
       #expect(reply.sourceManifest == manifest)
     }
   }
-
 }

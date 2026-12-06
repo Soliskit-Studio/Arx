@@ -1,5 +1,5 @@
 //
-//  SectionsWorkerTransportExchangeTests.swift
+//  SectionsWorkerTransportTests+Exchange.swift
 //  Arx
 //
 //  Created by David Solis on 12/5/26.
@@ -27,7 +27,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child)
+    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
     #expect(reply.state == "labels")
     #expect(reply.lists.isEmpty)
   }
@@ -80,7 +80,7 @@ extension SectionsWorkerTransportTests {
         """,
         into: artifacts
       )
-      let reply: SectionsReply = await call(child)
+      let reply: SectionsReply = await call(child, action: "labels", fields: [:])
       #expect(reply.state == "unknown")
       #expect(reply.reason == "child_exit_\(status)")
     }
@@ -98,7 +98,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child)
+    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
     #expect(reply.state == "unknown")
     #expect(reply.reason == "labels_too_large")
   }
@@ -114,7 +114,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child)
+    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
     #expect(reply.state == "unknown")
     #expect(reply.reason == "timeout")
   }
@@ -130,7 +130,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child)
+    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
     #expect(reply.state == "unknown")
     #expect(reply.reason == "child_signaled_9")
   }
@@ -147,7 +147,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child)
+    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
     #expect(reply.state == "unknown")
     #expect(reply.reason == "output_undecodable")
   }
@@ -165,7 +165,7 @@ extension SectionsWorkerTransportTests {
       into: artifacts
     )
     let started: Date = Date()
-    let reply: SectionsReply = await call(child)
+    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
     let elapsed: TimeInterval = Date().timeIntervalSince(started)
     // The parent drains while the child runs, so a full pipe never stalls the
     // writer into the deadline; oversize is classified from the byte count.
@@ -187,7 +187,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child)
+    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
     #expect(reply.state == "unknown")
     #expect(reply.reason == String(repeating: "x", count: 15_000))
   }
@@ -213,7 +213,7 @@ extension SectionsWorkerTransportTests {
     )
     // Whether the input write lands first or meets EPIPE, the exchange refuses
     // and names the leg it actually saw.
-    let reply: SectionsReply = await call(child)
+    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
     #expect(reply.state == "unknown")
     #expect(["write_failed", "output_undecodable"].contains(reply.reason))
   }
@@ -234,7 +234,7 @@ extension SectionsWorkerTransportTests {
     )
     let pidFile: URL = child.deletingLastPathComponent().appendingPathComponent("descendant.pid")
     let started: Date = Date()
-    let reply: SectionsReply = await call(child)
+    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
     let elapsed: TimeInterval = Date().timeIntervalSince(started)
     // The child replied and exited, but its descendant keeps stdout open; the
     // parent stops waiting at the same deadline instead of reading forever.
@@ -268,7 +268,7 @@ extension SectionsWorkerTransportTests {
       into: artifacts
     )
     let started: Date = Date()
-    let reply: SectionsReply = await call(child)
+    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
     let elapsed: TimeInterval = Date().timeIntervalSince(started)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "timeout")
@@ -290,7 +290,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child)
+    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
     let launches: Int = try String(contentsOf: countFile, encoding: .utf8)
       .split(separator: "\n").count
     #expect(reply.state == "unknown")
@@ -355,5 +355,4 @@ extension SectionsWorkerTransportTests {
     #expect(reply.reason == "child_signaled_5")
     #expect(reply.stage == point.expectedStage)
   }
-
 }
