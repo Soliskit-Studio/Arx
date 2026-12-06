@@ -16,6 +16,7 @@ import {
   previousPage,
   readSession,
   rights,
+  rows,
   selectEl,
   setCsrf,
   setEditing,
@@ -30,6 +31,7 @@ import {
   setSections,
   text,
   textControl,
+  uncertainWrites,
   validateAdvancedJSON,
 } from "./app-state.js";
 import { api, clear, setStatus } from "./app-api.js";
@@ -220,4 +222,16 @@ void run(async () => {
     clear();
     setStatus("Pair this browser from the Mac app to begin.");
   }
+});
+
+// The browser proofs evaluate these names in the page's global scope, the
+// same way the classic script exposed them. The module keeps its own
+// bindings and mirrors them here.
+Object.defineProperties(window, {
+  busy: { get: () => busy },
+  rows: { get: () => rows },
+  lists: { get: () => lists },
+  uncertainWrites: { value: uncertainWrites },
+  run: { value: run },
+  refresh: { value: refresh },
 });
