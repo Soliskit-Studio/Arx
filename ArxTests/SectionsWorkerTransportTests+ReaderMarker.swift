@@ -46,7 +46,12 @@ extension SectionsWorkerTransportTests {
         action: "sections"
       ).malformed)
     // After the window has closed.
-    var late: Data = Self.sectionsOutput(reminders: 0, inner: Self.sectionsInner, closing: true, body: "")
+    var late: Data = Self.sectionsOutput(
+      reminders: 0,
+      inner: Self.sectionsInner,
+      closing: true,
+      body: ""
+    )
     late.append(Data((Self.sectionsInner.joined() + "{}").utf8))
     #expect(SectionsWorkerTransport.splitMarkers(late, action: "sections").malformed)
   }
@@ -80,7 +85,13 @@ extension SectionsWorkerTransportTests {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     artifacts.paths.append(directory)
     let markerFile: URL = directory.appendingPathComponent("markers.txt")
-    try Self.sectionsOutput(reminders: 3, inner: Self.sectionsInner, closing: true, body: "").write(to: markerFile)
+    let output3: Data = Self.sectionsOutput(
+      reminders: 3,
+      inner: Self.sectionsInner,
+      closing: true,
+      body: ""
+    )
+    try output3.write(to: markerFile)
     let child: URL = try makeChild(
       """
       cat > /dev/null
@@ -104,7 +115,13 @@ extension SectionsWorkerTransportTests {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     artifacts.paths.append(directory)
     let markerFile: URL = directory.appendingPathComponent("markers.txt")
-    try Self.sectionsOutput(reminders: 0, inner: Self.sectionsInner, closing: true, body: "").write(to: markerFile)
+    let output0: Data = Self.sectionsOutput(
+      reminders: 0,
+      inner: Self.sectionsInner,
+      closing: true,
+      body: ""
+    )
+    try output0.write(to: markerFile)
     let child: URL = try makeChild(
       """
       cat > /dev/null
@@ -279,8 +296,24 @@ extension SectionsWorkerTransportTests {
 
   @Test
   internal func exactTwoHundredAreAcceptedAndMarkerCapOverflowsFirst() {
-    #expect(!isMalformed(Self.sectionsOutput(reminders: 200, inner: Self.sectionsInner, closing: true, body: "{}")))
-    #expect(isMalformed(Self.sectionsOutput(reminders: 201, inner: Self.sectionsInner, closing: true, body: "{}")))
+    #expect(
+      !isMalformed(
+        Self.sectionsOutput(
+          reminders: 200,
+          inner: Self.sectionsInner,
+          closing: true,
+          body: "{}"
+        )
+      ))
+    #expect(
+      isMalformed(
+        Self.sectionsOutput(
+          reminders: 201,
+          inner: Self.sectionsInner,
+          closing: true,
+          body: "{}"
+        )
+      ))
     let capped: SectionsWorkerTransport.MarkerSplit = SectionsWorkerTransport.splitMarkers(
       Self.sectionsOutput(reminders: 230, inner: Self.sectionsInner, closing: true, body: "{}"),
       action: "sections"
@@ -298,7 +331,12 @@ extension SectionsWorkerTransportTests {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       artifacts.paths.append(directory)
       let markerFile: URL = directory.appendingPathComponent("markers.txt")
-      let output200: Data = Self.sectionsOutput(reminders: 200, inner: Self.sectionsInner, closing: true, body: "")
+      let output200: Data = Self.sectionsOutput(
+        reminders: 200,
+        inner: Self.sectionsInner,
+        closing: true,
+        body: ""
+      )
       try output200.write(to: markerFile)
       let child: URL = try makeChild(
         """
