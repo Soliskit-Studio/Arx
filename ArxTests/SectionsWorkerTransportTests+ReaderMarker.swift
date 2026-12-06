@@ -21,7 +21,9 @@ extension SectionsWorkerTransportTests {
   internal func sectionsInnerMarkersAreAcceptedForOneTwoAndTwoHundredReminders() {
     for count in [0, 1, 2, 3, 200] {
       let split: SectionsWorkerTransport.MarkerSplit = SectionsWorkerTransport.splitMarkers(
-        Self.sectionsOutput(reminders: count),
+        Self.sectionsOutput(
+          reminders: count, inner: Self.sectionsInner, closing: true, body: "{}"
+        ),
         action: "sections"
       )
       #expect(!split.malformed)
@@ -35,16 +37,22 @@ extension SectionsWorkerTransportTests {
     // Two hundred and one reminders exceed the worker's own bound.
     #expect(
       SectionsWorkerTransport.splitMarkers(
-        Self.sectionsOutput(reminders: 201), action: "sections"
+        Self.sectionsOutput(
+          reminders: 201, inner: Self.sectionsInner, closing: true, body: "{}"
+        ), action: "sections"
       ).malformed)
     // A reversed stream is the minimum-cycle reading (four cycles), not malformed.
     let reversed: [String] = Array(Self.sectionsInner.reversed())
     #expect(
       !SectionsWorkerTransport.splitMarkers(
-        Self.sectionsOutput(reminders: 1, inner: reversed), action: "sections"
+        Self.sectionsOutput(
+          reminders: 1, inner: reversed, closing: true, body: "{}"
+        ), action: "sections"
       ).malformed)
     // After the window has closed.
-    var late: Data = Self.sectionsOutput(reminders: 0, body: "")
+    var late: Data = Self.sectionsOutput(
+      reminders: 0, inner: Self.sectionsInner, closing: true, body: ""
+    )
     late.append(Data((Self.sectionsInner.joined() + "{}").utf8))
     #expect(SectionsWorkerTransport.splitMarkers(late, action: "sections").malformed)
   }
@@ -78,7 +86,8 @@ extension SectionsWorkerTransportTests {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     artifacts.paths.append(directory)
     let markerFile: URL = directory.appendingPathComponent("markers.txt")
-    try Self.sectionsOutput(reminders: 3, body: "").write(to: markerFile)
+    try Self.sectionsOutput(reminders: 3, inner: Self.sectionsInner, closing: true, body: "")
+        .write(to: markerFile)
     let child: URL = try makeChild(
       """
       cat > /dev/null
@@ -102,7 +111,8 @@ extension SectionsWorkerTransportTests {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     artifacts.paths.append(directory)
     let markerFile: URL = directory.appendingPathComponent("markers.txt")
-    try Self.sectionsOutput(reminders: 0, body: "").write(to: markerFile)
+    try Self.sectionsOutput(reminders: 0, inner: Self.sectionsInner, closing: true, body: "")
+        .write(to: markerFile)
     let child: URL = try makeChild(
       """
       cat > /dev/null
@@ -129,14 +139,31 @@ extension SectionsWorkerTransportTests {
     ]
     for lines in cases {
       let split: SectionsWorkerTransport.MarkerSplit = SectionsWorkerTransport.splitMarkers(
-        Self.sectionsLines(inner: lines),
+        Self.sectionsLines(
+          inner: lines,
+          readBefore: true,
+          readAfter: true,
+          encode: true,
+          afterEncode: [],
+          body: "{}"
+        ),
         action: "sections"
       )
       #expect(!split.malformed)
       #expect(!split.overflow)
     }
     // A row with no reader markers at all (identity unverified) is just absent.
-    #expect(!isMalformed(Self.sectionsLines(inner: full + full)))
+    #expect(
+      !isMalformed(
+        Self.sectionsLines(
+          inner: full + full,
+          readBefore: true,
+          readAfter: true,
+          encode: true,
+          afterEncode: [],
+          body: "{}"
+        )
+      ))
   }
 
   @Test
@@ -144,12 +171,62 @@ extension SectionsWorkerTransportTests {
     // A stream cannot tell a duplicate or backward line from the next reminder's
     // cycle with lost lines, so each is the minimum cycle reading, bounded at 200.
     let bind: [String] = Self.sectionsInner
-    #expect(!isMalformed(Self.sectionsLines(inner: [bind[0], bind[1], bind[1]])))
-    #expect(!isMalformed(Self.sectionsLines(inner: [bind[2], bind[1]])))
-    #expect(!isMalformed(Self.sectionsLines(inner: [bind[0], bind[2], bind[1]])))
+    #expect(
+      !isMalformed(
+        Self.sectionsLines(
+          inner: [bind[0], bind[1], bind[1]],
+          readBefore: true,
+          readAfter: true,
+          encode: true,
+          afterEncode: [],
+          body: "{}"
+        )
+      ))
+    #expect(
+      !isMalformed(
+        Self.sectionsLines(
+          inner: [bind[2], bind[1]],
+          readBefore: true,
+          readAfter: true,
+          encode: true,
+          afterEncode: [],
+          body: "{}"
+        )
+      ))
+    #expect(
+      !isMalformed(
+        Self.sectionsLines(
+          inner: [bind[0], bind[2], bind[1]],
+          readBefore: true,
+          readAfter: true,
+          encode: true,
+          afterEncode: [],
+          body: "{}"
+        )
+      ))
     let duplicates: (Int) -> [String] = { (count: Int) in Array(repeating: bind[1], count: count) }
-    #expect(!isMalformed(Self.sectionsLines(inner: duplicates(200))))
-    #expect(isMalformed(Self.sectionsLines(inner: duplicates(201))))
+    #expect(
+      !isMalformed(
+        Self.sectionsLines(
+          inner: duplicates(200),
+          readBefore: true,
+          readAfter: true,
+          encode: true,
+          afterEncode: [],
+          body: "{}"
+        )
+      ))
+    #expect(
+      isMalformed(
+        Self.sectionsLines(
+          inner: duplicates(201),
+          readBefore: true,
+          readAfter: true,
+          encode: true,
+          afterEncode: [],
+          body: "{}"
+        )
+      ))
   }
 
   @Test
@@ -159,7 +236,9 @@ extension SectionsWorkerTransportTests {
       isMalformed(
         Self.sectionsLines(
           inner: Self.sectionsInner,
+          readBefore: true,
           readAfter: false,
+          encode: true,
           afterEncode: [Self.sectionsInner[0]],
           body: ""
         )
@@ -167,16 +246,40 @@ extension SectionsWorkerTransportTests {
     // And with read.after present.
     #expect(
       isMalformed(
-        Self.sectionsLines(inner: [], afterEncode: [Self.sectionsInner[0]], body: "")
+        Self.sectionsLines(
+          inner: [],
+          readBefore: true,
+          readAfter: true,
+          encode: true,
+          afterEncode: [Self.sectionsInner[0]],
+          body: ""
+        )
       ))
   }
 
   @Test
   internal func lostOuterMarkersStillAcceptReaderMarkersBeforeLaterOuterProgress() {
-    #expect(!isMalformed(Self.sectionsLines(inner: Self.sectionsInner, readBefore: false)))
     #expect(
       !isMalformed(
-        Self.sectionsLines(inner: Self.sectionsInner, readAfter: false, encode: false)
+        Self.sectionsLines(
+          inner: Self.sectionsInner,
+          readBefore: false,
+          readAfter: true,
+          encode: true,
+          afterEncode: [],
+          body: "{}"
+        )
+      ))
+    #expect(
+      !isMalformed(
+        Self.sectionsLines(
+          inner: Self.sectionsInner,
+          readBefore: true,
+          readAfter: false,
+          encode: false,
+          afterEncode: [],
+          body: "{}"
+        )
       ))
     #expect(
       !isMalformed(
@@ -184,7 +287,9 @@ extension SectionsWorkerTransportTests {
           inner: Self.sectionsInner,
           readBefore: false,
           readAfter: false,
-          encode: false
+          encode: false,
+          afterEncode: [],
+          body: "{}"
         )
       ))
     // Reader lines with no outer marker before them (all lost) are not rejected by position.
@@ -221,10 +326,22 @@ extension SectionsWorkerTransportTests {
 
   @Test
   internal func exactTwoHundredAreAcceptedAndMarkerCapOverflowsFirst() {
-    #expect(!isMalformed(Self.sectionsOutput(reminders: 200)))
-    #expect(isMalformed(Self.sectionsOutput(reminders: 201)))
+    #expect(
+      !isMalformed(
+        Self.sectionsOutput(
+          reminders: 200, inner: Self.sectionsInner, closing: true, body: "{}"
+        )
+      ))
+    #expect(
+      isMalformed(
+        Self.sectionsOutput(
+          reminders: 201, inner: Self.sectionsInner, closing: true, body: "{}"
+        )
+      ))
     let capped: SectionsWorkerTransport.MarkerSplit = SectionsWorkerTransport.splitMarkers(
-      Self.sectionsOutput(reminders: 230),
+      Self.sectionsOutput(
+        reminders: 230, inner: Self.sectionsInner, closing: true, body: "{}"
+      ),
       action: "sections"
     )
     #expect(capped.overflow)
@@ -240,7 +357,9 @@ extension SectionsWorkerTransportTests {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       artifacts.paths.append(directory)
       let markerFile: URL = directory.appendingPathComponent("markers.txt")
-      try Self.sectionsOutput(reminders: 200, body: "").write(to: markerFile)
+      try Self.sectionsOutput(
+        reminders: 200, inner: Self.sectionsInner, closing: true, body: ""
+      ).write(to: markerFile)
       let child: URL = try makeChild(
         """
         cat > /dev/null

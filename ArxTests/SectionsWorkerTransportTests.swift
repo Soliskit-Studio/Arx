@@ -152,9 +152,9 @@ internal struct SectionsWorkerTransportTests {
 
   internal static func sectionsOutput(
     reminders: Int,
-    inner: [String] = Self.sectionsInner,
-    closing: Bool = true,
-    body: String = "{}"
+    inner: [String],
+    closing: Bool,
+    body: String
   ) -> Data {
     var text: String = sectionsOuterPrefix.joined()
     for _ in 0..<reminders { text += inner.joined() }
@@ -168,11 +168,11 @@ internal struct SectionsWorkerTransportTests {
   // so a case can drop one (a lost marker) without touching the others.
   internal static func sectionsLines(
     inner: [String],
-    readBefore: Bool = true,
-    readAfter: Bool = true,
-    encode: Bool = true,
-    afterEncode: [String] = [],
-    body: String = "{}"
+    readBefore: Bool,
+    readAfter: Bool,
+    encode: Bool,
+    afterEncode: [String],
+    body: String
   ) -> Data {
     var text: String = Self.sectionsOuterPrefix.dropLast().joined()
     if readBefore { text += "stage=sections.read.before\n" }
