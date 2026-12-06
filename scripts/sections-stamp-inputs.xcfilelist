@@ -86,6 +86,10 @@ $(SRCROOT)/ArxTests/QueueGate.swift
 $(SRCROOT)/ArxTests/QueueProbe.swift
 $(SRCROOT)/ArxTests/SectionsReadQueueTests.swift
 $(SRCROOT)/ArxTests/SectionsReaderTests.swift
+$(SRCROOT)/ArxTests/SectionsWorkerTransportBindingTests.swift
+$(SRCROOT)/ArxTests/SectionsWorkerTransportExchangeTests.swift
+$(SRCROOT)/ArxTests/SectionsWorkerTransportMarkerTests.swift
+$(SRCROOT)/ArxTests/SectionsWorkerTransportReaderMarkerTests.swift
 $(SRCROOT)/ArxTests/SectionsWorkerTransportTests.swift
 $(SRCROOT)/ArxUITests/ArxUITests.swift
 $(SRCROOT)/ArxUITests/FixtureUITests.swift
@@ -110,6 +114,11 @@ $(SRCROOT)/BridgeCore/SharedReminder.swift
 $(SRCROOT)/BridgeCore/SharingController.swift
 $(SRCROOT)/BridgeCore/SharingControllerMutations.swift
 $(SRCROOT)/BridgeCore/SharingControllerReads.swift
+$(SRCROOT)/BridgeCore/Web/app-api.js
+$(SRCROOT)/BridgeCore/Web/app-controls.js
+$(SRCROOT)/BridgeCore/Web/app-editor.js
+$(SRCROOT)/BridgeCore/Web/app-sections.js
+$(SRCROOT)/BridgeCore/Web/app-state.js
 $(SRCROOT)/BridgeCore/Web/app.js
 $(SRCROOT)/BridgeCore/Web/apple-touch-icon.png
 $(SRCROOT)/BridgeCore/Web/favicon-32.png
