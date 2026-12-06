@@ -2,13 +2,6 @@
 #import "ExactReader.h"
 #import "Diagnostic.h"
 #if !defined(ARX_SECTION_READER_FIXTURES)
-#import "ArxSectionsBuildStamp.h"
-#else
-#define ARX_SECTIONS_SOURCE_REVISION @"fixture"
-#define ARX_SECTIONS_SOURCE_MANIFEST @"fixture"
-#define ARX_SECTIONS_REQUIRES_ATTRIBUTION 0
-#endif
-#if !defined(ARX_SECTION_READER_FIXTURES)
 #import <EventKit/EventKit.h>
 #endif
 #include <signal.h>
@@ -76,8 +69,6 @@ static int output(NSDictionary *result, int status) {
     if (requestNonce) {
         NSMutableDictionary *bound = [result mutableCopy];
         bound[@"requestNonce"] = requestNonce;
-        bound[@"sourceRevision"] = ARX_SECTIONS_SOURCE_REVISION;
-        bound[@"sourceManifest"] = ARX_SECTIONS_SOURCE_MANIFEST;
         result = bound;
     }
     marker(@"reply.encode", NO);
@@ -97,18 +88,14 @@ static int output(NSDictionary *result, int status) {
         // stream never carries a duplicate.
         if (equal(result[@"state"], @"sections")) {
             NSData *fallback = [NSJSONSerialization dataWithJSONObject:
-                (requestNonce ? @{ @"state": @"unknown", @"reason": @"sections_too_large", @"requestNonce": requestNonce,
-                    @"sourceRevision": ARX_SECTIONS_SOURCE_REVISION,
-                    @"sourceManifest": ARX_SECTIONS_SOURCE_MANIFEST }
+                (requestNonce ? @{ @"state": @"unknown", @"reason": @"sections_too_large", @"requestNonce": requestNonce }
                     : @{ @"state": @"unknown", @"reason": @"sections_too_large" })
                 options:NSJSONWritingSortedKeys error:NULL];
             return fallback ? writeData(fallback, 77) : 70;
         }
         if (equal(result[@"state"], @"labels")) {
             NSData *fallback = [NSJSONSerialization dataWithJSONObject:
-                (requestNonce ? @{ @"state": @"unknown", @"reason": @"labels_too_large", @"requestNonce": requestNonce,
-                    @"sourceRevision": ARX_SECTIONS_SOURCE_REVISION,
-                    @"sourceManifest": ARX_SECTIONS_SOURCE_MANIFEST }
+                (requestNonce ? @{ @"state": @"unknown", @"reason": @"labels_too_large", @"requestNonce": requestNonce }
                     : @{ @"state": @"unknown", @"reason": @"labels_too_large" })
                 options:NSJSONWritingSortedKeys error:NULL];
             return fallback ? writeData(fallback, 77) : 70;
@@ -140,9 +127,6 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
 }
 #endif
 @implementation ARXSectionWorker
-+ (NSString *)sourceRevision { return ARX_SECTIONS_SOURCE_REVISION; }
-+ (NSString *)sourceManifest { return ARX_SECTIONS_SOURCE_MANIFEST; }
-+ (BOOL)requiresAttribution { return ARX_SECTIONS_REQUIRES_ATTRIBUTION != 0; }
 + (int)run {
     signal(SIGALRM, deadline);
     alarm(10);

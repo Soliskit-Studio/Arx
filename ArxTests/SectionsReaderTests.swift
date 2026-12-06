@@ -70,7 +70,7 @@ internal struct SectionsReaderTests {
   }
 
   private func reply(
-    _ rows: [SectionsEntry], bound: Bool = true, build: Bool = true
+    _ rows: [SectionsEntry], bound: Bool = true
   ) -> SectionsReply {
     var value: SectionsReply = SectionsReply(
       state: "sections",
@@ -78,7 +78,6 @@ internal struct SectionsReaderTests {
       results: rows
     )
     value.requestBound = bound
-    value.buildBound = build
     return value
   }
 
@@ -132,32 +131,6 @@ internal struct SectionsReaderTests {
     )
     #expect(failed.count == 2)
     #expect(failed.values.allSatisfy { $0.name == nil && $0.unknownReason != nil })
-  }
-
-  @Test
-  internal func missingBuildBindingIsAllUnknown() {
-    for build in [false] {
-      let out: [String: SectionLabel] = SectionsReader.labels(
-        from: reply([row("a", "Alpha")], build: build),
-        ids: ["a"]
-      )
-      #expect(out["a"]?.name == nil)
-      #expect(out["a"]?.unknownReason != nil)
-    }
-  }
-
-  @Test
-  internal func unattributedBuildsNeverReadSections() async {
-    guard !SectionsReader.buildAttributed else {
-      return
-    }
-    let out: [String: SectionLabel] = await SectionsReader.read(
-      sourceID: "s",
-      listID: "l",
-      ids: ["a", "b"]
-    )
-    #expect(out.count == 2)
-    #expect(out.values.allSatisfy { $0.name == nil && $0.unknownReason != nil })
   }
 
   @Test

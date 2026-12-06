@@ -24,10 +24,6 @@ nonisolated internal struct SectionsReply: Codable, Sendable {
   internal var stage: String?
   internal var requestNonce: String?
   internal var requestBound: Bool = false
-  internal var sourceRevision: String?
-  internal var sourceManifest: String?
-  internal var buildBound: Bool = false
-  internal var helperFileSHA256: String?
 
   internal init(state: String, reason: String) {
     self.state = state
@@ -77,9 +73,5 @@ nonisolated internal struct SectionsReply: Codable, Sendable {
     requestNonce = try container.decodeIfPresent(String.self, forKey: .requestNonce)
     requestBound =
       try container.decodeIfPresent(Bool.self, forKey: .requestBound) ?? false
-    sourceRevision = try container.decodeIfPresent(String.self, forKey: .sourceRevision)
-    sourceManifest = try container.decodeIfPresent(String.self, forKey: .sourceManifest)
-    buildBound = try container.decodeIfPresent(Bool.self, forKey: .buildBound) ?? false
-    helperFileSHA256 = try container.decodeIfPresent(String.self, forKey: .helperFileSHA256)
   }
 }

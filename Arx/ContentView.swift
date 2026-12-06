@@ -72,10 +72,7 @@ internal struct ContentView: View {
       VStack(alignment: .leading, spacing: detailSpacing) {
         Text("Arx bridge").font(.largeTitle)
         Text(model.message).accessibilityIdentifier("bridge-status")
-        Text(
-          model.fixture || SectionsReader.buildAttributed
-            ? SectionsReader.statusAttributed : SectionsReader.statusUnattributed
-        )
+        Text(SectionsReader.status)
         .font(.caption)
         .foregroundStyle(.secondary)
         .accessibilityIdentifier("sections-status")

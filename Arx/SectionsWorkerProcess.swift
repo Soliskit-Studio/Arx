@@ -235,23 +235,12 @@ nonisolated private func decodeOutcome(
   result.stage = nil
   result.transport = nil
   result.requestBound = false
-  result.buildBound = false
-  result.helperFileSHA256 = nil
   if let nonce = bindings.nonce {
     guard result.requestNonce == nonce else {
       return SectionsReply(state: "unknown", reason: "request_binding_unverified")
     }
     result.requestBound = true
   }
-  if let revision = bindings.revision, let manifest = bindings.manifest {
-    guard result.sourceRevision == revision, result.sourceManifest == manifest
-    else {
-      return SectionsReply(state: "unknown", reason: "build_binding_unverified")
-    }
-    result.buildBound = true
-  }
-  result.sourceRevision = nil
-  result.sourceManifest = nil
   // Never display or trust a worker-supplied binding verdict.
   result.requestNonce = nil
   return result

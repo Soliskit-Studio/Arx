@@ -8,9 +8,8 @@
 import Darwin
 import Foundation
 
-// Preserve the ordinary one-read route without imposing source-stamp or
-// helper-file admission. It reports no established build attribution.
-nonisolated internal func sectionsOrdinaryReply(
+// One read through the helper, bound to this request by a fresh nonce.
+nonisolated internal func sectionsReply(
   executable: URL,
   action: String,
   fields: [String: String],
@@ -19,7 +18,7 @@ nonisolated internal func sectionsOrdinaryReply(
   let nonce: String = UUID().uuidString
   let deadline: UInt64 =
     DispatchTime.now().uptimeNanoseconds + budgetSeconds * workerNanosecondsPerSecond
-  var ordinary: SectionsReply = SectionsWorkerTransport.call(
+  var reply: SectionsReply = SectionsWorkerTransport.call(
     executable: executable,
     arguments: [],
     action: action,
@@ -29,63 +28,8 @@ nonisolated internal func sectionsOrdinaryReply(
       deadline: deadline
     )
   )
-  ordinary.requestNonce = nonce
-  return ordinary
-}
-
-// The source-stamped route: call with the expected stamps and trust the
-// reply only if the helper file did not change around the exchange.
-nonisolated internal func sectionsVerifiedReply(
-  executable: URL,
-  action: String,
-  fields: [String: String],
-  stamps: (revision: String, manifest: String),
-  budgetSeconds: UInt64
-) -> SectionsReply {
-  let nonce: String = UUID().uuidString
-  let deadline: UInt64 =
-    DispatchTime.now().uptimeNanoseconds + budgetSeconds * workerNanosecondsPerSecond
-  var result: SectionsReply = SectionsReply(
-    state: "unknown",
-    reason: "helper_identity_unverified"
-  )
-  do {
-    let beforeHash: String = try SectionsBuildAttribution.helperDigest(
-      executable,
-      deadline: deadline
-    )
-    result = SectionsWorkerTransport.call(
-      executable: executable,
-      arguments: [],
-      action: action,
-      fields: fields,
-      expectations: SectionsWorkerTransport.ExchangeExpectations(
-        expectedNonce: nonce,
-        expectedRevision: stamps.revision,
-        expectedManifest: stamps.manifest,
-        deadline: deadline
-      )
-    )
-    let afterHash: String = try SectionsBuildAttribution.helperDigest(
-      executable,
-      deadline: deadline
-    )
-    guard beforeHash == afterHash else {
-      throw SectionsBuildAttribution.AttributionFailure.unverified
-    }
-    result.helperFileSHA256 = beforeHash
-  } catch {
-    result = SectionsReply(
-      state: "unknown",
-      reason: "helper_identity_unverified",
-      stage: result.stage
-    )
-  }
-  // These values originate in the parent, never from decoded worker text.
-  result.requestNonce = nonce
-  result.sourceRevision = stamps.revision
-  result.sourceManifest = stamps.manifest
-  return result
+  reply.requestNonce = nonce
+  return reply
 }
 
 nonisolated internal func markerSequenceMalformed(

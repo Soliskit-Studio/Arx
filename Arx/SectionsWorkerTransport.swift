@@ -22,8 +22,6 @@ nonisolated private let stagePrefixLength: Int = 6  // "stage=".
 nonisolated private let beforeSuffix: Int = 7  // ".before".
 nonisolated private let afterSuffix: Int = 6  // ".after".
 nonisolated internal let workerNanosecondsPerSecond: UInt64 = 1_000_000_000
-nonisolated private let gitRevisionHexLength: Int = 40
-nonisolated private let manifestHexLength: Int = 64
 nonisolated internal let maxInputBytes: Int = 4_096
 // 10 seconds.
 nonisolated internal let defaultDeadlineNanoseconds: UInt64 = 10_000_000_000
@@ -44,16 +42,8 @@ internal enum SectionsWorkerTransport {
     internal let output: Pipe
   }
 
-  internal struct BuildStamps {
-    internal var enabled: Bool
-    internal var revision: String
-    internal var manifest: String
-  }
-
   internal struct ExchangeExpectations {
     internal var expectedNonce: String?
-    internal var expectedRevision: String?
-    internal var expectedManifest: String?
     internal var deadline: UInt64?
   }
 
@@ -76,8 +66,6 @@ internal enum SectionsWorkerTransport {
 
   nonisolated internal struct ExpectedBindings {
     internal let nonce: String?
-    internal let revision: String?
-    internal let manifest: String?
   }
 
   nonisolated internal struct DrainOutcome: Sendable {
@@ -230,48 +218,26 @@ internal enum SectionsWorkerTransport {
     guard let executable = Bundle.main.url(forAuxiliaryExecutable: "ArxSectionsWorker") else {
       return SectionsReply(state: "unknown", reason: "spawn_unavailable")
     }
-    return callWithBuildContext(
+    return callHelper(
       executable: executable,
       action: action,
       fields: fields,
-      stamps: BuildStamps(
-        enabled: ARXSectionWorker.requiresAttribution(),
-        revision: ARXSectionWorker.sourceRevision(),
-        manifest: ARXSectionWorker.sourceManifest()
-      ),
       budgetSeconds: budgetSeconds
     )
   }
 
   // Exact production orchestration, separately callable with disposable child
   // fixtures. No fixture uses the real app helper or a provider.
-  nonisolated internal static func callWithBuildContext(
+  nonisolated internal static func callHelper(
     executable: URL,
     action: String,
     fields: [String: String],
-    stamps: BuildStamps,
     budgetSeconds: UInt64
   ) -> SectionsReply {
-    // All admission hashing and the child exchange share one budget. Batch
-    // callers pass a budget above the worker's 30-second self-terminating
-    // alarm; every other caller keeps the original 10 seconds.
-    let stampsAdmitted: Bool =
-      stamps.enabled
-      && SectionsBuildAttribution.lowercaseHex(stamps.revision, count: gitRevisionHexLength)
-      && SectionsBuildAttribution.lowercaseHex(stamps.manifest, count: manifestHexLength)
-    if !stampsAdmitted {
-      return sectionsOrdinaryReply(
-        executable: executable,
-        action: action,
-        fields: fields,
-        budgetSeconds: budgetSeconds
-      )
-    }
-    return sectionsVerifiedReply(
+    sectionsReply(
       executable: executable,
       action: action,
       fields: fields,
-      stamps: (revision: stamps.revision, manifest: stamps.manifest),
       budgetSeconds: budgetSeconds
     )
   }
@@ -342,11 +308,7 @@ internal enum SectionsWorkerTransport {
       process: process,
       writeComplete: writeComplete,
       output: ExchangeOutcome(drained: drained, split: split, caps: caps),
-      bindings: ExpectedBindings(
-        nonce: expectations.expectedNonce,
-        revision: expectations.expectedRevision,
-        manifest: expectations.expectedManifest
-      )
+      bindings: ExpectedBindings(nonce: expectations.expectedNonce)
     )
   }
 }
