@@ -21,6 +21,46 @@ interface SectionGroup<Row extends RowId = RowId> {
   label: SectionLabel | null;
   rows: Row[];
 }
+
+type DateFields = DateParts & {
+  hour?: number;
+  minute?: number;
+  timeZone?: string;
+};
+interface Fields {
+  title: string;
+  notes?: string;
+  url?: string;
+  location?: string;
+  priority: number;
+  completed: boolean;
+  due?: DateFields;
+  start?: DateFields;
+  alarms: unknown[];
+  repeats: unknown[];
+}
+interface Item {
+  id: string;
+  fields: Fields;
+  unsupportedAlarms?: boolean;
+}
+interface ListInfo {
+  id: string;
+  title: string;
+  writable: boolean;
+}
+interface Rights {
+  read: boolean;
+  manage: boolean;
+  delete: boolean;
+  lists: string[];
+}
+interface ReturnFocus {
+  itemId?: string;
+  action?: string;
+}
+type TextField = "title" | "notes" | "url" | "location";
+
 declare const ArxLogic: {
   formatDate: (d: DateParts) => string;
   formatTime: (d: Partial<TimeParts>) => string;

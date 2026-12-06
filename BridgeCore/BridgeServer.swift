@@ -15,6 +15,11 @@ private let maxMutationBodyBytes: Int = 1_048_576  // 1 MiB.
 
 private let webContentTypes: [String: String] = [
   "/": "text/html; charset=utf-8",
+  "/app-api.js": "text/javascript; charset=utf-8",
+  "/app-controls.js": "text/javascript; charset=utf-8",
+  "/app-editor.js": "text/javascript; charset=utf-8",
+  "/app-sections.js": "text/javascript; charset=utf-8",
+  "/app-state.js": "text/javascript; charset=utf-8",
   "/app.js": "text/javascript; charset=utf-8",
   "/apple-touch-icon.png": "image/png",
   "/favicon-32.png": "image/png",

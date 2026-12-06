@@ -1,0 +1,86 @@
+"use strict";
+import {
+  asFailure,
+  busy,
+  editing,
+  formatDate,
+  formatTime,
+  inputEl,
+  nextPage,
+  previousPage,
+  setBusy,
+  typedEl,
+} from "./app-state.js";
+import { setStatus } from "./app-api.js";
+export function pageControls() {
+  typedEl("next", HTMLButtonElement).disabled = busy || !nextPage;
+  typedEl("previous", HTMLButtonElement).disabled = busy || !previousPage;
+}
+/** @param {boolean} value */
+function controlsBusy(value) {
+  for (const button of document.querySelectorAll("button")) {
+    button.disabled = value;
+  }
+  pageControls();
+}
+/** @param {() => unknown} action */
+export async function run(action) {
+  if (busy) {
+    setStatus(
+      "Still working on the previous request. Nothing new was sent. Try again in a moment.",
+    );
+    return;
+  }
+  setBusy(true);
+  controlsBusy(true);
+  try {
+    await action();
+  } catch (error) {
+    const failure = asFailure(error);
+    if (!failure.reported) {
+      setStatus(failure.message);
+    }
+  } finally {
+    setBusy(false);
+    controlsBusy(false);
+  }
+}
+/**
+ * @param {"start" | "due"} name
+ * @param {DateFields | undefined} original
+ * @returns {DateFields | undefined}
+ */
+export function dateValue(name, original) {
+  const date = inputEl(`${name}-date`).value,
+    time = inputEl(`${name}-time`).value;
+  if (!date) {
+    if (time) {
+      throw Error("A time needs its date.");
+    }
+    return undefined;
+  }
+  // Preserve a field's own timezone if its controls are unchanged.
+  if (
+    original &&
+    date === formatDate(original) &&
+    time === formatTime(original) &&
+    inputEl("timezone").value ===
+      (editing?.fields.due?.timeZone ||
+        editing?.fields.start?.timeZone ||
+        Intl.DateTimeFormat().resolvedOptions().timeZone)
+  ) {
+    return original;
+  }
+  const [year = NaN, month = NaN, day = NaN] = date.split("-").map(Number);
+  /** @type {DateFields} */
+  const value = { year, month, day };
+  if (time) {
+    const [hour = NaN, minute = NaN] = time.split(":").map(Number);
+    Object.assign(value, {
+      hour,
+      minute,
+      timeZone: inputEl("timezone").value,
+    });
+  }
+  return value;
+}
