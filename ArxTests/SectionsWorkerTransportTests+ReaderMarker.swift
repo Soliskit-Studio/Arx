@@ -87,7 +87,7 @@ extension SectionsWorkerTransportTests {
     artifacts.paths.append(directory)
     let markerFile: URL = directory.appendingPathComponent("markers.txt")
     try Self.sectionsOutput(reminders: 3, inner: Self.sectionsInner, closing: true, body: "")
-        .write(to: markerFile)
+      .write(to: markerFile)
     let child: URL = try makeChild(
       """
       cat > /dev/null
@@ -112,7 +112,7 @@ extension SectionsWorkerTransportTests {
     artifacts.paths.append(directory)
     let markerFile: URL = directory.appendingPathComponent("markers.txt")
     try Self.sectionsOutput(reminders: 0, inner: Self.sectionsInner, closing: true, body: "")
-        .write(to: markerFile)
+      .write(to: markerFile)
     let child: URL = try makeChild(
       """
       cat > /dev/null
