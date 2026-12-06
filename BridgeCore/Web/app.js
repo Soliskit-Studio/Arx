@@ -242,6 +242,7 @@ Object.defineProperties(window, {
   listID: { get: () => listID },
   lists: { get: () => lists },
   load: { value: load },
+  nextPage: { get: () => nextPage },
   openEditor: { value: openEditor },
   rights: { get: () => rights },
   rows: { get: () => rows },
