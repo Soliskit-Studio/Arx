@@ -126,6 +126,24 @@ internal struct SectionsWorkerTransportTests {
     }
   }
 
+  // Marker knobs for sectionsLines. standardLines covers the full-marker
+  // case; window cases set only the knobs they lose.
+  internal struct SectionsLinesOptions {
+    internal var readBefore: Bool
+    internal var readAfter: Bool
+    internal var encode: Bool
+    internal var afterEncode: [String]
+    internal var body: String
+  }
+
+  internal static let standardLines: SectionsLinesOptions = SectionsLinesOptions(
+    readBefore: true,
+    readAfter: true,
+    encode: true,
+    afterEncode: [],
+    body: "{}"
+  )
+
   internal static let readFields: [String: String] = [
     "sourceID": "fixture-source",
     "listID": "fixture-list",
@@ -163,24 +181,6 @@ internal struct SectionsWorkerTransportTests {
     }
     return Data((text + body).utf8)
   }
-
-  // Marker knobs for sectionsLines. standardLines covers the full-marker
-  // case; window cases set only the knobs they lose.
-  internal struct SectionsLinesOptions {
-    internal var readBefore: Bool
-    internal var readAfter: Bool
-    internal var encode: Bool
-    internal var afterEncode: [String]
-    internal var body: String
-  }
-
-  internal static let standardLines: SectionsLinesOptions = SectionsLinesOptions(
-    readBefore: true,
-    readAfter: true,
-    encode: true,
-    afterEncode: [],
-    body: "{}"
-  )
 
   // Flexible marker builder for window cases. `outer` marker groups are named
   // so a case can drop one (a lost marker) without touching the others.
