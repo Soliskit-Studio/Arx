@@ -21,7 +21,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select Xcode 27.2
         run: |
           if [ ! -d /Applications/Xcode_27.2.app ]; then
@@ -104,7 +104,7 @@ jobs:
               f.write('\n== generated workspace lockfile ==\n' + '\n'.join(lines) + '\n')
           print('\n'.join(lines))
           PYCAPTURE
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: arx-workspace-lockfile-capture
@@ -120,7 +120,7 @@ jobs:
     outputs:
       safari: ${{ steps.filter.outputs.safari }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - id: filter
@@ -140,7 +140,7 @@ jobs:
   build:
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Fail on CRLF line endings
         run: |
           if git grep -Il "$(printf '\r')"; then
@@ -231,7 +231,7 @@ jobs:
                   assert settings.get('MACOSX_DEPLOYMENT_TARGET') == '27.0', f'{target}/{config}: project minimum changed'
                   print(target, config, 'SUPPORTED_PLATFORMS=' + settings['SUPPORTED_PLATFORMS'], 'SDKROOT=' + settings.get('SDKROOT', ''))
           PYTHON
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
       - name: Check all authored non-Swift files
@@ -261,7 +261,7 @@ jobs:
       - name: Build for macOS
         run: xcodebuild build -project Arx.xcodeproj -scheme Arx -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO -derivedDataPath .build
       - name: Share the built app with the screenshot leg
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: arx-app
           retention-days: 1
@@ -309,7 +309,7 @@ jobs:
           echo 'Applicability: the signed app spawns the signed helper in synthetic fixture mode.'
           echo 'A first pass is feasibility evidence for the composition, not decisive proof.'
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: arx-mac-only-settings
@@ -319,7 +319,7 @@ jobs:
     needs: build
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select Xcode 27.2
         run: |
           if [ ! -d /Applications/Xcode_27.2.app ]; then
@@ -342,7 +342,7 @@ jobs:
           test "$status" -eq 1
           grep -Fq 'Display setup is restricted to CI.' "$RUNNER_TEMP/fixture-display-probe.log"
       - name: Download the built app
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: arx-app
           path: .build/Build/Products/Debug/Arx.app
@@ -351,7 +351,7 @@ jobs:
       - name: Launch and capture fixture control panel
         run: bash scripts/capture-mac.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: arx-mac
@@ -363,7 +363,7 @@ jobs:
   browser-proof:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned Swift toolchain
         run: |
           set -euo pipefail
@@ -371,7 +371,7 @@ jobs:
           echo "e9ec2ff05ac0fc89bf2e7cecdee5da4d398898a768d7ee2b86a59d2a7f01c44b  $RUNNER_TEMP/swift.tar.gz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/swift.tar.gz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/swift-6.4.1-RELEASE-ubuntu22.04/usr/bin" >> "$GITHUB_PATH"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
       - name: Build fixture server and run Linux package tests
@@ -387,7 +387,7 @@ jobs:
           node --test scripts/browser-startup.test.mjs
           node --test scripts/web-logic.test.mjs
           node scripts/browser-proof.mjs .build/debug/BridgeFixtureServer browser-evidence
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: arx-browser-fixtures
@@ -398,13 +398,13 @@ jobs:
     if: needs.changes.outputs.safari == 'true'
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select Xcode 27.2
         run: |
           if [ -d /Applications/Xcode_27.2.app ]; then
             sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
           fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
       - name: Enable Safari WebDriver and map the fixture host
@@ -418,7 +418,7 @@ jobs:
         run: |
           bash scripts/check-listener-exclusivity.sh .build/debug/BridgeFixtureServer
           node scripts/browser-proof-safari.mjs .build/debug/BridgeFixtureServer safari-evidence
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: arx-safari-fixtures
@@ -428,7 +428,7 @@ jobs:
   ui-tests:
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select Xcode 27.2
         run: |
           if [ ! -d /Applications/Xcode_27.2.app ]; then
