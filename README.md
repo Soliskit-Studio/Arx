@@ -27,7 +27,7 @@ The app requests Reminders only. It does not manage lists, install a service or 
 ## Prerequisites
 
 - A Mac running macOS 27.2 or later.
-- Xcode with Swift 6.2 or later.
+- Xcode 27.2 with Swift 6.2 or later (CI selects Xcode 27.2).
 - Node 26.13.0 for development checks and browser tests. The Mac app does not need Node to run.
 - Homebrew (installation instructions at https://brew.sh), to install the `cloudflared` connector (remote access only).
 - A Cloudflare account and a domain on Cloudflare (remote access only).
@@ -87,7 +87,7 @@ The Mac must stay awake and online with Arx and the foreground connector running
 
 ## Development checks
 
-Use the project's Xcode toolchain with Swift 6.2 or later. The app's deployment minimum is macOS 27.0, which the CI runners match. The package's lower macOS library floor does not lower the app requirement.
+Use Xcode 27.2, the version CI selects, with Swift 6.2 or later. The app's deployment minimum is macOS 27.0, which the CI runners match. The package's lower macOS library floor does not lower the app requirement.
 
 Hummingbird is pinned to 2.28.1 in `Package.swift`; commit the resolved graph. macOS uses system CryptoKit. Linux fixture qualification references the same resolved swift-crypto 5.1.1 package.
 
