@@ -7,8 +7,10 @@
 
 import Foundation
 
-private let maxClients: Int = 20
-private let maxLabelLength: Int = 80
+/// At most this many clients can be paired at once.
+public let maxClients: Int = 20
+/// A client label longer than this is refused.
+public let maxLabelLength: Int = 80
 private let pairingSecretBytes: Int = 16
 private let pairingExpiryInterval: TimeInterval = 120
 private let failedPairingWindowSeconds: TimeInterval = 60
