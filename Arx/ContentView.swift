@@ -184,7 +184,9 @@ internal struct ContentView: View {
           .foregroundStyle(.secondary)
       }
     }
-    .accessibilityLabel(list.title)
+    .accessibilityLabel(
+      list.title + ", " + list.source + (list.writable ? "" : ", Read-only")
+    )
     .accessibilityIdentifier("list-grant-" + list.id)
     .tag(list.id)
   }

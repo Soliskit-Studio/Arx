@@ -13,6 +13,10 @@ import Observation
 @MainActor
 @Observable
 internal final class BridgeViewModel {
+  private static let connectMessage: String = "Connect Reminders to choose what you share."
+  private static let chooseMessage: String =
+    "Choose lists and actions for a new client. Highlighting a list does not share it."
+  private static let clientPollNanoseconds: UInt64 = 30_000_000_000
   internal let store: any ReminderStore
   internal let sharing: SharingController
   internal var lists: [ReminderList] = []
@@ -22,7 +26,7 @@ internal final class BridgeViewModel {
   internal var origin: String = ""
   internal var port: String = "8765"
   internal var pairingSecret: String = ""
-  internal var message: String = "Connect Reminders to choose what you share."
+  internal var message: String = BridgeViewModel.connectMessage
   internal var connected: Bool = false
   internal var running: Bool = false
   internal var starting: Bool = false
@@ -30,6 +34,7 @@ internal final class BridgeViewModel {
   internal let fixture: Bool
   private var generation: UUID = UUID()
   private var serverTask: Task<Void, Never>?
+  private var clientPollTask: Task<Void, Never>?
   private var observer: NSObjectProtocol?
 
   internal convenience init() {
@@ -69,9 +74,9 @@ internal final class BridgeViewModel {
       lists = try sharing.inventory()
       rights.lists.formIntersection(Set(lists.map(\.id)))
       clients = sharing.clientInfo
-      if connected {
-        message =
-          "Choose lists and actions for a new client. Highlighting a list does not share it."
+      // Only a neutral message is replaced; a failure report stays until it is resolved.
+      if connected, message == Self.connectMessage || message == Self.chooseMessage {
+        message = Self.chooseMessage
       }
     } catch {
       connected = false
@@ -114,6 +119,8 @@ internal final class BridgeViewModel {
         }
         let wasStopping: Bool = stopping
         sharing.stop()
+        clientPollTask?.cancel()
+        clientPollTask = nil
         serverTask = nil
         running = false
         starting = false
@@ -134,9 +141,23 @@ internal final class BridgeViewModel {
     running = true
     starting = false
     message = "Listening on 127.0.0.1:\(port). Remote HTTPS connectivity is not yet verified."
+    // Client rows refresh on their own while the listener runs, so a pairing
+    // secret that expires or a browser that pairs shows up without a click.
+    clientPollTask?.cancel()
+    clientPollTask = Task { [self] in
+      while !Task.isCancelled {
+        try? await Task.sleep(nanoseconds: Self.clientPollNanoseconds)
+        guard !Task.isCancelled else {
+          return
+        }
+        clients = sharing.clientInfo
+      }
+    }
   }
   internal func stop() {
     sharing.stop()
+    clientPollTask?.cancel()
+    clientPollTask = nil
     running = false
     starting = false
     // Cancellation begins teardown; only the listener task can finish it.
@@ -151,10 +172,28 @@ internal final class BridgeViewModel {
     pairingSecret = ""
   }
   internal func pair() {
+    guard !label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+      message = "Enter a label for the new client."
+      return
+    }
+    guard label.count <= maxLabelLength else {
+      message = "Shorten the label to \(maxLabelLength) characters or fewer."
+      return
+    }
+    guard clients.count < maxClients else {
+      message = "Revoke a client before pairing another. At most \(maxClients) clients can pair."
+      return
+    }
+    guard rights.read || (!rights.manage && !rights.delete) else {
+      message = "Read access is required before manage or delete can be shared."
+      return
+    }
     do {
       let (_, secret): (UUID, String) = try sharing.pairClient(label: label, rights: rights)
       pairingSecret = secret
       clients = sharing.clientInfo
+      // Each new pairing starts with nothing selected.
+      rights = ClientRights()
       message =
         "Single-use pairing secret expires in two minutes. Enter it privately on the HTTPS"
         + " browser page. Never put it in chat."
