@@ -24,6 +24,9 @@ internal struct DraftGrantTests {
     #expect(try model.sharing.sessionState(state.token).rights.lists == ["inbox", "weekend"])
     model.pair()
     #expect(!model.pairingSecret.isEmpty)
+    // Pairing clears the draft selection by design; grant read again so the
+    // refresh below is checked for keeping it.
+    model.rights.read = true
     store.collections.removeAll()
     model.refresh()
     #expect(model.rights.lists.isEmpty)
