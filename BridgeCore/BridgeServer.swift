@@ -39,6 +39,9 @@ public struct BridgeServer: Sendable {
     var rights: ClientRights
     var csrf: String
   }
+  private struct EndSessionResponse: Encodable {
+    var ended: Bool
+  }
   private struct ErrorResponse: Encodable {
     var error: String
     var code: String
@@ -276,9 +279,6 @@ public struct BridgeServer: Sendable {
   }
 }
 
-private struct EndSessionResponse: Encodable {
-  internal let ended: Bool
-}
 private func decode<T: Decodable>(_ request: Request, limit: Int = 65_536) async throws -> T {
   let body: ByteBuffer
   do {
