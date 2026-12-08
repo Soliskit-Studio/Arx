@@ -3,6 +3,7 @@ import {
   arrangeBySection,
   busy,
   dueLine,
+  editorDirty,
   el,
   groupSections,
   inputEl,
@@ -66,7 +67,8 @@ export function renderRows(reload) {
   const granted = rights;
   syncSectionControls();
   const editorWasOpen = !el("editor").hidden;
-  el("editor").hidden = true;
+  const keepEditorOpen = editorWasOpen && editorDirty;
+  el("editor").hidden = !keepEditorOpen;
   const current = lists.find((l) => l.id === listID);
   el("list-title").textContent = current?.title || "Selected list";
   el("new").hidden = !granted.manage || !current?.writable;
@@ -196,7 +198,7 @@ export function renderRows(reload) {
       parent.append(card);
     }
   }
-  if (editorWasOpen || focusAfterRerender) {
+  if ((editorWasOpen && !keepEditorOpen) || focusAfterRerender) {
     restoreEditorFocus();
   }
   setFocusAfterRerender(false);

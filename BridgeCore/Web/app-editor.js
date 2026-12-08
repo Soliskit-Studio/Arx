@@ -14,6 +14,7 @@ import {
   rows,
   selectEl,
   setEditing,
+  setEditorDirty,
   text,
   textControl,
   typedEl,
@@ -182,6 +183,7 @@ export function confirmDelete(item) {
 export function openEditor(item) {
   editorReturnFocus = invokerFocus();
   setEditing(item);
+  setEditorDirty(false);
   editorError("");
   /** @type {Fields} */
   const f = item?.fields ?? {
@@ -278,6 +280,7 @@ export async function mutate(action, item, extra, reload) {
     error.reported = true;
     throw error;
   }
+  setEditorDirty(false);
   try {
     await reload();
   } catch (caught) {

@@ -39,7 +39,9 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
         if (["unknown-denial", "html-denial"].includes(fixture.mode)) return reply(503, "Fixture session check unavailable");
         if (fixture.mode === "html-session") return new Response("<html>Upstream login</html>");
         if (fixture.mode === "invalid-session") return reply(200, "Upstream unavailable");
+        if (fixture.mode === "session-denied") return reply(403, "Fixture session ended");
       }
+      if (path === "/api/lists" && fixture.mode === "lists-unavailable") return reply(503, "Fixture lists unavailable");
       if (path === "/api/read" && (fixture.mode === "reload-failure" || (fixture.mode === "failed-switch" && body.listID === fixture.target))) return reply(503, "Fixture read unavailable");
       return fixture.originalFetch(path, options);
     };`);
@@ -104,6 +106,54 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
     );
     assert.match(await status(), /not on the page shown/);
     await screenshot("06a-failed-switch-safe-target");
+
+    await mode("lists-unavailable");
+    await evaluate("run(start)");
+    await until("!busy");
+    assert.match(await status(), /could not finish loading/);
+    assert.equal(await evaluate("rights !== null"), true);
+    await screenshot("06k-lists-failure-status");
+    await mode("normal");
+    await evaluate("run(start)");
+    await until("!busy");
+
+    await evaluate(
+      'el("secret").value="wrong-secret-fixture";document.getElementById("pair-form").requestSubmit()',
+    );
+    await until("!busy");
+    assert.match(await status(), /secret was not accepted/);
+    assert.equal(
+      await evaluate('document.getElementById("workspace").hidden'),
+      false,
+    );
+    await screenshot("06j-pair-denied-kept");
+
+    await evaluate('document.getElementById("new").click()');
+    await until('!busy && !document.getElementById("editor").hidden');
+    await evaluate(
+      'el("notes").value="unsaved draft text";el("notes").dispatchEvent(new Event("input",{bubbles:true}))',
+    );
+    await evaluate('document.getElementById("refresh").click()');
+    await until("!busy");
+    assert.equal(
+      await evaluate('document.getElementById("editor").hidden'),
+      false,
+    );
+    assert.equal(
+      await evaluateText(evaluate, 'el("notes").value'),
+      "unsaved draft text",
+    );
+    await screenshot("06i-dirty-editor-kept");
+    await evaluate('document.getElementById("cancel-edit").click()');
+
+    await evaluate('document.getElementById("new").click()');
+    await until('!busy && !document.getElementById("editor").hidden');
+    await evaluate('document.getElementById("refresh").click()');
+    await until("!busy");
+    assert.equal(
+      await evaluate('document.getElementById("editor").hidden'),
+      true,
+    );
 
     await mode("lost");
     await submit();
@@ -223,6 +273,26 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
     await clearsUnverified("html-session");
     await clearsUnverified("invalid-session");
     await clearsUnverified("html-denial");
+
+    await mode("unknown-denial");
+    await evaluate("(async () => { await checkSession(); })()");
+    assert.match(await status(), /Fixture session check unavailable/);
+    assert.equal(
+      await evaluate('document.getElementById("workspace").hidden'),
+      false,
+    );
+    await screenshot("06l-session-check-unknown");
+    await mode("session-denied");
+    await evaluate("(async () => { await checkSession(); })()");
+    assert.match(await status(), /Session ended/);
+    assert.equal(
+      await evaluate('document.getElementById("workspace").hidden'),
+      true,
+    );
+    await screenshot("06m-session-check-ended");
+    await mode("normal");
+    await evaluate("run(start)");
+    await until("!busy");
   } finally {
     await evaluate(
       "window.fetch=window.outcomeFixture.originalFetch;delete window.outcomeFixture",
@@ -234,4 +304,27 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
     '[...document.getElementById("lists").children].find(button=>button.textContent==="Inbox").click()',
   );
   await until('!busy && rows.some(row=>row.id==="book")');
+  /** @type {unknown} */
+  const ariaParsed = JSON.parse(
+    String(
+      await evaluate(
+        'JSON.stringify([...document.getElementById("lists").children].map((button) => ({ selected: button.classList.contains("selected"), current: button.getAttribute("aria-current") })))',
+      ),
+    ),
+  );
+  assert.ok(Array.isArray(ariaParsed) && ariaParsed.length > 1);
+  const ariaStates = ariaParsed.map((entry) => {
+    assert.ok(isRecord(entry));
+    return {
+      selected: entry.selected === true,
+      current: typeof entry.current === "string" ? entry.current : null,
+    };
+  });
+  assert.equal(
+    ariaStates.filter((state) => state.current === "true").length,
+    1,
+  );
+  assert.ok(
+    ariaStates.every((state) => state.selected === (state.current === "true")),
+  );
 }

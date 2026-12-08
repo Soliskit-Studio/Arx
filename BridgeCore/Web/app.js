@@ -2,9 +2,11 @@
 import {
   TEXT_FIELDS,
   areaEl,
+  asFailure,
   busy,
   csrf,
   editing,
+  editorDirty,
   editorText,
   el,
   inputEl,
@@ -21,6 +23,7 @@ import {
   selectEl,
   setCsrf,
   setEditing,
+  setEditorDirty,
   setGroupSections,
   setListID,
   setLists,
@@ -63,7 +66,13 @@ async function load(cursor = {}, target = listID) {
   setListID(target);
   for (const button of el("lists").children) {
     if (button instanceof HTMLElement) {
-      button.classList.toggle("selected", button.dataset.listId === listID);
+      const selected = button.dataset.listId === listID;
+      button.classList.toggle("selected", selected);
+      if (selected) {
+        button.setAttribute("aria-current", "true");
+      } else {
+        button.removeAttribute("aria-current");
+      }
     }
   }
   setRows(items);
@@ -93,7 +102,9 @@ async function refresh() {
   }
   el("workspace").hidden = false;
   el("pairing").hidden = true;
-  el("editor").hidden = true;
+  if (!editorDirty) {
+    el("editor").hidden = true;
+  }
   el("lists").replaceChildren();
   for (const list of lists) {
     const b = text(
@@ -103,6 +114,9 @@ async function refresh() {
     b.type = "button";
     b.dataset.listId = list.id;
     b.className = list.id === listID ? "selected" : "";
+    if (list.id === listID) {
+      b.setAttribute("aria-current", "true");
+    }
     b.addEventListener("click", () => {
       void run(() => load({}, list.id));
     });
@@ -180,8 +194,16 @@ el("new").addEventListener("click", () => {
 });
 el("cancel-edit").addEventListener("click", () => {
   setEditing(null);
+  setEditorDirty(false);
   el("editor").hidden = true;
   restoreEditorFocus();
+});
+// Any form input means the editor holds unsaved text; paging must not drop it.
+el("edit-form").addEventListener("input", () => {
+  setEditorDirty(true);
+});
+el("edit-form").addEventListener("change", () => {
+  setEditorDirty(true);
 });
 el("edit-form").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -209,21 +231,39 @@ el("edit-form").addEventListener("submit", (event) => {
     );
   });
 });
-setInterval(() => {
+async function checkSession() {
   if (rights && !busy) {
-    api("/api/session").catch(() => {
-      // A failed background check is not shown; the next action re-checks.
-    });
+    try {
+      await api("/api/session");
+    } catch (error) {
+      const failure = asFailure(error);
+      setStatus(
+        el("workspace").hidden
+          ? `Session ended. ${failure.message}`
+          : failure.message,
+      );
+    }
   }
+}
+setInterval(() => {
+  void checkSession();
 }, 30000);
-void run(async () => {
+async function start() {
   try {
     await refresh();
-  } catch {
-    clear();
-    setStatus("Pair this browser from the Mac app to begin.");
+  } catch (error) {
+    const failure = asFailure(error);
+    if (rights === null) {
+      clear();
+      setStatus("Pair this browser from the Mac app to begin.");
+    } else {
+      setStatus(
+        `Connected, but the page could not finish loading: ${failure.message} Refresh to try again.`,
+      );
+    }
   }
-});
+}
+void run(start);
 
 // The browser proofs evaluate these names in the page's global scope, the
 // same way the classic script exposed them. The module keeps its own
@@ -231,6 +271,7 @@ void run(async () => {
 Object.defineProperties(window, {
   api: { value: api },
   busy: { get: () => busy },
+  checkSession: { value: checkSession },
   csrf: {
     get: () => csrf,
     set: (/** @type {string} */ value) => {
@@ -248,5 +289,6 @@ Object.defineProperties(window, {
   rows: { get: () => rows },
   run: { value: run },
   refresh: { value: refresh },
+  start: { value: start },
   uncertainWrites: { value: uncertainWrites },
 });
