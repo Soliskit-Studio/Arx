@@ -549,10 +549,20 @@ try {
       `[...${findCard}.querySelectorAll("button")].find(b=>b.textContent===${JSON.stringify(label)}).click()`,
     );
   };
+  // Completed reminders leave the read page (#17), so Complete removes the
+  // card, and the remaining steps use a fresh copy with the same fields.
   await clickAction("Complete");
-  await until(`${findCard}.querySelector("h3").textContent.startsWith("✓")`);
-  await clickAction("Reopen");
-  await until(`!${findCard}.querySelector("h3").textContent.startsWith("✓")`);
+  await until(
+    '!document.getElementById("reminders").textContent.includes("<img src=x onerror=alert(1)>")',
+  );
+  await evaluate('document.getElementById("new").click()');
+  await until('!busy && !document.getElementById("editor").hidden');
+  await evaluate(
+    'document.getElementById("title").value="<img src=x onerror=alert(1)>";document.getElementById("notes").value="Edited fixture notes";document.getElementById("edit-form").requestSubmit()',
+  );
+  await until(
+    'document.getElementById("reminders").textContent.includes("<img src=x onerror=alert(1)>")',
+  );
   await clickAction("Move");
   await until(
     '!document.getElementById("reminders").textContent.includes("<img src=x onerror=alert(1)>")',
