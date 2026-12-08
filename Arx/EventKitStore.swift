@@ -25,6 +25,31 @@ internal final class EventKitStore: ReminderStore {
     }
   }
 
+  // Completed reminders are not listed, so they never fill a page. The order
+  // is stable and meaningful: due date, then title, then identifier. This is
+  // nonisolated because EventKit invokes the fetch completion on its own
+  // queue; an isolated closure there traps on the executor assertion.
+  nonisolated private static func visibleOrder(_ rows: [EKReminder]?) -> [String]? {
+    guard let rows else {
+      return nil
+    }
+    let visible: [EKReminder] = rows.filter { !$0.isCompleted }
+    let ordered: [EKReminder] = visible.sorted { left, right in
+      let leftDate: Date = left.dueDateComponents?.date ?? .distantFuture
+      let rightDate: Date = right.dueDateComponents?.date ?? .distantFuture
+      if leftDate != rightDate {
+        return leftDate < rightDate
+      }
+      let leftTitle: String = left.title ?? ""
+      let rightTitle: String = right.title ?? ""
+      if leftTitle != rightTitle {
+        return leftTitle < rightTitle
+      }
+      return left.calendarItemIdentifier < right.calendarItemIdentifier
+    }
+    return ordered.map(\.calendarItemIdentifier)
+  }
+
   internal func connect() async throws {
     guard try await store.requestFullAccessToReminders() else { throw BridgeFailure.denied }
   }
@@ -42,30 +67,17 @@ internal final class EventKitStore: ReminderStore {
   internal func reminderIDs(in list: String) async throws -> [String] {
     let calendar: EKCalendar = try calendar(list)
     let predicate: NSPredicate = store.predicateForReminders(in: [calendar])
-    let identifiers: [String] = try await withCheckedThrowingContinuation { continuation in
+    // The completion inherits this class's main actor isolation, but EventKit
+    // invokes it on EventKit's own queue; an isolated inner closure there
+    // traps on the executor assertion. All work lives in the nonisolated
+    // helper, and the completion only resumes the continuation.
+    let identifiers: [String]? = await withCheckedContinuation { continuation in
       store.fetchReminders(matching: predicate) { rows in
-        guard let rows else {
-          continuation.resume(throwing: BridgeFailure.unavailable)
-          return
-        }
-        // Completed reminders are not listed, so they never fill a page. The
-        // order is stable and meaningful: due date, then title, then identifier.
-        let visible: [EKReminder] = rows.filter { !$0.isCompleted }
-        let ordered: [EKReminder] = visible.sorted { left, right in
-          let leftDate: Date = left.dueDateComponents?.date ?? .distantFuture
-          let rightDate: Date = right.dueDateComponents?.date ?? .distantFuture
-          if leftDate != rightDate {
-            return leftDate < rightDate
-          }
-          let leftTitle: String = left.title ?? ""
-          let rightTitle: String = right.title ?? ""
-          if leftTitle != rightTitle {
-            return leftTitle < rightTitle
-          }
-          return left.calendarItemIdentifier < right.calendarItemIdentifier
-        }
-        continuation.resume(returning: ordered.map(\.calendarItemIdentifier))
+        continuation.resume(returning: Self.visibleOrder(rows))
       }
+    }
+    guard let identifiers else {
+      throw BridgeFailure.unavailable
     }
     try access()
     return identifiers
