@@ -29,10 +29,7 @@ internal final class EventKitStore: ReminderStore {
   // is stable and meaningful: due date, then title, then identifier. This is
   // nonisolated because EventKit invokes the fetch completion on its own
   // queue; an isolated closure there traps on the executor assertion.
-  nonisolated private static func visibleOrder(_ rows: [EKReminder]?) -> [String]? {
-    guard let rows else {
-      return nil
-    }
+  nonisolated private static func visibleOrder(_ rows: [EKReminder]) -> [String] {
     let visible: [EKReminder] = rows.filter { !$0.isCompleted }
     let ordered: [EKReminder] = visible.sorted { left, right in
       let leftDate: Date = left.dueDateComponents?.date ?? .distantFuture
@@ -71,13 +68,14 @@ internal final class EventKitStore: ReminderStore {
     // invokes it on EventKit's own queue; an isolated inner closure there
     // traps on the executor assertion. All work lives in the nonisolated
     // helper, and the completion only resumes the continuation.
-    let identifiers: [String]? = await withCheckedContinuation { continuation in
+    let identifiers: [String] = try await withCheckedThrowingContinuation { continuation in
       store.fetchReminders(matching: predicate) { rows in
+        guard let rows else {
+          continuation.resume(throwing: BridgeFailure.unavailable)
+          return
+        }
         continuation.resume(returning: Self.visibleOrder(rows))
       }
-    }
-    guard let identifiers else {
-      throw BridgeFailure.unavailable
     }
     try access()
     return identifiers
