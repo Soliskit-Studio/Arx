@@ -13,6 +13,10 @@ import Observation
 @MainActor
 @Observable
 internal final class BridgeViewModel {
+  private static let connectMessage: String = "Connect Reminders to choose what you share."
+  private static let chooseMessage: String =
+    "Choose lists and actions for a new client. Highlighting a list does not share it."
+  private static let clientPollNanoseconds: UInt64 = 30_000_000_000
   internal let store: any ReminderStore
   internal let sharing: SharingController
   internal var lists: [ReminderList] = []
@@ -28,9 +32,6 @@ internal final class BridgeViewModel {
   internal var starting: Bool = false
   internal var stopping: Bool = false
   internal let fixture: Bool
-  private static let connectMessage: String = "Connect Reminders to choose what you share."
-  private static let chooseMessage: String =
-    "Choose lists and actions for a new client. Highlighting a list does not share it."
   private var generation: UUID = UUID()
   private var serverTask: Task<Void, Never>?
   private var clientPollTask: Task<Void, Never>?
@@ -145,8 +146,10 @@ internal final class BridgeViewModel {
     clientPollTask?.cancel()
     clientPollTask = Task { [self] in
       while !Task.isCancelled {
-        try? await Task.sleep(nanoseconds: 30_000_000_000)
-        guard !Task.isCancelled else { return }
+        try? await Task.sleep(nanoseconds: Self.clientPollNanoseconds)
+        guard !Task.isCancelled else {
+          return
+        }
         clients = sharing.clientInfo
       }
     }
