@@ -66,7 +66,13 @@ async function load(cursor = {}, target = listID) {
   setListID(target);
   for (const button of el("lists").children) {
     if (button instanceof HTMLElement) {
-      button.classList.toggle("selected", button.dataset.listId === listID);
+      const selected = button.dataset.listId === listID;
+      button.classList.toggle("selected", selected);
+      if (selected) {
+        button.setAttribute("aria-current", "true");
+      } else {
+        button.removeAttribute("aria-current");
+      }
     }
   }
   setRows(items);
@@ -108,6 +114,9 @@ async function refresh() {
     b.type = "button";
     b.dataset.listId = list.id;
     b.className = list.id === listID ? "selected" : "";
+    if (list.id === listID) {
+      b.setAttribute("aria-current", "true");
+    }
     b.addEventListener("click", () => {
       void run(() => load({}, list.id));
     });
