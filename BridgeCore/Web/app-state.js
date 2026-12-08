@@ -49,6 +49,8 @@ export const uncertainWrites = [];
 export let editorText = {};
 /** True once the editor holds unsaved input. */
 export let editorDirty = false;
+/** True once the user changes the editor's Time zone field. */
+export let timezoneTouched = false;
 /**
  * @param {string} id
  * @returns {HTMLElement}
@@ -233,6 +235,9 @@ export const setGroupSections = (/** @type {boolean} */ value) => {
 };
 export const setEditorDirty = (/** @type {boolean} */ value) => {
   editorDirty = value;
+};
+export const setTimezoneTouched = (/** @type {boolean} */ value) => {
+  timezoneTouched = value;
 };
 export const setEditorText = (
   /** @type {Partial<Record<TextField, string>>} */ value,

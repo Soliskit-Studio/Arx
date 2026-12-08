@@ -144,6 +144,43 @@ export async function checkBrowserEdits({ evaluate, until, screenshot }) {
     assert.ok(isRecord(firstAlarm) && isRecord(firstRepeat));
     assert.equal(firstAlarm.relativeOffset, -900);
     assert.equal(firstRepeat.interval, 1);
+    // Editing one date's time keeps that date's own time zone while the
+    // Time zone field is untouched.
+    await evaluate(`(async () => {
+      const created = await api("/api/mutate", { operationID: crypto.randomUUID(), action: "create", listID: "inbox",
+        fields: { title: "Zoned fixture", notes: "", priority: 0, completed: false, alarms: [], repeats: [],
+          start: { year: 2027, month: 1, day: 15, hour: 9, minute: 0, timeZone: "America/New_York" },
+          due: { year: 2027, month: 1, day: 16, hour: 10, minute: 0, timeZone: "America/Los_Angeles" } } });
+      window.editFixture.zoned = created.reminder;
+      await load({}, "inbox");
+      openEditor(created.reminder);
+    })()`);
+    await submit('el("start-time").value="11:30"');
+    const zoned = await evaluateRecord(
+      evaluate,
+      "window.editFixture.commands.at(-1).fields",
+    );
+    const zonedStart = zoned.start;
+    const zonedDue = zoned.due;
+    assert.ok(isRecord(zonedStart) && isRecord(zonedDue));
+    assert.equal(zonedStart.hour, 11);
+    assert.equal(zonedStart.timeZone, "America/New_York");
+    assert.equal(zonedDue.timeZone, "America/Los_Angeles");
+    // A touched Time zone field still applies to an edited date.
+    await evaluate(`(async () => {
+      await load({}, "inbox");
+      openEditor(rows.find((row) => row.id === window.editFixture.zoned.id));
+    })()`);
+    await submit(
+      'el("timezone").value="Europe/London";el("timezone").dispatchEvent(new Event("input",{bubbles:true}));el("start-time").value="12:30"',
+    );
+    const retouched = await evaluateRecord(
+      evaluate,
+      "window.editFixture.commands.at(-1).fields",
+    );
+    const retouchedStart = retouched.start;
+    assert.ok(isRecord(retouchedStart));
+    assert.equal(retouchedStart.timeZone, "Europe/London");
     // Remove the final five rows between loading page one and following Next.
     await evaluate(`(async () => {
       await load({}, "pages");

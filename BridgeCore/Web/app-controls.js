@@ -2,13 +2,13 @@
 import {
   asFailure,
   busy,
-  editing,
   formatDate,
   formatTime,
   inputEl,
   nextPage,
   previousPage,
   setBusy,
+  timezoneTouched,
   typedEl,
 } from "./app-state.js";
 import { setStatus } from "./app-api.js";
@@ -59,17 +59,24 @@ export function dateValue(name, original) {
     }
     return undefined;
   }
-  // Preserve a field's own timezone if its controls are unchanged.
-  if (
-    original &&
-    date === formatDate(original) &&
-    time === formatTime(original) &&
-    inputEl("timezone").value ===
-      (editing?.fields.due?.timeZone ||
-        editing?.fields.start?.timeZone ||
-        Intl.DateTimeFormat().resolvedOptions().timeZone)
-  ) {
-    return original;
+  // Preserve a field's own timezone when the Time zone field is untouched.
+  if (original && !timezoneTouched) {
+    if (date === formatDate(original) && time === formatTime(original)) {
+      return original;
+    }
+    const [ownYear = NaN, ownMonth = NaN, ownDay = NaN] = date
+      .split("-")
+      .map(Number);
+    /** @type {DateFields} */
+    const kept = { year: ownYear, month: ownMonth, day: ownDay };
+    if (time) {
+      const [ownHour = NaN, ownMinute = NaN] = time.split(":").map(Number);
+      Object.assign(kept, { hour: ownHour, minute: ownMinute });
+      if (original.timeZone) {
+        kept.timeZone = original.timeZone;
+      }
+    }
+    return kept;
   }
   const [year = NaN, month = NaN, day = NaN] = date.split("-").map(Number);
   /** @type {DateFields} */
