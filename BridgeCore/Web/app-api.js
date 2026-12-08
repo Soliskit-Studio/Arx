@@ -8,6 +8,7 @@ import {
   isRecord,
   setCsrf,
   setEditing,
+  setEditorDirty,
   setEditorText,
   setGroupSections,
   setListID,
@@ -46,6 +47,7 @@ export function clear() {
   setListID("");
   setEditing(null);
   setEditorText({});
+  setEditorDirty(false);
   el("workspace").hidden = true;
   el("editor").hidden = true;
   formEl("edit-form").reset();
@@ -127,16 +129,16 @@ export async function api(path, body) {
         ? reported.error
         : "Request failed.";
     if (response.status === 403) {
-      const session =
-        path === "/api/session" || path === "/api/pair"
-          ? "denied"
-          : await sessionAlive();
+      const session = path === "/api/session" ? "denied" : await sessionAlive();
       if (session !== "active") {
         clear();
         if (session === "unknown") {
           message =
             "Access could not be verified. Refresh to check your session before pairing again.";
         }
+      } else if (path === "/api/pair") {
+        message =
+          "The pairing secret was not accepted. The current session is unchanged.";
       } else {
         message =
           "That list or reminder is no longer available to this client. Refresh to review.";

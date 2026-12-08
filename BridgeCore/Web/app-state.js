@@ -47,6 +47,8 @@ export let groupSections = false;
 export const uncertainWrites = [];
 /** @type {Partial<Record<TextField, string>>} */
 export let editorText = {};
+/** True once the editor holds unsaved input. */
+export let editorDirty = false;
 /**
  * @param {string} id
  * @returns {HTMLElement}
@@ -228,6 +230,9 @@ export const setSectionFilter = (/** @type {SectionFilter} */ value) => {
 };
 export const setGroupSections = (/** @type {boolean} */ value) => {
   groupSections = value;
+};
+export const setEditorDirty = (/** @type {boolean} */ value) => {
+  editorDirty = value;
 };
 export const setEditorText = (
   /** @type {Partial<Record<TextField, string>>} */ value,
