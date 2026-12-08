@@ -45,9 +45,31 @@ internal struct LifecycleTests {
     let token: String = try controller.exchange(grant(controller)).token
     for _ in 0..<86 {
       clock.value.addTimeInterval(1_000)
-      _ = try controller.sessionState(token)
+      _ = try controller.session(token, csrf: nil)
     }
     clock.value.addTimeInterval(400)
+    #expect(throws: BridgeFailure.denied) { try controller.sessionState(token) }
+  }
+  @Test
+  internal func statusCheckDoesNotExtendIdleSession() throws {
+    let clock: TestClock = TestClock()
+    let controller: SharingController = SharingController(store: FixtureStore(), clock: clock.now)
+    try controller.start()
+    let token: String = try controller.exchange(grant(controller)).token
+    for _ in 0..<9 {
+      clock.value.addTimeInterval(200)
+      _ = try controller.sessionState(token)
+    }
+    clock.value.addTimeInterval(1_800)
+    #expect(throws: BridgeFailure.denied) { try controller.sessionState(token) }
+  }
+  @Test
+  internal func browserCanEndOwnSession() throws {
+    let controller: SharingController = SharingController(store: FixtureStore())
+    try controller.start()
+    let token: String = try controller.exchange(grant(controller)).token
+    controller.endSession(token)
+    #expect(controller.clientInfo.isEmpty)
     #expect(throws: BridgeFailure.denied) { try controller.sessionState(token) }
   }
   @Test

@@ -64,7 +64,7 @@ internal struct ReviewFindingsTests {
     let token: String = try controller.exchange(secret).token
     for _ in 0..<86 {
       clock.value.addTimeInterval(1_000)
-      _ = try controller.sessionState(token)
+      _ = try controller.session(token, csrf: nil)
     }
     clock.value.addTimeInterval(400)
     #expect(controller.clientInfo.isEmpty)

@@ -207,11 +207,25 @@ public final class SharingController {
     clients[id]?.lastSeen = clock()
     return id
   }
-  /// Returns the rights and CSRF token for a valid session token.
+  /// Returns the rights and CSRF token for a valid session token. A status
+  /// check validates the session without extending its idle limit; only
+  /// reminder traffic counts as activity.
   public func sessionState(_ token: String) throws -> (rights: ClientRights, csrf: String) {
-    let id: UUID = try session(token, csrf: nil)
+    guard running, store.authorized else {
+      stop()
+      throw BridgeFailure.denied
+    }
+    let id: UUID = try identity(token, csrf: nil)
     guard let client = clients[id], let csrf = client.csrf else { throw BridgeFailure.denied }
     return (client.info.rights, csrf)
+  }
+  /// Ends the session belonging to the presented token, forgetting the client.
+  public func endSession(_ token: String) {
+    guard running, token.utf8.count <= maxSecretBytes else { return }
+    let presented: String = credentialDigest(token)
+    if let id = clients.first(where: { $0.value.sessionHash == presented })?.key {
+      clients.removeValue(forKey: id)
+    }
   }
   /// Returns the reminder lists shared with the session's client, without source inventory.
   public func sharedLists(_ token: String) throws -> [ReminderList] {

@@ -182,10 +182,11 @@ el("group-sections").addEventListener("change", () => {
   renderRows(load);
 });
 el("forget").addEventListener("click", () => {
+  if (rights) {
+    api("/api/session/end", {}).catch(() => {});
+  }
   clear();
-  setStatus(
-    "Page cleared. Revoke this client in the Mac app to end its session.",
-  );
+  setStatus("Page cleared. This session has ended; pair again to reconnect.");
 });
 el("new").addEventListener("click", () => {
   setLastInvoker(el("new"));
