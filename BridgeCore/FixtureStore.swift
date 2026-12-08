@@ -41,9 +41,11 @@ public final class FixtureStore: ReminderStore {
       $0.listID == list && !$0.fields.completed
     }
     let ordered: [SharedReminder] = visible.sorted { left, right in
-      let leftKey: (Int, Int, Int, Int, Int) = Self.dueSortKey(left.fields.due)
-      let rightKey: (Int, Int, Int, Int, Int) = Self.dueSortKey(right.fields.due)
-      if leftKey != rightKey { return leftKey < rightKey }
+      let leftKey: (Int, Int, Int, Int, Int) = dueSortKey(left.fields.due)
+      let rightKey: (Int, Int, Int, Int, Int) = dueSortKey(right.fields.due)
+      if leftKey != rightKey {
+        return leftKey < rightKey
+      }
       if left.fields.title != right.fields.title {
         return left.fields.title < right.fields.title
       }
@@ -51,10 +53,6 @@ public final class FixtureStore: ReminderStore {
     }
     await beforeFetch?()
     return ordered.map(\.id)
-  }
-  private static func dueSortKey(_ date: ReminderDate?) -> (Int, Int, Int, Int, Int) {
-    guard let date else { return (.max, .max, .max, .max, .max) }
-    return (date.year, date.month, date.day, date.hour ?? 0, date.minute ?? 0)
   }
   public func sectionLabels(in _: String, ids: [String]) -> [String: SectionLabel] {
     sectionReadCount += 1
@@ -101,4 +99,12 @@ public final class FixtureStore: ReminderStore {
   deinit {
     // Fixture rows are value types; no teardown is required.
   }
+}
+
+// Due dates order first; reminders without one sort last.
+private func dueSortKey(_ date: ReminderDate?) -> (Int, Int, Int, Int, Int) {
+  guard let date else {
+    return (.max, .max, .max, .max, .max)
+  }
+  return (date.year, date.month, date.day, date.hour ?? 0, date.minute ?? 0)
 }

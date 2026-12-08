@@ -54,10 +54,14 @@ internal final class EventKitStore: ReminderStore {
         let ordered: [EKReminder] = visible.sorted { left, right in
           let leftDate: Date = left.dueDateComponents?.date ?? .distantFuture
           let rightDate: Date = right.dueDateComponents?.date ?? .distantFuture
-          if leftDate != rightDate { return leftDate < rightDate }
+          if leftDate != rightDate {
+            return leftDate < rightDate
+          }
           let leftTitle: String = left.title ?? ""
           let rightTitle: String = right.title ?? ""
-          if leftTitle != rightTitle { return leftTitle < rightTitle }
+          if leftTitle != rightTitle {
+            return leftTitle < rightTitle
+          }
           return left.calendarItemIdentifier < right.calendarItemIdentifier
         }
         continuation.resume(returning: ordered.map(\.calendarItemIdentifier))
