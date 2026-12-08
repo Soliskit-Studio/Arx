@@ -24,6 +24,7 @@ import {
   setCsrf,
   setEditing,
   setEditorDirty,
+  setTimezoneTouched,
   setGroupSections,
   setListID,
   setLists,
@@ -195,6 +196,12 @@ el("edit-form").addEventListener("input", () => {
 });
 el("edit-form").addEventListener("change", () => {
   setEditorDirty(true);
+});
+el("timezone").addEventListener("input", () => {
+  setTimezoneTouched(true);
+});
+el("timezone").addEventListener("change", () => {
+  setTimezoneTouched(true);
 });
 el("edit-form").addEventListener("submit", (event) => {
   event.preventDefault();

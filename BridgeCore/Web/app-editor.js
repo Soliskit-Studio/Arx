@@ -15,6 +15,7 @@ import {
   selectEl,
   setEditing,
   setEditorDirty,
+  setTimezoneTouched,
   text,
   textControl,
   typedEl,
@@ -184,6 +185,7 @@ export function openEditor(item) {
   editorReturnFocus = invokerFocus();
   setEditing(item);
   setEditorDirty(false);
+  setTimezoneTouched(false);
   editorError("");
   /** @type {Fields} */
   const f = item?.fields ?? {
