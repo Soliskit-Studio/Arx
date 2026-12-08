@@ -234,4 +234,27 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
     '[...document.getElementById("lists").children].find(button=>button.textContent==="Inbox").click()',
   );
   await until('!busy && rows.some(row=>row.id==="book")');
+  /** @type {unknown} */
+  const ariaParsed = JSON.parse(
+    String(
+      await evaluate(
+        'JSON.stringify([...document.getElementById("lists").children].map((button) => ({ selected: button.classList.contains("selected"), current: button.getAttribute("aria-current") })))',
+      ),
+    ),
+  );
+  assert.ok(Array.isArray(ariaParsed) && ariaParsed.length > 1);
+  const ariaStates = ariaParsed.map((entry) => {
+    assert.ok(isRecord(entry));
+    return {
+      selected: entry.selected === true,
+      current: typeof entry.current === "string" ? entry.current : null,
+    };
+  });
+  assert.equal(
+    ariaStates.filter((state) => state.current === "true").length,
+    1,
+  );
+  assert.ok(
+    ariaStates.every((state) => state.selected === (state.current === "true")),
+  );
 }
