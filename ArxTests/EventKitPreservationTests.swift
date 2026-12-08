@@ -99,20 +99,36 @@ internal struct EventKitPreservationTests {
   }
 
   @Test
-  internal func invalidStoredURLRejectsCompletionBeforeChangingObject() throws {
+  internal func invalidEditedURLRejectsCompletionBeforeChangingObject() throws {
     let adapter: EventKitStore = EventKitStore()
     let reminder: EKReminder = EKReminder(eventStore: EKEventStore())
     reminder.title = "URL fixture"
-    reminder.url = URL(string: "mailto:fixture@example.com")
+    reminder.url = URL(string: "https://example.com")
     var fields: ReminderFields = ReminderFields(title: "URL fixture")
     fields.url = reminder.url?.absoluteString
     let base: SharedReminder = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
+    fields.url = "mailto:fixture@example.com"
     fields.completed = true
     #expect(throws: BridgeFailure.invalid) {
       try adapter.apply(fields, to: reminder, preserving: base)
     }
     #expect(!reminder.isCompleted)
     #expect(reminder.completionDate == nil)
+    #expect(reminder.url?.absoluteString == "https://example.com")
+  }
+
+  @Test
+  internal func unchangedStoredMailtoLinkDoesNotBlockEdits() throws {
+    let adapter: EventKitStore = EventKitStore()
+    let reminder: EKReminder = EKReminder(eventStore: EKEventStore())
+    reminder.title = "Link fixture"
+    reminder.url = URL(string: "mailto:fixture@example.com")
+    var fields: ReminderFields = ReminderFields(title: "Link fixture")
+    fields.url = reminder.url?.absoluteString
+    let base: SharedReminder = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
+    fields.notes = "Only notes changed"
+    try adapter.apply(fields, to: reminder, preserving: base)
+    #expect(reminder.notes == "Only notes changed")
     #expect(reminder.url?.absoluteString == "mailto:fixture@example.com")
   }
 
