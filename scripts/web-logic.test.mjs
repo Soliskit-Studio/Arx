@@ -91,6 +91,12 @@ void test("formatDate pads month and day", () => {
   );
 });
 
+void test("formatDate pads the year to four digits", () => {
+  assert.equal(call.formatDate({ year: 500, month: 3, day: 7 }), "0500-03-07");
+  assert.equal(call.formatDate({ year: 42, month: 12, day: 31 }), "0042-12-31");
+  assert.equal(call.formatDate({ year: 2026, month: 1, day: 2 }), "2026-01-02");
+});
+
 void test("formatTime pads hour and minute, and is empty without an hour", () => {
   assert.equal(call.formatTime({ hour: 9, minute: 5 }), "09:05");
   assert.equal(call.formatTime({ hour: 23, minute: 59 }), "23:59");
