@@ -271,6 +271,35 @@ internal struct SharingTests {
     }
   }
   @Test
+  internal func readsSkipCompletedAndOrderByDueDate() async throws {
+    let fixture: SharingFixture = try setup(
+      read: true,
+      manage: true,
+      delete: true,
+      lists: [
+        "inbox"
+      ]
+    )
+    let store: FixtureStore = fixture.store
+    let controller: SharingController = fixture.controller
+    let token: String = fixture.token
+    store.rows.removeAll()
+    var done: ReminderFields = ReminderFields(title: "Finished task")
+    done.completed = true
+    store.rows["done"] = SharedReminder(id: "done", listID: "inbox", fields: done)
+    var later: ReminderFields = ReminderFields(title: "Later task")
+    later.due = ReminderDate(year: 2027, month: 1, day: 1)
+    store.rows["later"] = SharedReminder(id: "later", listID: "inbox", fields: later)
+    var sooner: ReminderFields = ReminderFields(title: "Sooner task")
+    sooner.due = ReminderDate(year: 2026, month: 6, day: 1)
+    store.rows["sooner"] = SharedReminder(id: "sooner", listID: "inbox", fields: sooner)
+    store.rows["plain"] = SharedReminder(
+      id: "plain", listID: "inbox", fields: .init(title: "No due date")
+    )
+    let page: ReminderPage = try await controller.read(token, list: "inbox")
+    #expect(page.items.map(\.id) == ["sooner", "later", "plain"])
+  }
+  @Test
   internal func movedBoundaryDoesNotLeakThroughCursor() async throws {
     let fixture: SharingFixture = try setup(
       read: true,

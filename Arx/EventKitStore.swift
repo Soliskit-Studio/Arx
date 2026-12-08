@@ -48,7 +48,19 @@ internal final class EventKitStore: ReminderStore {
           continuation.resume(throwing: BridgeFailure.unavailable)
           return
         }
-        continuation.resume(returning: rows.map(\.calendarItemIdentifier))
+        // Completed reminders are not listed, so they never fill a page. The
+        // order is stable and meaningful: due date, then title, then identifier.
+        let visible: [EKReminder] = rows.filter { !$0.isCompleted }
+        let ordered: [EKReminder] = visible.sorted { left, right in
+          let leftDate: Date = left.dueDateComponents?.date ?? .distantFuture
+          let rightDate: Date = right.dueDateComponents?.date ?? .distantFuture
+          if leftDate != rightDate { return leftDate < rightDate }
+          let leftTitle: String = left.title ?? ""
+          let rightTitle: String = right.title ?? ""
+          if leftTitle != rightTitle { return leftTitle < rightTitle }
+          return left.calendarItemIdentifier < right.calendarItemIdentifier
+        }
+        continuation.resume(returning: ordered.map(\.calendarItemIdentifier))
       }
     }
     try access()

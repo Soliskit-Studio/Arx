@@ -74,9 +74,11 @@ extension SharingController {
     guard try require(id, list: list, action: nil) == revision else { throw BridgeFailure.denied }
     // EventKit has no paged fetch API. Only identifiers survive its fetch; at
     // most one page is converted to wire snapshots. Cursors are not grants.
-    let sorted: [String] = Set(identifiers).sorted()
+    // The store's order is stable and meaningful; deduplicate without reordering.
+    var seen: Set<String> = []
+    let ordered: [String] = identifiers.filter { seen.insert($0).inserted }
     let page: [String] = pageWindow(
-      sorted: sorted,
+      ordered: ordered,
       afterID: afterID,
       beforeID: beforeID,
       before: before
@@ -103,12 +105,12 @@ extension SharingController {
       items: items,
       sections: sections,
       next: try sealCursor(
-        page.last.flatMap { last in sorted.last.map { $0 > last } == true ? last : nil },
+        page.last.flatMap { last in ordered.last == last ? nil : last },
         client: id,
         list: list
       ),
       previous: try sealCursor(
-        page.first.flatMap { first in sorted.first.map { $0 < first } == true ? first : nil },
+        page.first.flatMap { first in ordered.first == first ? nil : first },
         client: id,
         list: list
       )
@@ -120,19 +122,18 @@ extension SharingController {
 // remove everything beyond a valid boundary; recover the nearest remaining
 // page rather than claiming the whole list is empty.
 private func pageWindow(
-  sorted: [String], afterID: String?, beforeID: String?, before: String?
+  ordered: [String], afterID: String?, beforeID: String?, before: String?
 ) -> [String] {
-  let candidates: [String] = sorted.filter { key in
-    if let afterID, key <= afterID {
-      return false
-    }
-    if let beforeID, key >= beforeID {
-      return false
-    }
-    return true
+  let candidates: [String]
+  if let afterID {
+    candidates = ordered.firstIndex(of: afterID).map { Array(ordered[($0 + 1)...]) } ?? []
+  } else if let beforeID {
+    candidates = ordered.firstIndex(of: beforeID).map { Array(ordered[..<$0]) } ?? []
+  } else {
+    candidates = ordered
   }
   if candidates.isEmpty, afterID != nil || beforeID != nil {
-    return before == nil ? Array(sorted.suffix(100)) : Array(sorted.prefix(100))
+    return before == nil ? Array(ordered.suffix(100)) : Array(ordered.prefix(100))
   }
   return before == nil ? Array(candidates.prefix(100)) : Array(candidates.suffix(100))
 }

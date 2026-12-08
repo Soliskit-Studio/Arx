@@ -34,10 +34,27 @@ public final class FixtureStore: ReminderStore {
     guard authorized else { throw BridgeFailure.unavailable }
     return collections
   }
+  /// Completed reminders are not listed, so they never fill a page. The order is
+  /// stable and meaningful: due date, then title, then identifier.
   public func reminderIDs(in list: String) async -> [String] {
-    let snapshot: [String] = rows.values.filter { $0.listID == list }.map(\.id)
+    let visible: [SharedReminder] = rows.values.filter {
+      $0.listID == list && !$0.fields.completed
+    }
+    let ordered: [SharedReminder] = visible.sorted { left, right in
+      let leftKey: (Int, Int, Int, Int, Int) = Self.dueSortKey(left.fields.due)
+      let rightKey: (Int, Int, Int, Int, Int) = Self.dueSortKey(right.fields.due)
+      if leftKey != rightKey { return leftKey < rightKey }
+      if left.fields.title != right.fields.title {
+        return left.fields.title < right.fields.title
+      }
+      return left.id < right.id
+    }
     await beforeFetch?()
-    return snapshot
+    return ordered.map(\.id)
+  }
+  private static func dueSortKey(_ date: ReminderDate?) -> (Int, Int, Int, Int, Int) {
+    guard let date else { return (.max, .max, .max, .max, .max) }
+    return (date.year, date.month, date.day, date.hour ?? 0, date.minute ?? 0)
   }
   public func sectionLabels(in _: String, ids: [String]) -> [String: SectionLabel] {
     sectionReadCount += 1
