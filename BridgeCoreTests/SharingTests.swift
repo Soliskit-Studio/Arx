@@ -288,10 +288,10 @@ internal struct SharingTests {
     done.completed = true
     store.rows["done"] = SharedReminder(id: "done", listID: "inbox", fields: done)
     var later: ReminderFields = ReminderFields(title: "Later task")
-    later.due = ReminderDate(year: 2027, month: 1, day: 1)
+    later.due = ReminderDate(year: 2_027, month: 1, day: 1)
     store.rows["later"] = SharedReminder(id: "later", listID: "inbox", fields: later)
     var sooner: ReminderFields = ReminderFields(title: "Sooner task")
-    sooner.due = ReminderDate(year: 2026, month: 6, day: 1)
+    sooner.due = ReminderDate(year: 2_026, month: 6, day: 1)
     store.rows["sooner"] = SharedReminder(id: "sooner", listID: "inbox", fields: sooner)
     store.rows["plain"] = SharedReminder(
       id: "plain", listID: "inbox", fields: .init(title: "No due date")

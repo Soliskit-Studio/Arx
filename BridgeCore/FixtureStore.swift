@@ -37,14 +37,14 @@ public final class FixtureStore: ReminderStore {
   /// Completed reminders are not listed, so they never fill a page. The order is
   /// stable and meaningful: due date, then title, then identifier.
   public func reminderIDs(in list: String) async -> [String] {
-    let visible: [SharedReminder] = rows.values.filter {
-      $0.listID == list && !$0.fields.completed
+    let visible: [SharedReminder] = rows.values.filter { row in
+      row.listID == list && !row.fields.completed
     }
     let ordered: [SharedReminder] = visible.sorted { left, right in
-      let leftKey: (Int, Int, Int, Int, Int) = dueSortKey(left.fields.due)
-      let rightKey: (Int, Int, Int, Int, Int) = dueSortKey(right.fields.due)
-      if leftKey != rightKey {
-        return leftKey < rightKey
+      let leftDate: Date = dueSortDate(left.fields.due)
+      let rightDate: Date = dueSortDate(right.fields.due)
+      if leftDate != rightDate {
+        return leftDate < rightDate
       }
       if left.fields.title != right.fields.title {
         return left.fields.title < right.fields.title
@@ -102,9 +102,16 @@ public final class FixtureStore: ReminderStore {
 }
 
 // Due dates order first; reminders without one sort last.
-private func dueSortKey(_ date: ReminderDate?) -> (Int, Int, Int, Int, Int) {
+private func dueSortDate(_ date: ReminderDate?) -> Date {
   guard let date else {
-    return (.max, .max, .max, .max, .max)
+    return .distantFuture
   }
-  return (date.year, date.month, date.day, date.hour ?? 0, date.minute ?? 0)
+  var components: DateComponents = DateComponents()
+  components.year = date.year
+  components.month = date.month
+  components.day = date.day
+  components.hour = date.hour ?? 0
+  components.minute = date.minute ?? 0
+  components.timeZone = TimeZone(secondsFromGMT: 0)
+  return Calendar(identifier: .gregorian).date(from: components) ?? .distantFuture
 }
