@@ -221,7 +221,9 @@ public final class SharingController {
   }
   /// Ends the session belonging to the presented token, forgetting the client.
   public func endSession(_ token: String) {
-    guard running, token.utf8.count <= maxSecretBytes else { return }
+    guard running, token.utf8.count <= maxSecretBytes else {
+      return
+    }
     let presented: String = credentialDigest(token)
     if let id = clients.first(where: { $0.value.sessionHash == presented })?.key {
       clients.removeValue(forKey: id)
