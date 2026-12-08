@@ -8,7 +8,7 @@
   /** @param {DateParts} d */
   const formatDate = (d) =>
     [
-      d.year,
+      String(d.year).padStart(4, "0"),
       String(d.month).padStart(2, "0"),
       String(d.day).padStart(2, "0"),
     ].join("-");
