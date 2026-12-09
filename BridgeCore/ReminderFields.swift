@@ -1,8 +1,10 @@
 import Foundation
 
 public struct ReminderFields: Codable, Equatable, Sendable {
-  private static let maxRepeatRulesPerReminder: Int = 10
-  private static let maxAlarmsPerReminder: Int = 10
+  /// Most repeat rules one reminder may carry.
+  public static let maxRepeatRulesPerReminder: Int = 10
+  /// Most alarms one reminder may carry.
+  public static let maxAlarmsPerReminder: Int = 10
   private static let maxPriority: Int = 9
   private static let maxURLLength: Int = 2_048
   private static let maxLocationLength: Int = 1_024

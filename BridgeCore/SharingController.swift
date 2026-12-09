@@ -22,8 +22,6 @@ private let sessionIdle: TimeInterval = 1_800  // 30 minutes.
 internal let maxCursorBytes: Int = 8_192
 internal let maxReadsPerClient: Int = 4
 internal let maxRecordedOps: Int = 500
-internal let maxAlarmsPerReminder: Int = 10
-internal let maxRepeatRules: Int = 10
 
 #if canImport(CryptoKit)
   import CryptoKit
