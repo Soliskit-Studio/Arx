@@ -12,13 +12,13 @@ import Foundation
 /// ones. Sealed page boundaries store the whole entry so a row that turned
 /// completed or vanished between visits still compares: the read resumes
 /// where the order passed the boundary instead of skipping to the last page.
-internal struct PageEntry: Codable, Comparable, Equatable, Sendable {
-  internal let id: String
-  internal let completed: Bool
-  internal let due: Date?
-  internal let title: String
+public struct PageEntry: Codable, Comparable, Equatable, Sendable {
+  public let id: String
+  public let completed: Bool
+  public let due: Date?
+  public let title: String
 
-  internal static func < (left: PageEntry, right: PageEntry) -> Bool {
+  public static func < (left: Self, right: Self) -> Bool {
     if left.completed != right.completed {
       return right.completed
     }
