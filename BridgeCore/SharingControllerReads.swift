@@ -14,7 +14,7 @@ import Foundation
 #endif
 
 extension SharingController {
-  internal func require(_ id: UUID, list: String, action: Mutation.Action?) throws -> UInt64 {
+  internal func require(_ id: UUID, list: String, action: Mutation.Action?) throws {
     guard running, store.authorized, let client = clients[id],
       client.info.rights.lists.contains(list),
       try store.lists().contains(where: { $0.id == list })
@@ -26,7 +26,6 @@ extension SharingController {
     } else if !client.info.rights.read {
       throw BridgeFailure.denied
     }
-    return client.revision
   }
 
   private func openCursor(_ value: String?, client: UUID, list: String) throws -> PageEntry? {
@@ -60,7 +59,7 @@ extension SharingController {
     _ token: String, list: String, after: String? = nil, before: String? = nil
   ) async throws -> ReminderPage {
     let id: UUID = try session(token, csrf: nil)
-    let revision: UInt64 = try require(id, list: list, action: nil)
+    try require(id, list: list, action: nil)
     guard after == nil || before == nil else { throw BridgeFailure.invalid }
     let afterKey: PageEntry? = try openCursor(after, client: id, list: list)
     let beforeKey: PageEntry? = try openCursor(before, client: id, list: list)
@@ -71,7 +70,7 @@ extension SharingController {
     defer { activeReads.remove(id) }
     let entries: [PageEntry] = try await store.readOrder(in: list)
     _ = try session(token, csrf: nil)
-    guard try require(id, list: list, action: nil) == revision else { throw BridgeFailure.denied }
+    try require(id, list: list, action: nil)
     // EventKit has no paged fetch API. Only identifiers survive its fetch; at
     // most one page is converted to wire snapshots. Cursors are not grants.
     // The store's order is stable and meaningful; deduplicate without reordering.
@@ -91,7 +90,7 @@ extension SharingController {
       items: items, ordered: ordered, list: list
     )
     _ = try session(token, csrf: nil)
-    guard try require(id, list: list, action: nil) == revision else { throw BridgeFailure.denied }
+    try require(id, list: list, action: nil)
     var sections: [String: SectionLabel] = [:]
     for item in items { sections[item.id] = labels[item.id] ?? .unavailable }
     return ReminderPage(
