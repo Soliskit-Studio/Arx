@@ -16,10 +16,18 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch replaces a run still in progress.
+# Scheduled and manual runs use a separate group so they never cancel
+# or replace push or pull request runs, queued or running.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '-weekly' || '' }}
+  cancel-in-progress: true
+
 jobs:
   lockfile-capture:
     if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select Xcode 27.2
@@ -117,6 +125,7 @@ jobs:
   # dispatches and the weekly run always run it.
   changes:
     runs-on: ubuntu-22.04
+    timeout-minutes: 5
     outputs:
       safari: ${{ steps.filter.outputs.safari }}
     steps:
@@ -139,8 +148,16 @@ jobs:
           fi
   build:
     runs-on: xcode-27
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            .build
+          key: v1-build-macos-${{ hashFiles('Package.resolved') }}
+          restore-keys: v1-build-macos-
       - name: Fail on CRLF line endings
         run: |
           if git grep -Il "$(printf '\r')"; then
@@ -318,6 +335,7 @@ jobs:
   mac-screenshot:
     needs: build
     runs-on: xcode-27
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select Xcode 27.2
@@ -362,14 +380,29 @@ jobs:
 
   browser-proof:
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tooling/swift.tar.gz
+          key: v1-swift-6.4.1-ubuntu2204-tarball
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/org.swift.swiftpm
+            .build
+          key: v1-browser-proof-linux-${{ hashFiles('Package.resolved') }}
+          restore-keys: v1-browser-proof-linux-
       - name: Install the pinned Swift toolchain
         run: |
           set -euo pipefail
-          curl --fail --location --retry 2 -o "$RUNNER_TEMP/swift.tar.gz" https://download.swift.org/swift-6.4.1-release/ubuntu2204/swift-6.4.1-RELEASE/swift-6.4.1-RELEASE-ubuntu22.04.tar.gz
-          echo "e9ec2ff05ac0fc89bf2e7cecdee5da4d398898a768d7ee2b86a59d2a7f01c44b  $RUNNER_TEMP/swift.tar.gz" | sha256sum --check
-          tar -xzf "$RUNNER_TEMP/swift.tar.gz" -C "$RUNNER_TEMP"
+          mkdir -p .tooling
+          if [ ! -f .tooling/swift.tar.gz ]; then
+            curl --fail --location --retry 2 -o .tooling/swift.tar.gz https://download.swift.org/swift-6.4.1-release/ubuntu2204/swift-6.4.1-RELEASE/swift-6.4.1-RELEASE-ubuntu22.04.tar.gz
+          fi
+          echo "e9ec2ff05ac0fc89bf2e7cecdee5da4d398898a768d7ee2b86a59d2a7f01c44b  .tooling/swift.tar.gz" | sha256sum --check
+          tar -xzf .tooling/swift.tar.gz -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/swift-6.4.1-RELEASE-ubuntu22.04/usr/bin" >> "$GITHUB_PATH"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -397,8 +430,16 @@ jobs:
     needs: changes
     if: needs.changes.outputs.safari == 'true'
     runs-on: xcode-27
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            .build
+          key: v1-safari-proof-macos-${{ hashFiles('Package.resolved') }}
+          restore-keys: v1-safari-proof-macos-
       - name: Select Xcode 27.2
         run: |
           if [ -d /Applications/Xcode_27.2.app ]; then
@@ -427,8 +468,16 @@ jobs:
   # Advisory: not a required check and not in slow-legs' needs.
   ui-tests:
     runs-on: xcode-27
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            .build-ui-tests
+          key: v1-ui-tests-macos-${{ hashFiles('Package.resolved') }}
+          restore-keys: v1-ui-tests-macos-
       - name: Select Xcode 27.2
         run: |
           if [ ! -d /Applications/Xcode_27.2.app ]; then
@@ -448,6 +497,7 @@ jobs:
     if: always()
     needs: [changes, safari-proof]
     runs-on: ubuntu-22.04
+    timeout-minutes: 5
     steps:
       - name: Aggregate the gated legs
         env:
