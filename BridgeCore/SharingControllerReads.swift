@@ -125,7 +125,9 @@ extension SharingController {
 
 // The window after or before the boundary key. The sealed key, not the
 // boundary's identity, locates the window, so a boundary that was completed
-// or deleted since still yields the page that follows it.
+// or deleted since still yields the page that follows it. Only when nothing
+// beyond the boundary remains at all, recover the nearest remaining page
+// rather than claiming the whole list is empty.
 private func pageWindow(
   ordered: [PageEntry], after: PageEntry?, before: PageEntry?, reverse: Bool
 ) -> [PageEntry] {
@@ -136,6 +138,9 @@ private func pageWindow(
     candidates = ordered.filter { entry in entry < before }
   } else {
     candidates = ordered
+  }
+  if candidates.isEmpty, after != nil || before != nil {
+    return reverse ? Array(ordered.prefix(100)) : Array(ordered.suffix(100))
   }
   return reverse ? Array(candidates.suffix(100)) : Array(candidates.prefix(100))
 }
