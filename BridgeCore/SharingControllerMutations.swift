@@ -19,11 +19,15 @@ extension SharingController {
       }
       try basic.validate()
       if fields.alarms != command.base?.fields.alarms {
-        guard fields.alarms.count <= maxAlarmsPerReminder else { throw BridgeFailure.invalid }
+        guard fields.alarms.count <= ReminderFields.maxAlarmsPerReminder else {
+          throw BridgeFailure.invalid
+        }
         for alarm in fields.alarms { try alarm.validate() }
       }
       if fields.repeats != command.base?.fields.repeats {
-        guard fields.repeats.count <= maxRepeatRules else { throw BridgeFailure.invalid }
+        guard fields.repeats.count <= ReminderFields.maxRepeatRulesPerReminder else {
+          throw BridgeFailure.invalid
+        }
         for rule in fields.repeats { try rule.validate() }
       }
     }
