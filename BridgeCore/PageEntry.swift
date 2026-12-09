@@ -18,6 +18,13 @@ public struct PageEntry: Codable, Comparable, Equatable, Sendable {
   public let due: Date?
   public let title: String
 
+  public init(id: String, completed: Bool, due: Date?, title: String) {
+    self.id = id
+    self.completed = completed
+    self.due = due
+    self.title = title
+  }
+
   public static func < (left: Self, right: Self) -> Bool {
     if left.completed != right.completed {
       return right.completed
