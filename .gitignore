@@ -38,3 +38,6 @@ effective-entitlements.plist
 /swiftpm/xcode/package.xcworkspace/
 /swiftpm/xcode/xcshareddata/xcschemes/
 .tooling/
+
+# Python bytecode caches
+__pycache__/
