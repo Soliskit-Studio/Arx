@@ -31,6 +31,8 @@ effective-entitlements.plist
 
 # Local native-test build products
 /.build-unit-tests/
+/.build-ui-tests/
+/safari-evidence/
 
 # Xcode-generated Swift package workspaces and schemes
 /.swiftpm/xcode/package.xcworkspace/

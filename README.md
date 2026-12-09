@@ -20,7 +20,7 @@ Section names are read only. Each reminder in a page read carries its Reminders 
 
 The listener binds to `127.0.0.1`. The HTTPS connector makes it remotely reachable; pairing authenticates clients. Cloudflare can process the proxied reminder traffic. An optional Cloudflare Access login is not configured by Arx. Verify the connector and authentication before enabling remote access.
 
-Pairing secrets are single-use and expire after two minutes. Enter them privately in the browser, never a URL, chat, log or screenshot. Cookies are Secure, HttpOnly and SameSite=Strict. Sessions expire after 24 hours or 30 idle minutes; background checks count as activity. Stop or restart clears all grants and sessions. Revocation blocks new requests, not copies already seen or changes already saved.
+Pairing secrets are single-use and expire after two minutes. Enter them privately in the browser, never a URL, chat, log or screenshot. Cookies are Secure, HttpOnly and SameSite=Strict. Sessions expire after 24 hours or 30 idle minutes; status checks do not extend the idle limit. Stop or restart clears all grants and sessions. Revocation blocks new requests, not copies already seen or changes already saved.
 
 The app requests Reminders only. It does not manage lists, install a service or prevent sleep. Tags, subtasks, attachments, assignments and Smart Lists are outside the supported interface. Email and file/URL-opening alarm actions are excluded.
 
@@ -28,6 +28,7 @@ The app requests Reminders only. It does not manage lists, install a service or 
 
 - A Mac running macOS 27.2 or later.
 - Xcode 27.2 with Swift 6.2 or later (CI selects Xcode 27.2).
+- Python 3, which the commit-msg hook in `lefthook.yml` runs (`python3 .credit-guard/hook_entry.py commit-msg`), for development checks only.
 - Node 26.13.0 for development checks and browser tests. The Mac app does not need Node to run.
 - Homebrew (installation instructions at https://brew.sh), to install the `cloudflared` connector (remote access only).
 - A Cloudflare account and a domain on Cloudflare (remote access only).
@@ -37,7 +38,7 @@ The app requests Reminders only. It does not manage lists, install a service or 
 Clone the repository and open the project on the Mac:
 
 ```sh
-git clone https://github.com/soliskit/Arx.git
+git clone https://github.com/Soliskit-Studio/Arx.git
 cd Arx
 open Arx.xcodeproj
 ```
@@ -75,7 +76,7 @@ The bridge listens on `127.0.0.1` only, on port 8765 by default. To reach it fro
 
    cloudflared reads the `TUNNEL_TOKEN` environment variable. Control-C stops the connector; run `unset TUNNEL_TOKEN` or close the shell to clear the token afterward. Consult current Cloudflare instructions for token handling.
 5. Under the tunnel's **Routes**, add a published application. Choose an unused single-level subdomain on your domain (for example `reminders.example.com`); deeper levels can require paid certificate features. Leave the route path empty. Set the service URL to `http://127.0.0.1:8765`, matching the app's local port. Verify the hostname is unused before creating DNS. Do not create SSH, SMB, RDP, bastion or private-network routes for this app. Consider a separate Cloudflare Access identity gate before publishing, and verify any chosen gate with the intended client rather than assuming compatibility.
-6. In Arx, enter the exact HTTPS origin (for example `https://reminders.example.com`) and the local port, then start the bridge. The start button reads **Listener running** and the status line shows `Listening on 127.0.0.1:<port>. Remote HTTPS connectivity is not yet verified.` once the listener is up. That confirms the local listener only, not remote connectivity.
+6. In Arx, enter the exact HTTPS origin (for example `https://reminders.example.com`) and the local port (1024 to 65535), then start the bridge. The start button reads **Listener running** and the status line shows `Listening on 127.0.0.1:<port>. Remote HTTPS connectivity is not yet verified.` once the listener is up. That confirms the local listener only, not remote connectivity.
 
 The Mac must stay awake and online with Arx and the foreground connector running. Sleep, quitting or losing connectivity interrupts access.
 
@@ -99,7 +100,7 @@ bash scripts/install-linters.sh
 swift package --disable-sandbox lefthook install
 swift package --disable-sandbox lefthook validate
 npm run lint
-swift format lint --strict --recursive BridgeCore BridgeCoreTests BridgeFixtureServer Arx ArxTests ArxUITests Package.swift
+swift format lint --strict --recursive BridgeCore BridgeCoreTests BridgeFixtureServer Arx ArxTests ArxUITests Package.swift scripts/fixture-display.swift
 swift test
 ```
 

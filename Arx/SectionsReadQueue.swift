@@ -9,7 +9,7 @@
 //  list is still waiting share that waiting read. At most one helper runs, and
 //  at most one read per list waits. A read that has not started within the
 //  start deadline is dropped and its callers get Unknown, so a page never waits
-//  longer than that deadline plus one helper run (35 seconds).
+//  longer than that deadline plus one helper run (10 plus 35 seconds, so 45).
 //
 
 import Foundation
