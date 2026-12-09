@@ -43,7 +43,6 @@ public final class SharingController {
     internal var csrf: String?
     internal var issued: Date?
     internal var lastSeen: Date?
-    internal var revision: UInt64 = 0
     internal var operations: [UUID: (Data, SharedReminder?)] = [:]
     internal var uncertain: Set<UUID> = []
   }
