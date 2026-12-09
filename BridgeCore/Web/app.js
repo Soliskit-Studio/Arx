@@ -254,8 +254,17 @@ async function checkSession() {
   }
 }
 setInterval(() => {
+  // A hidden tab pays for a poll nobody sees; check again when it returns.
+  if (document.hidden) {
+    return;
+  }
   void checkSession();
 }, 30000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    void checkSession();
+  }
+});
 async function start() {
   try {
     await refresh();
