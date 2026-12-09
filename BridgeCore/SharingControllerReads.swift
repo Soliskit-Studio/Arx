@@ -29,7 +29,7 @@ extension SharingController {
     return client.revision
   }
 
-  private func openCursor(_ value: String?, client: UUID, list: String) throws -> String? {
+  private func openCursor(_ value: String?, client: UUID, list: String) throws -> PageEntry? {
     guard let value else {
       return nil
     }
@@ -43,7 +43,7 @@ extension SharingController {
       return cursor.boundary
     } catch { throw BridgeFailure.invalid }
   }
-  private func sealCursor(_ boundary: String?, client: UUID, list: String) throws -> String? {
+  private func sealCursor(_ boundary: PageEntry?, client: UUID, list: String) throws -> String? {
     guard let boundary else {
       return nil
     }
@@ -62,35 +62,40 @@ extension SharingController {
     let id: UUID = try session(token, csrf: nil)
     let revision: UInt64 = try require(id, list: list, action: nil)
     guard after == nil || before == nil else { throw BridgeFailure.invalid }
-    let afterID: String? = try openCursor(after, client: id, list: list)
-    let beforeID: String? = try openCursor(before, client: id, list: list)
+    let afterKey: PageEntry? = try openCursor(after, client: id, list: list)
+    let beforeKey: PageEntry? = try openCursor(before, client: id, list: list)
     guard activeReads.count < maxReadsPerClient, !activeReads.contains(id) else {
       throw BridgeFailure.rateLimited
     }
     activeReads.insert(id)
     defer { activeReads.remove(id) }
-    let identifiers: [String] = try await store.reminderIDs(in: list)
+    let entries: [PageEntry] = try await store.readOrder(in: list)
     _ = try session(token, csrf: nil)
     guard try require(id, list: list, action: nil) == revision else { throw BridgeFailure.denied }
     // EventKit has no paged fetch API. Only identifiers survive its fetch; at
     // most one page is converted to wire snapshots. Cursors are not grants.
     // The store's order is stable and meaningful; deduplicate without reordering.
     var seen: Set<String> = []
-    let ordered: [String] = identifiers.filter { seen.insert($0).inserted }
-    let page: [String] = pageWindow(
+    let ordered: [PageEntry] = entries.filter { seen.insert($0.id).inserted }
+    let page: [PageEntry] = pageWindow(
       ordered: ordered,
-      afterID: afterID,
-      beforeID: beforeID,
-      before: before
+      after: afterKey,
+      before: beforeKey,
+      reverse: before != nil
     )
     // Current store membership, not the asynchronous snapshot, is authoritative.
-    let items: [SharedReminder] = currentPageItems(page: page, list: list, store: store)
+    let items: [SharedReminder] = currentPageItems(page: page.map(\.id), list: list, store: store)
     // Labels are read after the items so that they describe the same page. Re-check the
     // client's access afterwards, as for the identifier fetch above.
-    // A list over the helper's bound reads as Unknown without starting a read. The
-    // count comes from this same fetch, so a list that shrinks is read again.
+    // A list over the helper's bound reads as Unknown without starting a read.
+    // Completed reminders do not count toward the bound, and the helper reads
+    // incomplete reminders only, so the two counts cannot diverge. The count
+    // comes from this same fetch, so a list that shrinks is read again.
+    let incompleteCount: Int = ordered.reduce(0) { count, entry in
+      count + (entry.completed ? 0 : 1)
+    }
     let labels: [String: SectionLabel] =
-      identifiers.count > ReminderPage.sectionReadLimit
+      incompleteCount > ReminderPage.sectionReadLimit
       ? Dictionary(
         items.map { item in
           (item.id, SectionLabel.unknown("list over \(ReminderPage.sectionReadLimit) reminders"))
@@ -118,24 +123,21 @@ extension SharingController {
   }
 }
 
-// One page of identifiers around the open cursors. A concurrent deletion may
-// remove everything beyond a valid boundary; recover the nearest remaining
-// page rather than claiming the whole list is empty.
+// The window after or before the boundary key. The sealed key, not the
+// boundary's identity, locates the window, so a boundary that was completed
+// or deleted since still yields the page that follows it.
 private func pageWindow(
-  ordered: [String], afterID: String?, beforeID: String?, before: String?
-) -> [String] {
-  let candidates: [String]
-  if let afterID {
-    candidates = ordered.firstIndex(of: afterID).map { Array(ordered[($0 + 1)...]) } ?? []
-  } else if let beforeID {
-    candidates = ordered.firstIndex(of: beforeID).map { Array(ordered[..<$0]) } ?? []
+  ordered: [PageEntry], after: PageEntry?, before: PageEntry?, reverse: Bool
+) -> [PageEntry] {
+  let candidates: [PageEntry]
+  if let after {
+    candidates = ordered.filter { entry in entry > after }
+  } else if let before {
+    candidates = ordered.filter { entry in entry < before }
   } else {
     candidates = ordered
   }
-  if candidates.isEmpty, afterID != nil || beforeID != nil {
-    return before == nil ? Array(ordered.suffix(100)) : Array(ordered.prefix(100))
-  }
-  return before == nil ? Array(candidates.prefix(100)) : Array(candidates.suffix(100))
+  return reverse ? Array(candidates.suffix(100)) : Array(candidates.prefix(100))
 }
 
 @MainActor

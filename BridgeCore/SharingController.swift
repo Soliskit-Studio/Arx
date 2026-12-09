@@ -51,7 +51,7 @@ public final class SharingController {
   internal struct Cursor: Codable {
     internal var client: UUID
     internal var list: String
-    internal var boundary: String
+    internal var boundary: PageEntry
   }
 
   /// The reminder store this controller shares with paired clients.

@@ -6,7 +6,9 @@ public protocol ReminderStore: AnyObject {
   var authorized: Bool { get }
 
   func lists() throws -> [ReminderList]
-  func reminderIDs(in list: String) async throws -> [String]
+  /// The list's reminders in read order, each with the key it sorts by.
+  /// Cursors seal this key, so a boundary that vanished still finds its page.
+  func readOrder(in list: String) async throws -> [PageEntry]
   func current(_ id: String) throws -> SharedReminder
   func create(in list: String, fields: ReminderFields) throws -> SharedReminder
   func save(_ item: SharedReminder, replacing base: SharedReminder) throws -> SharedReminder

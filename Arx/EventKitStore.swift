@@ -25,26 +25,20 @@ internal final class EventKitStore: ReminderStore {
     }
   }
 
-  // Completed reminders are not listed, so they never fill a page. The order
-  // is stable and meaningful: due date, then title, then identifier. This is
-  // nonisolated because EventKit invokes the fetch completion on its own
-  // queue; an isolated closure there traps on the executor assertion.
-  nonisolated private static func visibleOrder(_ rows: [EKReminder]) -> [String] {
-    let visible: [EKReminder] = rows.filter { !$0.isCompleted }
-    let ordered: [EKReminder] = visible.sorted { left, right in
-      let leftDate: Date = left.dueDateComponents?.date ?? .distantFuture
-      let rightDate: Date = right.dueDateComponents?.date ?? .distantFuture
-      if leftDate != rightDate {
-        return leftDate < rightDate
-      }
-      let leftTitle: String = left.title ?? ""
-      let rightTitle: String = right.title ?? ""
-      if leftTitle != rightTitle {
-        return leftTitle < rightTitle
-      }
-      return left.calendarItemIdentifier < right.calendarItemIdentifier
+  // Completed reminders stay in the order, sorted last, so the browser can
+  // still reopen them. This is nonisolated because EventKit invokes the fetch
+  // completion on its own queue; an isolated closure there traps on the
+  // executor assertion.
+  nonisolated private static func visibleOrder(_ rows: [EKReminder]) -> [PageEntry] {
+    let entries: [PageEntry] = rows.map { row in
+      PageEntry(
+        id: row.calendarItemIdentifier,
+        completed: row.isCompleted,
+        due: row.dueDateComponents?.date,
+        title: row.title ?? ""
+      )
     }
-    return ordered.map(\.calendarItemIdentifier)
+    return entries.sorted()
   }
 
   internal func connect() async throws {
@@ -61,14 +55,14 @@ internal final class EventKitStore: ReminderStore {
       )
     }
   }
-  internal func reminderIDs(in list: String) async throws -> [String] {
+  internal func readOrder(in list: String) async throws -> [PageEntry] {
     let calendar: EKCalendar = try calendar(list)
     let predicate: NSPredicate = store.predicateForReminders(in: [calendar])
     // The completion inherits this class's main actor isolation, but EventKit
     // invokes it on EventKit's own queue; an isolated inner closure there
     // traps on the executor assertion. All work lives in the nonisolated
     // helper, and the completion only resumes the continuation.
-    let identifiers: [String] = try await withCheckedThrowingContinuation { continuation in
+    let entries: [PageEntry] = try await withCheckedThrowingContinuation { continuation in
       store.fetchReminders(matching: predicate) { rows in
         guard let rows else {
           continuation.resume(throwing: BridgeFailure.unavailable)
@@ -78,7 +72,7 @@ internal final class EventKitStore: ReminderStore {
       }
     }
     try access()
-    return identifiers
+    return entries
   }
   /// Read-only. The helper receives only the list this client may already read.
   internal func sectionLabels(in list: String, ids: [String]) async -> [String: SectionLabel] {

@@ -106,6 +106,29 @@ internal struct SectionsReadTests {
   }
 
   @Test
+  internal func completedRemindersDoNotCountTowardTheReadLimit() async throws {
+    let fixture: SectionsFixture = try setup(lists: ["inbox"])
+    let store: FixtureStore = fixture.store
+    let controller: SharingController = fixture.controller
+    let token: String = fixture.token
+    // "book" plus the added incomplete rows is exactly at the limit; the
+    // completed rows on top would overflow it if they still counted.
+    for index in 0..<(ReminderPage.sectionReadLimit - 1) {
+      let id: String = String(format: "r-%03d", index)
+      store.rows[id] = .init(id: id, listID: "inbox", fields: .init(title: id))
+    }
+    for index in 0..<50 {
+      let id: String = String(format: "done-%03d", index)
+      var fields: ReminderFields = ReminderFields(title: id)
+      fields.completed = true
+      store.rows[id] = .init(id: id, listID: "inbox", fields: fields)
+    }
+    let page: ReminderPage = try await controller.read(token, list: "inbox")
+    #expect(store.sectionReadCount == 1)
+    #expect(page.items.count == 100)
+  }
+
+  @Test
   internal func wireShapeIsNameOrReasonAndPageDecodes() async throws {
     let fixture: SectionsFixture = try setup(lists: ["inbox"])
     let store: FixtureStore = fixture.store

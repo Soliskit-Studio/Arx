@@ -11,8 +11,8 @@ internal final class OutcomeStore: ReminderStore {
   internal var authorized: Bool { fixture.authorized }
 
   internal func lists() throws -> [ReminderList] { try fixture.lists() }
-  internal func reminderIDs(in list: String) async throws -> [String] {
-    try await fixture.reminderIDs(in: list)
+  internal func readOrder(in list: String) async throws -> [PageEntry] {
+    try await fixture.readOrder(in: list)
   }
   internal func current(_ id: String) throws -> SharedReminder { try fixture.current(id) }
   internal func create(in list: String, fields: ReminderFields) throws -> SharedReminder {
