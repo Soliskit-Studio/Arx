@@ -327,9 +327,9 @@ internal struct SharingTests {
     // ahead to the last one.
     store.rows[String(format: "boundary-%06d", 99)]?.fields.completed = true
     let next: ReminderPage = try await controller.read(token, list: "inbox", after: first.next)
-    #expect(next.items.map(\.id) == (100..<105).map { index in
-      String(format: "boundary-%06d", index)
-    } + [String(format: "boundary-%06d", 99)])
+    let tail: [String] = (100..<105).map { index in String(format: "boundary-%06d", index) }
+    let want: [String] = tail + [String(format: "boundary-%06d", 99)]
+    #expect(next.items.map(\.id) == want)
     #expect(next.items.last?.fields.completed == true)
     #expect(next.next == nil)
   }
