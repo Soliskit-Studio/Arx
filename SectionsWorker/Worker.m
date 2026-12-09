@@ -251,7 +251,12 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
                     ![calendar.source.sourceIdentifier isEqual:input[@"sourceID"]])
                     return refused(@"identity_source_unverified");
                 marker(@"sections.enumerate", NO);
-                predicate = [store predicateForRemindersInCalendars:@[calendar]];
+                // Completed reminders stay paged by the bridge; the helper
+                // reads incomplete ones only, so its bound matches the
+                // bridge's incomplete count and the two cannot diverge.
+                predicate = [store predicateForIncompleteRemindersWithDueDateStarting:nil
+                                                                            ending:nil
+                                                                         calendars:@[calendar]];
                 if (!predicate) return refused(@"selection_unavailable");
                 done = dispatch_semaphore_create(0);
                 [store fetchRemindersMatchingPredicate:predicate completion:^(NSArray<EKReminder *> *found) {

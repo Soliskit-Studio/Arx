@@ -1,8 +1,10 @@
 import Foundation
 
 public struct ReminderPage: Codable, Sendable {
-  /// Section names are read only for lists up to this many reminders, matching the
-  /// native helper's own whole-list bound. Larger lists read as Unknown.
+  /// Section names are read only for lists up to this many incomplete reminders,
+  /// matching the native helper's own bound. Larger lists read as Unknown.
+  /// Completed reminders stay listed so they can be reopened; their sections
+  /// read as Unknown.
   public static let sectionReadLimit: Int = 200
   public var items: [SharedReminder]
   /// Section label per reminder id on this page. Kept apart from `SharedReminder`
