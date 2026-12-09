@@ -83,20 +83,20 @@ extension SharingController {
       if let previous = clients[id]?.operations[command.operationID] {
         outcome = .committed
         guard previous.0 == encoded else { throw BridgeFailure.conflict }
-        _ = try require(id, list: command.listID, action: command.action)
+        try require(id, list: command.listID, action: command.action)
         guard let prior = previous.1 else {
           return nil
         }
         // Certainty survives access changes, but cached contents do not cross them.
         let current: SharedReminder = try store.current(prior.id)
-        _ = try require(id, list: current.listID, action: nil)
+        try require(id, list: current.listID, action: nil)
         return current
       }
       guard clients[id]?.uncertain.contains(command.operationID) != true else {
         throw BridgeFailure.ambiguous
       }
       outcome = .refused
-      _ = try require(id, list: command.listID, action: command.action)
+      try require(id, list: command.listID, action: command.action)
       // The replay record is never evicted: a session past the cap must pair again.
       let recordedOps: Int =
         (clients[id]?.operations.count ?? 0) + (clients[id]?.uncertain.count ?? 0)
@@ -138,7 +138,7 @@ extension SharingController {
 
     case .move:
       guard let destination = command.destination else { throw BridgeFailure.invalid }
-      _ = try require(id, list: destination, action: .move)
+      try require(id, list: destination, action: .move)
       current.listID = destination
       outcome = .unknown
       clients[id]?.uncertain.insert(command.operationID)
