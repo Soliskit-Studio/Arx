@@ -178,6 +178,10 @@ internal final class EventKitStore: ReminderStore {
     var basic: ReminderFields = fields
     basic.repeats = []
     basic.alarms = []
+    if fields.url == base?.fields.url {
+      // An unchanged link was accepted by Reminders already; skip rechecking it.
+      basic.url = nil
+    }
     try basic.validate()
     // Validate every changed advanced field before touching the EventKit object.
     try validateAdvanced(fields, base: base)
@@ -290,15 +294,28 @@ private func alarmSnapshot(_ alarm: EKAlarm, unsupported: inout Bool) -> Reminde
     unsupported = true
     return nil
   }
-  if let geo = alarm.structuredLocation?.geoLocation {
+  // A custom sound is dropped by the plain snapshot below; refuse edits instead.
+  if alarm.type == .audio, alarm.soundName != nil {
+    unsupported = true
+    return nil
+  }
+  if let location = alarm.structuredLocation {
+    // A location without coordinates, no proximity setting, or a date combined
+    // with a location cannot round-trip; refuse edits instead of rewriting the
+    // alarm into a plainer one.
+    guard let geo = location.geoLocation, alarm.proximity != .none, alarm.absoluteDate == nil
+    else {
+      unsupported = true
+      return nil
+    }
     return ReminderAlarm(
       absoluteDate: nil,
       relativeOffset: nil,
       latitude: geo.coordinate.latitude,
       longitude: geo.coordinate.longitude,
-      radius: alarm.structuredLocation?.radius ?? 0,
+      radius: location.radius,
       proximity: alarm.proximity == .enter ? "enter" : "leave",
-      label: alarm.structuredLocation?.title
+      label: location.title
     )
   }
   return ReminderAlarm(

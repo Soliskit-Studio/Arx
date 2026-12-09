@@ -13,6 +13,10 @@ extension SharingController {
       var basic: ReminderFields = fields
       basic.alarms = []
       basic.repeats = []
+      if fields.url == command.base?.fields.url {
+        // An unchanged link was accepted by Reminders already; skip rechecking it.
+        basic.url = nil
+      }
       try basic.validate()
       if fields.alarms != command.base?.fields.alarms {
         guard fields.alarms.count <= maxAlarmsPerReminder else { throw BridgeFailure.invalid }

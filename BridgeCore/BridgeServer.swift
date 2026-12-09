@@ -39,6 +39,9 @@ public struct BridgeServer: Sendable {
     var rights: ClientRights
     var csrf: String
   }
+  private struct EndSessionResponse: Encodable {
+    var ended: Bool
+  }
   private struct ErrorResponse: Encodable {
     var error: String
     var code: String
@@ -86,7 +89,7 @@ public struct BridgeServer: Sendable {
     for path in webContentTypes.keys.sorted() + ["/api/session", "/api/lists"] {
       router.get(RouterPath(path)) { request, _ in try await handle(request) }
     }
-    for path in ["/api/pair", "/api/read", "/api/mutate"] {
+    for path in ["/api/pair", "/api/read", "/api/mutate", "/api/session/end"] {
       router.post(RouterPath(path)) { request, _ in try await handle(request) }
     }
     var logger: Logger = Logger(label: "ArxBridge")
@@ -233,6 +236,13 @@ public struct BridgeServer: Sendable {
     }
     if path == "/api/lists" {
       return try json(try await sharing.sharedLists(token))
+    }
+    if path == "/api/session/end" {
+      guard header("X-CSRF-Token", request) == (try await sharing.sessionState(token)).csrf else {
+        throw BridgeFailure.denied
+      }
+      await sharing.endSession(token)
+      return try json(EndSessionResponse(ended: true))
     }
     // Read is POST so list identifiers don't enter access-log URLs/history.
     if path == "/api/read" {

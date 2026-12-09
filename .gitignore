@@ -37,3 +37,4 @@ effective-entitlements.plist
 /.swiftpm/xcode/xcshareddata/xcschemes/
 /swiftpm/xcode/package.xcworkspace/
 /swiftpm/xcode/xcshareddata/xcschemes/
+.tooling/
