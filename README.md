@@ -75,7 +75,7 @@ The bridge listens on `127.0.0.1` only, on port 8765 by default. To reach it fro
 
    cloudflared reads the `TUNNEL_TOKEN` environment variable. Control-C stops the connector; run `unset TUNNEL_TOKEN` or close the shell to clear the token afterward. Consult current Cloudflare instructions for token handling.
 5. Under the tunnel's **Routes**, add a published application. Choose an unused single-level subdomain on your domain (for example `reminders.example.com`); deeper levels can require paid certificate features. Leave the route path empty. Set the service URL to `http://127.0.0.1:8765`, matching the app's local port. Verify the hostname is unused before creating DNS. Do not create SSH, SMB, RDP, bastion or private-network routes for this app. Consider a separate Cloudflare Access identity gate before publishing, and verify any chosen gate with the intended client rather than assuming compatibility.
-6. In Arx, enter the exact HTTPS origin (for example `https://reminders.example.com`) and the local port, then start the bridge and wait for **Listener running**. That confirms the local listener only, not remote connectivity.
+6. In Arx, enter the exact HTTPS origin (for example `https://reminders.example.com`) and the local port, then start the bridge. The start button reads **Listener running** and the status line shows `Listening on 127.0.0.1:<port>. Remote HTTPS connectivity is not yet verified.` once the listener is up. That confirms the local listener only, not remote connectivity.
 
 The Mac must stay awake and online with Arx and the foreground connector running. Sleep, quitting or losing connectivity interrupts access.
 
