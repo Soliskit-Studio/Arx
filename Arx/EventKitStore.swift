@@ -25,10 +25,8 @@ internal final class EventKitStore: ReminderStore {
     }
   }
 
-  // Completed reminders stay in the order, sorted last, so the browser can
-  // still reopen them. This is nonisolated because EventKit invokes the fetch
-  // completion on its own queue; an isolated closure there traps on the
-  // executor assertion.
+  // Completed reminders stay, sorted last, so the browser can reopen them.
+  // Nonisolated: an isolated completion traps on EventKit's own queue.
   nonisolated private static func visibleOrder(_ rows: [EKReminder]) -> [PageEntry] {
     let entries: [PageEntry] = rows.map { row in
       PageEntry(
@@ -58,10 +56,8 @@ internal final class EventKitStore: ReminderStore {
   internal func readOrder(in list: String) async throws -> [PageEntry] {
     let calendar: EKCalendar = try calendar(list)
     let predicate: NSPredicate = store.predicateForReminders(in: [calendar])
-    // The completion inherits this class's main actor isolation, but EventKit
-    // invokes it on EventKit's own queue; an isolated inner closure there
-    // traps on the executor assertion. All work lives in the nonisolated
-    // helper, and the completion only resumes the continuation.
+    // All work lives in the nonisolated helper; the completion only resumes
+    // the continuation.
     let entries: [PageEntry] = try await withCheckedThrowingContinuation { continuation in
       store.fetchReminders(matching: predicate) { rows in
         guard let rows else {

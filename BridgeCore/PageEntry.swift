@@ -1,34 +1,29 @@
+//
+//  PageEntry.swift
+//  Arx
+//
+//  Created by David Solis on 12/8/26.
+//
+
 import Foundation
 
-/// A reminder's place in the read order. Incomplete reminders come first so a
-/// page of work is not buried under done items; completed reminders stay in
-/// the order so the browser can still reopen them. The whole key travels in
-/// the sealed cursor, so a boundary that vanished still finds its page.
-public struct PageEntry: Codable, Equatable, Sendable {
-  public var id: String
-  public var completed: Bool
-  public var due: Date?
-  public var title: String
+/// A row's position in a list's stable read order: incomplete rows first,
+/// then due date, then title, then id. Unscheduled rows sort after dated
+/// ones. Sealed page boundaries store the whole entry so a row that turned
+/// completed or vanished between visits still compares: the read resumes
+/// where the order passed the boundary instead of skipping to the last page.
+internal struct PageEntry: Codable, Comparable, Equatable, Sendable {
+  internal let id: String
+  internal let completed: Bool
+  internal let due: Date?
+  internal let title: String
 
-  public init(id: String, completed: Bool, due: Date?, title: String) {
-    self.id = id
-    self.completed = completed
-    self.due = due
-    self.title = title
-  }
-}
-
-extension PageEntry: Comparable {
-  /// The order is stable and meaningful: incomplete before completed, then
-  /// due date, then title, then identifier. Undated reminders sort last.
-  public static func < (left: PageEntry, right: PageEntry) -> Bool {
+  internal static func < (left: PageEntry, right: PageEntry) -> Bool {
     if left.completed != right.completed {
-      return !left.completed
+      return right.completed
     }
-    let leftDate: Date = left.due ?? .distantFuture
-    let rightDate: Date = right.due ?? .distantFuture
-    if leftDate != rightDate {
-      return leftDate < rightDate
+    if left.due != right.due {
+      return (left.due ?? .distantFuture) < (right.due ?? .distantFuture)
     }
     if left.title != right.title {
       return left.title < right.title

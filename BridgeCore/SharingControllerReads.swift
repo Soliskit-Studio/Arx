@@ -87,21 +87,9 @@ extension SharingController {
     let items: [SharedReminder] = currentPageItems(page: page.map(\.id), list: list, store: store)
     // Labels are read after the items so that they describe the same page. Re-check the
     // client's access afterwards, as for the identifier fetch above.
-    // A list over the helper's bound reads as Unknown without starting a read.
-    // Completed reminders do not count toward the bound, and the helper reads
-    // incomplete reminders only, so the two counts cannot diverge. The count
-    // comes from this same fetch, so a list that shrinks is read again.
-    let incompleteCount: Int = ordered.reduce(0) { count, entry in
-      count + (entry.completed ? 0 : 1)
-    }
-    let labels: [String: SectionLabel] =
-      incompleteCount > ReminderPage.sectionReadLimit
-      ? Dictionary(
-        items.map { item in
-          (item.id, SectionLabel.unknown("list over \(ReminderPage.sectionReadLimit) reminders"))
-        }
-      ) { first, _ in first }
-      : await store.sectionLabels(in: list, ids: items.map(\.id))
+    let labels: [String: SectionLabel] = await pageLabels(
+      items: items, ordered: ordered, list: list
+    )
     _ = try session(token, csrf: nil)
     guard try require(id, list: list, action: nil) == revision else { throw BridgeFailure.denied }
     var sections: [String: SectionLabel] = [:]
@@ -120,6 +108,28 @@ extension SharingController {
         list: list
       )
     )
+  }
+
+  /// A list over the helper's bound reads as Unknown without starting a read.
+  /// Completed reminders do not count toward the bound, and the helper reads
+  /// incomplete reminders only, so the two counts cannot diverge. The count
+  /// comes from this same fetch, so a list that shrinks is read again.
+  private func pageLabels(
+    items: [SharedReminder],
+    ordered: [PageEntry],
+    list: String
+  ) async -> [String: SectionLabel] {
+    let incompleteCount: Int = ordered.reduce(0) { count, entry in
+      count + (entry.completed ? 0 : 1)
+    }
+    guard incompleteCount <= ReminderPage.sectionReadLimit else {
+      return Dictionary(
+        items.map { item in
+          (item.id, SectionLabel.unknown("list over \(ReminderPage.sectionReadLimit) reminders"))
+        }
+      ) { first, _ in first }
+    }
+    return await store.sectionLabels(in: list, ids: items.map(\.id))
   }
 }
 

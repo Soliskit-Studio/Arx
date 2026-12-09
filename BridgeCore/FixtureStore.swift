@@ -38,18 +38,19 @@ public final class FixtureStore: ReminderStore {
   /// still reopen them. The order is stable and meaningful: due date, then
   /// title, then identifier.
   public func readOrder(in list: String) async -> [PageEntry] {
-    let entries: [PageEntry] = rows.values.filter { row in
+    let rowsInList: [SharedReminder] = rows.values.filter { row in
       row.listID == list
-    }.map { row in
+    }
+    let entries: [PageEntry] = rowsInList.map { row in
       PageEntry(
         id: row.id,
         completed: row.fields.completed,
         due: row.fields.due.map { date in dueSortDate(date) },
         title: row.fields.title
       )
-    }.sorted()
+    }
     await beforeFetch?()
-    return entries
+    return entries.sorted()
   }
   public func sectionLabels(in _: String, ids: [String]) -> [String: SectionLabel] {
     sectionReadCount += 1
