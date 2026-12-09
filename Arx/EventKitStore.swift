@@ -222,7 +222,6 @@ private func applyAdvanced(
     reminder.alarms = fields.alarms.map(ekAlarm)
   }
   if fields.repeats != base?.fields.repeats {
-    for value in fields.repeats { try value.validate() }
     reminder.recurrenceRules = try fields.repeats.map(ekRecurrenceRule)
   }
 }
