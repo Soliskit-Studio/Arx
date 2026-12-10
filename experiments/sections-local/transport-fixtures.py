@@ -70,7 +70,16 @@ for key in scope:
 # A complete run of the fixture emits the reached markers then the result JSON.
 expected_prefix = INPUT_BEFORE + INPUT_AFTER + ENCODE_BEFORE + ENCODE_AFTER
 fixture_reply = b'{"reason":"fixture_no_provider","state":"unknown"}'
-result = check(b'{"action":"labels"}', 69)
+# The removed action is refused even with valid list identity and nonce fields.
+nonce = "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE"
+labels = {**scope, "action": "labels", "requestNonce": nonce}
+result = check(json.dumps(labels).encode(), 64)
+assert result.stdout == INPUT_BEFORE, result.stdout
+sections = {"action": "sections", "sourceID": scope["sourceID"], "listID": scope["listID"]}
+for key in ("sourceID", "listID"):
+    missing_identity = {k: v for k, v in sections.items() if k != key}
+    assert check(json.dumps(missing_identity).encode(), 64).stdout == INPUT_BEFORE
+result = check(json.dumps(sections).encode(), 69)
 assert result.stdout == expected_prefix + fixture_reply, result.stdout
 result = check(json.dumps(scope).encode(), 69)
 assert result.stdout == expected_prefix + fixture_reply, result.stdout
@@ -84,8 +93,7 @@ locate["action"] = "locate"
 result = check(json.dumps(locate).encode(), 69)
 assert result.stdout.startswith(expected_prefix), result.stdout
 # Optional on the wire for fixture compatibility; production parent requires it.
-nonce = "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE"
-for action in ["labels", "locate", "read"]:
+for action in ["sections", "locate", "read"]:
     request = {**scope, "action": action, "requestNonce": nonce}
     result = check(json.dumps(request).encode(), 69)
     reply = json.loads(result.stdout[len(expected_prefix):])

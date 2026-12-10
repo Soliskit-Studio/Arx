@@ -77,26 +77,13 @@ static int output(NSDictionary *result, int status) {
     // reply.encode.after fires after serialization and BEFORE the write loop,
     // so the result JSON is always the trailing blob of the stream.
     marker(@"reply.encode", YES);
-    // Labels are local selection data only. Section-read output is fixed and tiny.
-    budget = equal(result[@"state"], @"labels") ? 16384u :
-        (equal(result[@"state"], @"sections") ? 65536u : 2048u);
+    budget = equal(result[@"state"], @"sections") ? 65536u : 2048u;
     if (data.length > budget) {
-        // A labels payload over the bound used to die here as a bare exit 70,
-        // which the parent could only report as worker result unavailable.
-        // Emit the fixed refusal instead so the stop names itself. The nested
-        // refusal skips encode markers (already emitted above) so the marker
-        // stream never carries a duplicate.
+        // A fixed refusal names an oversized batch without emitting duplicate markers.
         if (equal(result[@"state"], @"sections")) {
             NSData *fallback = [NSJSONSerialization dataWithJSONObject:
                 (requestNonce ? @{ @"state": @"unknown", @"reason": @"sections_too_large", @"requestNonce": requestNonce }
                     : @{ @"state": @"unknown", @"reason": @"sections_too_large" })
-                options:NSJSONWritingSortedKeys error:NULL];
-            return fallback ? writeData(fallback, 77) : 70;
-        }
-        if (equal(result[@"state"], @"labels")) {
-            NSData *fallback = [NSJSONSerialization dataWithJSONObject:
-                (requestNonce ? @{ @"state": @"unknown", @"reason": @"labels_too_large", @"requestNonce": requestNonce }
-                    : @{ @"state": @"unknown", @"reason": @"labels_too_large" })
                 options:NSJSONWritingSortedKeys error:NULL];
             return fallback ? writeData(fallback, 77) : 70;
         }
@@ -147,8 +134,6 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
 #if !defined(ARX_SECTION_READER_FIXTURES)
             EKAuthorizationStatus statusValue;
             EKEventStore *store;
-            NSArray<EKCalendar *> *calendars;
-            NSMutableArray *labelRows;
             EKCalendar *calendar;
             NSPredicate *predicate;
             dispatch_semaphore_t done;
@@ -182,7 +167,7 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
                 requestNonce = [nonceCandidate copy];
             }
             action = input[@"action"];
-            if (![@[@"labels", @"locate", @"read", @"sections"] containsObject:action]) return 64;
+            if (![@[@"locate", @"read", @"sections"] containsObject:action]) return 64;
             // Validated once here; the dictionary literals and EventKit calls
             // below use these proven values, never a fresh unverified lookup.
             sourceID = textValue(input[@"sourceID"]);
@@ -197,7 +182,7 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
                 // enumeration bound plus per-reminder membership calls.
                 // Technical bound: the app waits 35 seconds in total.
                 alarm(30);
-            } else if (![action isEqual:@"labels"]) {
+            } else {
                 if (!sourceID || !listID ||
                     !equal(input[@"scratchConfirmed"], @"yes")) return 64;
             }
@@ -224,22 +209,6 @@ static NSString *permissionDetail(EKAuthorizationStatus status) {
             marker(@"store.create", NO);
             store = [EKEventStore new];
             marker(@"store.create", YES);
-            if ([action isEqual:@"labels"]) {
-                marker(@"lists.enumerate", NO);
-                calendars = [store calendarsForEntityType:EKEntityTypeReminder];
-                marker(@"lists.enumerate", YES);
-                marker(@"labels.validate", NO);
-                if (calendars.count > 100) return refused(@"label_bound_exceeded");
-                labelRows = [NSMutableArray new];
-                for (EKCalendar *eachCalendar in calendars) {
-                    if (!text(eachCalendar.calendarIdentifier) || !text(eachCalendar.source.sourceIdentifier) ||
-                        !text(eachCalendar.title) || !text(eachCalendar.source.title)) return refused(@"labels_unverified");
-                    [labelRows addObject:@{ @"id": eachCalendar.calendarIdentifier, @"sourceID": eachCalendar.source.sourceIdentifier,
-                        @"title": eachCalendar.title, @"sourceTitle": eachCalendar.source.title }];
-                }
-                marker(@"labels.validate", YES);
-                return output(@{ @"state": @"labels", @"reason": @"local_selection_only", @"lists": labelRows }, 0);
-            }
             if ([action isEqual:@"sections"]) {
                 marker(@"calendar.bind", NO);
                 calendar = [store calendarWithIdentifier:listID];

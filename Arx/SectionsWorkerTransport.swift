@@ -113,10 +113,6 @@ internal enum SectionsWorkerTransport {
   nonisolated internal static let noMarkerStage: String =
     "no stage marker received (checkpoint not reached or output lost)"
   nonisolated internal static let expectedStages: [String: [String]] = [
-    "labels": [
-      "input.read", "permission.check", "store.create", "lists.enumerate",
-      "labels.validate", "reply.encode",
-    ],
     "locate": [
       "input.read", "permission.check", "store.create", "calendar.bind",
       "predicate.create", "reminders.fetch", "row.check", "reply.encode",
@@ -134,8 +130,6 @@ internal enum SectionsWorkerTransport {
     "input.read": "input read",
     "permission.check": "permission checking",
     "store.create": "EventKit setup",
-    "lists.enumerate": "list enumeration",
-    "labels.validate": "label checking",
     "reply.encode": "report encoding",
     "calendar.bind": "list binding",
     "predicate.create": "query setup",

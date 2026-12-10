@@ -19,17 +19,17 @@ extension SectionsWorkerTransportTests {
       """
       input=$(cat)
       case "$input" in
-        *'"action":"labels"'*) ;;
+        *'"action":"read"'*) ;;
         *) exit 64 ;;
       esac
-      printf '%s' '{"state":"labels","reason":"local_selection_only","lists":[]}'
+      printf '%s' '{"state":"section","reason":"exact_object_candidate","sectionMatched":true}'
       exit 0
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
-    #expect(reply.state == "labels")
-    #expect(reply.lists.isEmpty)
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
+    #expect(reply.state == "section")
+    #expect(reply.sectionMatched)
   }
 
   @Test
@@ -80,27 +80,29 @@ extension SectionsWorkerTransportTests {
         """,
         into: artifacts
       )
-      let reply: SectionsReply = await call(child, action: "labels", fields: [:])
+      let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
       #expect(reply.state == "unknown")
       #expect(reply.reason == "child_exit_\(status)")
     }
   }
 
   @Test
-  internal func labelsTooLargeRefusalPassesThrough() async throws {
+  internal func sectionsTooLargeRefusalPassesThrough() async throws {
     let artifacts: TempArtifacts = TempArtifacts()
     defer { artifacts.removeAll() }
     let child: URL = try makeChild(
       """
       cat > /dev/null
-      printf '%s' '{"state":"unknown","reason":"labels_too_large"}'
+      printf '%s' '{"state":"unknown","reason":"sections_too_large"}'
       exit 77
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
+    let reply: SectionsReply = await call(
+      child, action: "sections", fields: ["sourceID": "fixture-source", "listID": "fixture-list"]
+    )
     #expect(reply.state == "unknown")
-    #expect(reply.reason == "labels_too_large")
+    #expect(reply.reason == "sections_too_large")
   }
 
   @Test
@@ -114,7 +116,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "timeout")
   }
@@ -130,7 +132,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "child_signaled_9")
   }
@@ -147,7 +149,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "output_undecodable")
   }
@@ -165,7 +167,7 @@ extension SectionsWorkerTransportTests {
       into: artifacts
     )
     let started: Date = Date()
-    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     let elapsed: TimeInterval = Date().timeIntervalSince(started)
     // The parent drains while the child runs, so a full pipe never stalls the
     // writer into the deadline; oversize is classified from the byte count.
@@ -187,7 +189,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.state == "unknown")
     #expect(reply.reason == String(repeating: "x", count: 15_000))
   }
@@ -196,7 +198,7 @@ extension SectionsWorkerTransportTests {
   internal func nonexistentExecutableIsSpawnFailed() async {
     let missing: URL = FileManager.default.temporaryDirectory
       .appendingPathComponent("sections-transport-missing-" + UUID().uuidString)
-    let reply: SectionsReply = await call(missing, action: "labels", fields: [:])
+    let reply: SectionsReply = await call(missing, action: "read", fields: Self.readFields)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "spawn_failed")
   }
@@ -213,7 +215,7 @@ extension SectionsWorkerTransportTests {
     )
     // Whether the input write lands first or meets EPIPE, the exchange refuses
     // and names the leg it actually saw.
-    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.state == "unknown")
     #expect(["write_failed", "output_undecodable"].contains(reply.reason))
   }
@@ -227,14 +229,14 @@ extension SectionsWorkerTransportTests {
       ( exec sleep 12 ) &
       printf '%s' "$!" > "$(dirname "$0")/descendant.pid"
       cat > /dev/null
-      printf '%s' '{"state":"labels","reason":"local_selection_only","lists":[]}'
+      printf '%s' '{"state":"section","reason":"exact_object_candidate","sectionMatched":true}'
       exit 0
       """,
       into: artifacts
     )
     let pidFile: URL = child.deletingLastPathComponent().appendingPathComponent("descendant.pid")
     let started: Date = Date()
-    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     let elapsed: TimeInterval = Date().timeIntervalSince(started)
     // The child replied and exited, but its descendant keeps stdout open; the
     // parent stops waiting at the same deadline instead of reading forever.
@@ -268,7 +270,7 @@ extension SectionsWorkerTransportTests {
       into: artifacts
     )
     let started: Date = Date()
-    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     let elapsed: TimeInterval = Date().timeIntervalSince(started)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "timeout")
@@ -290,7 +292,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     let launches: Int = try String(contentsOf: countFile, encoding: .utf8)
       .split(separator: "\n").count
     #expect(reply.state == "unknown")
@@ -302,8 +304,8 @@ extension SectionsWorkerTransportTests {
   @Test
   internal func fixedReasonPhrasesCoverTheNewTokens() {
     #expect(
-      SectionsDiagnostics.diagnosticReason("labels_too_large")
-        == "label names too large; read unknown")
+      SectionsDiagnostics.diagnosticReason("sections_too_large")
+        == "section labels too large; read unknown")
     #expect(
       SectionsDiagnostics.diagnosticReason("child_exit_70")
         == "worker exited, code 70; read unknown")

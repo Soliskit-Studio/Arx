@@ -13,8 +13,6 @@ import Testing
 
 private let diagnosticReasonKeys: [String] = [
   "existing_permission_unavailable",
-  "label_bound_exceeded",
-  "labels_unverified",
   "selection_unavailable",
   "selection_timeout",
   "selection_not_exactly_one",
@@ -51,7 +49,6 @@ private let diagnosticReasonKeys: [String] = [
   "read_failed",
   "output_too_large",
   "output_undecodable",
-  "labels_too_large",
   "sections_too_large",
   "sections_bound_exceeded",
   "exact_object_name",

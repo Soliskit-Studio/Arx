@@ -54,8 +54,6 @@ nonisolated internal enum SectionsDiagnostics {
 
 nonisolated private let accessPhrases: [String: String] = [
   "existing_permission_unavailable": "existing permission unavailable",
-  "label_bound_exceeded": "label limit exceeded",
-  "labels_unverified": "labels unverified",
   "selection_unavailable": "selection unavailable",
   "selection_timeout": "selection timed out",
   "selection_not_exactly_one": "expected one reminder",
@@ -96,7 +94,6 @@ nonisolated private let transportPhrases: [String: String] = [
   "read_failed": "worker read failed; read unknown",
   "output_too_large": "reply too large; read unknown",
   "output_undecodable": "reply not readable; read unknown",
-  "labels_too_large": "label names too large; read unknown",
   "sections_too_large": "section labels too large; read unknown",
   "sections_bound_exceeded": "list reminder limit exceeded; read unknown",
   "exact_object_name": "section label read",

@@ -4,7 +4,6 @@ import Foundation
 nonisolated internal struct SectionsReply: Codable, Sendable {
   internal var state: String
   internal var reason: String
-  internal var lists: [SectionsList] = []
   internal var item: SectionsItem?
   internal var sectionMatched: Bool = false
   // Bounded capture fields and structured error detail. The worker
@@ -12,7 +11,7 @@ nonisolated internal struct SectionsReply: Codable, Sendable {
   // marker lines, never accepted from the stream.
   internal var expectedSection: String?
   internal var actualSection: String?
-  // Batch rows for action "sections"; empty on single-read and labels replies.
+  // Batch rows for action "sections"; empty on non-batch replies.
   internal var results: [SectionsEntry] = []
   internal var detail: String?
   // Parent-composed, closed-format transport facts for an unreadable reply.
@@ -57,7 +56,6 @@ nonisolated internal struct SectionsReply: Codable, Sendable {
     )
     state = try container.decode(String.self, forKey: .state)
     reason = try container.decode(String.self, forKey: .reason)
-    lists = try container.decodeIfPresent([SectionsList].self, forKey: .lists) ?? []
     item = try container.decodeIfPresent(SectionsItem.self, forKey: .item)
     sectionMatched =
       try container.decodeIfPresent(Bool.self, forKey: .sectionMatched) ?? false

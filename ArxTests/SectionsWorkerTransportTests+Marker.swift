@@ -173,16 +173,18 @@ extension SectionsWorkerTransportTests {
       cat > /dev/null
       printf 'stage=input.read.before\nstage=input.read.after\nstage=permission.check.before\n'
       printf 'stage=permission.check.after\nstage=store.create.before\nstage=store.create.after\n'
-      printf 'stage=lists.enumerate.before\nstage=lists.enumerate.after\nstage=labels.validate.before\n'
-      printf 'stage=labels.validate.after\nstage=reply.encode.before\nstage=reply.encode.after\n'
-      printf '%s' '{"state":"labels","reason":"local_selection_only","lists":[]}'
+      printf 'stage=calendar.bind.before\nstage=calendar.bind.after\nstage=framework.load.before\n'
+      printf 'stage=framework.load.after\nstage=objects.bind.before\nstage=objects.bind.after\n'
+      printf 'stage=membership.call.before\nstage=membership.call.after\n'
+      printf 'stage=reply.encode.before\nstage=reply.encode.after\n'
+      printf '%s' '{"state":"section","reason":"exact_object_candidate","sectionMatched":true}'
       exit 0
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
-    #expect(reply.state == "labels")
-    #expect(reply.lists.isEmpty)
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
+    #expect(reply.state == "section")
+    #expect(reply.sectionMatched)
   }
 
   @Test
@@ -199,7 +201,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.state == "unknown")
     #expect(reply.reason == String(repeating: "x", count: 16_000))
   }
@@ -219,7 +221,7 @@ extension SectionsWorkerTransportTests {
       """,
       into: artifacts
     )
-    let reply: SectionsReply = await call(child, action: "labels", fields: [:])
+    let reply: SectionsReply = await call(child, action: "read", fields: Self.readFields)
     #expect(reply.state == "unknown")
     #expect(reply.reason == "output_too_large")
   }

@@ -58,7 +58,7 @@ extension SectionsWorkerTransportTests {
 
   @Test
   internal func innerSectionsMarkersAreNotAcceptedForOtherActions() {
-    for action in ["labels", "locate"] {
+    for action in ["read", "locate"] {
       let split: SectionsWorkerTransport.MarkerSplit = SectionsWorkerTransport.splitMarkers(
         Data("stage=input.read.before\nstage=objects.bind.before\n{}".utf8),
         action: action
@@ -69,11 +69,11 @@ extension SectionsWorkerTransportTests {
 
   @Test
   internal func otherActionsKeepTheOriginalMarkerCap() {
-    #expect(SectionsWorkerTransport.markerCap(for: "labels") == 512)
+    #expect(SectionsWorkerTransport.markerCap(for: "locate") == 512)
     #expect(SectionsWorkerTransport.markerCap(for: "read") == 512)
     #expect(SectionsWorkerTransport.markerCap(for: "sections") == 24_576)
     let overflow: Data = Data(String(repeating: "stage=input.read.before\n", count: 30).utf8)
-    #expect(SectionsWorkerTransport.splitMarkers(overflow, action: "labels").overflow)
+    #expect(SectionsWorkerTransport.splitMarkers(overflow, action: "locate").overflow)
   }
 
   @Test

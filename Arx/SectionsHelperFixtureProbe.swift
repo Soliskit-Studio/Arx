@@ -28,7 +28,9 @@ internal enum SectionsHelperFixtureProbe {
       return probeFailureExitCode
     }
     do {
-      try stdin.fileHandleForWriting.write(contentsOf: Array(#"{"action":"labels"}"#.utf8))
+      let request: String =
+        #"{"action":"sections","sourceID":"fixture-source","listID":"fixture-list"}"#
+      try stdin.fileHandleForWriting.write(contentsOf: Array(request.utf8))
       try stdin.fileHandleForWriting.close()
     } catch {
       process.terminate()

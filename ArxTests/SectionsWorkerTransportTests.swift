@@ -36,20 +36,6 @@ internal struct SectionsWorkerTransportTests {
   // appears in the signature of the parametrized test below.
   internal struct CrashPoint: Sendable, CustomTestStringConvertible {
     internal static let phrases: [String: [String]] = [
-      "labels": [
-        "during input read",
-        "after input read, before permission checking",
-        "during permission checking",
-        "after permission checking, before EventKit setup",
-        "during EventKit setup",
-        "after EventKit setup, before list enumeration",
-        "during list enumeration",
-        "after list enumeration, before label checking",
-        "during label checking",
-        "after label checking, before report encoding",
-        "during report encoding",
-        "after report encoding",
-      ],
       "locate": [
         "during input read",
         "after input read, before permission checking",

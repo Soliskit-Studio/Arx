@@ -28,8 +28,8 @@ extension SectionsWorkerTransportTests {
       SectionsWorkerTransport.call(
         executable: child,
         arguments: [],
-        action: "labels",
-        fields: [:],
+        action: "read",
+        fields: Self.readFields,
         expectations: SectionsWorkerTransport.ExchangeExpectations(expectedNonce: nonce)
       )
     }.value
@@ -56,8 +56,8 @@ extension SectionsWorkerTransportTests {
         SectionsWorkerTransport.call(
           executable: child,
           arguments: [],
-          action: "labels",
-          fields: [:],
+          action: "read",
+          fields: Self.readFields,
           expectations: SectionsWorkerTransport.ExchangeExpectations(expectedNonce: nonce)
         )
       }.value
@@ -87,8 +87,8 @@ extension SectionsWorkerTransportTests {
     let reply: SectionsReply = await Task.detached {
       SectionsWorkerTransport.callHelper(
         executable: link,
-        action: "labels",
-        fields: [:],
+        action: "read",
+        fields: Self.readFields,
         budgetSeconds: 10
       )
     }.value
