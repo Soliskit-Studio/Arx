@@ -21,8 +21,9 @@ concurrency:
 jobs:
   credit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Fetch event boundary commits (pull_request)
@@ -35,7 +36,9 @@ jobs:
           # fork PR failing here is a boundary event, not proof of attack -
           # investigate before any exception, and any exception is David's
           # per-repo grant. TRUST BOUNDARY: the checker only READS git objects
-          # (rev-list / cat-file); PR content is never checked out or executed.
+          # (rev-list / cat-file). The default pull_request checkout is the
+          # merge commit, so the job runs that commit's identity_check.py:
+          # this workflow is self-certifying, as the header says.
           git fetch origin "refs/pull/${{ github.event.pull_request.number }}/head"
           # Bind the advertised ref to the event payload head (fails the step
           # on mismatch - fail closed).
