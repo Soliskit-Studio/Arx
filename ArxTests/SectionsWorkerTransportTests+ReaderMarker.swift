@@ -57,14 +57,19 @@ extension SectionsWorkerTransportTests {
   }
 
   @Test
-  internal func innerSectionsMarkersAreNotAcceptedForOtherActions() {
-    for action in ["read", "locate"] {
-      let split: SectionsWorkerTransport.MarkerSplit = SectionsWorkerTransport.splitMarkers(
-        Data("stage=input.read.before\nstage=objects.bind.before\n{}".utf8),
-        action: action
-      )
-      #expect(String(data: split.rest, encoding: .utf8)?.hasPrefix("stage=objects") == true)
-    }
+  internal func objectBindingMarkerBelongsToReadButNotLocate() {
+    let output: Data = Data("stage=input.read.before\nstage=objects.bind.before\n{}".utf8)
+    let locate: SectionsWorkerTransport.MarkerSplit = SectionsWorkerTransport.splitMarkers(
+      output, action: "locate"
+    )
+    #expect(String(data: locate.rest, encoding: .utf8) == "stage=objects.bind.before\n{}")
+
+    let read: SectionsWorkerTransport.MarkerSplit = SectionsWorkerTransport.splitMarkers(
+      output, action: "read"
+    )
+    #expect(!read.malformed)
+    #expect(String(data: read.rest, encoding: .utf8) == "{}")
+    #expect(read.stage == "during object selection")
   }
 
   @Test
