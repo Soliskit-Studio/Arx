@@ -24,6 +24,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  gate-script-tests:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the gate scripts
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
   lockfile-capture:
     if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
