@@ -498,7 +498,24 @@ try {
     ),
     true,
   );
+  // A save on the second page keeps its window, but explicit Refresh resets it.
+  const completedID = await evaluate("rows[0].id");
+  await evaluate(
+    `document.querySelector('#reminders [data-action="complete"]').click()`,
+  );
+  await until("!busy");
+  assert.equal(await evaluate("rows.length"), 5);
+  assert.equal(
+    await evaluate(
+      `rows.find(row=>row.id===${JSON.stringify(completedID)})?.fields.completed`,
+    ),
+    true,
+  );
   await evaluate('document.getElementById("previous").click()');
+  await until("!busy && rows.length===100");
+  await evaluate('document.getElementById("next").click()');
+  await until("!busy && rows.length===5");
+  await evaluate('document.getElementById("refresh").click()');
   await until("!busy && rows.length===100");
   await evaluate(
     '[...document.querySelectorAll("#lists button")].find(b=>b.textContent==="Inbox").click()',

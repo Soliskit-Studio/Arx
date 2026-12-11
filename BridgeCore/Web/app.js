@@ -49,6 +49,8 @@ import {
 } from "./app-editor.js";
 import { renderRows } from "./app-sections.js";
 const BAD_RESPONSE = "Unexpected server response. Check the connector.";
+/** @type {Record<string, unknown>} */
+let currentPage = {};
 /**
  * @param {Record<string, unknown>} [cursor]
  * @param {string} [target]
@@ -65,6 +67,8 @@ async function load(cursor = {}, target = listID) {
   }
   // Switch lists only once the new list has actually loaded.
   setListID(target);
+  // The controls point to adjacent pages, not the page we just loaded.
+  currentPage = cursor;
   for (const button of el("lists").children) {
     if (button instanceof HTMLElement) {
       const selected = button.dataset.listId === listID;
@@ -82,8 +86,9 @@ async function load(cursor = {}, target = listID) {
   setPreviousPage(page.previous);
   el("pages").hidden = false;
   pageControls();
-  renderRows(load);
+  renderRows(() => load(cursor, target));
 }
+const reloadPage = () => load(currentPage);
 async function refresh() {
   const state = readSession(await api("/api/session"));
   if (state === null) {
@@ -175,11 +180,11 @@ function parseFilter(value) {
 el("section-filter").addEventListener("change", () => {
   const value = selectEl("section-filter").value;
   setSectionFilter(parseFilter(value));
-  renderRows(load);
+  renderRows(reloadPage);
 });
 el("group-sections").addEventListener("change", () => {
   setGroupSections(inputEl("group-sections").checked);
-  renderRows(load);
+  renderRows(reloadPage);
 });
 el("forget").addEventListener("click", () => {
   if (rights) {
@@ -235,7 +240,7 @@ el("edit-form").addEventListener("submit", (event) => {
       editing ? "edit" : "create",
       editing,
       { fields: { ...f, alarms, repeats } },
-      load,
+      reloadPage,
     );
   });
 });
