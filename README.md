@@ -26,8 +26,8 @@ The app requests Reminders only. It does not manage lists, install a service or 
 
 ## Prerequisites
 
-- A Mac running macOS 27.2 or later.
-- Xcode 27.2 with Swift 6.2 or later (CI selects Xcode 27.2).
+- To run Arx: macOS 27.0 or later.
+- To build Arx: macOS 27.2 or later and Xcode 27.2 with Swift 6.2 or later (CI selects Xcode 27.2).
 - Python 3, which the commit-msg hook in `lefthook.yml` runs (`python3 .credit-guard/hook_entry.py commit-msg`), for development checks only.
 - Node 26.13.0 for development checks and browser tests. The Mac app does not need Node to run.
 - Homebrew (installation instructions at https://brew.sh), to install the `cloudflared` connector (remote access only).
