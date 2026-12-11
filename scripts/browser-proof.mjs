@@ -498,18 +498,22 @@ try {
     ),
     true,
   );
-  // A save on the second page keeps its window, but explicit Refresh resets it.
-  const completedID = await evaluate("rows[0].id");
+  // An editor save on the second page keeps its window; Refresh resets it.
+  const editedID = await evaluate("rows[0].id");
   await evaluate(
-    `document.querySelector('#reminders [data-action="complete"]').click()`,
+    `document.querySelector('#reminders [data-action="edit"]').click()`,
+  );
+  await until('!busy && !el("editor").hidden');
+  await evaluate(
+    'el("notes").value="Saved from page two";el("edit-form").requestSubmit()',
   );
   await until("!busy");
   assert.equal(await evaluate("rows.length"), 5);
   assert.equal(
     await evaluate(
-      `rows.find(row=>row.id===${JSON.stringify(completedID)})?.fields.completed`,
+      `rows.find(row=>row.id===${JSON.stringify(editedID)})?.fields.notes`,
     ),
-    true,
+    "Saved from page two",
   );
   await evaluate('document.getElementById("previous").click()');
   await until("!busy && rows.length===100");

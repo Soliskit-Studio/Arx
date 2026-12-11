@@ -86,7 +86,7 @@ async function load(cursor = {}, target = listID) {
   setPreviousPage(page.previous);
   el("pages").hidden = false;
   pageControls();
-  renderRows(() => load(cursor, target));
+  renderRows(() => load(currentPage));
 }
 const reloadPage = () => load(currentPage);
 async function refresh() {
