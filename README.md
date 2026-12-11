@@ -92,7 +92,8 @@ Use Xcode 27.2, the version CI selects, with Swift 6.2 or later. The app's deplo
 
 Hummingbird is pinned to 2.28.1 in `Package.swift`; commit the resolved graph. macOS uses system CryptoKit. Linux fixture qualification references the same resolved swift-crypto 5.1.1 package.
 
-Install the pinned checks and hooks in each checkout:
+Make `python3` available on your PATH for the commit-message hook. Install
+the pinned checks and hooks in each checkout:
 
 ```sh
 npm ci --ignore-scripts
@@ -114,7 +115,7 @@ Before saving, Arx compares the client's displayed original values with a fresh 
 
 Missing/stale identifiers fail closed. The app never reconnects an old grant or pending edit by a matching name. Unchanged unsupported recurrence/alarm state is preserved rather than silently simplified. Unsupported edits fail with an error.
 
-Mutation operation IDs limit duplicate application within a session. Do not blindly repeat an uncertain create/delete with a new ID. Refresh and inspect the actual result in Reminders first.
+Mutation operation IDs limit duplicate application within a session. A session can retain up to 500 recorded or uncertain operation IDs. The bridge refuses new operations once that limit is reached; pair again to start a new session. Do not blindly repeat an uncertain create/delete with a new ID. Refresh and inspect the actual result in Reminders first.
 
 ## Stop and revoke
 
