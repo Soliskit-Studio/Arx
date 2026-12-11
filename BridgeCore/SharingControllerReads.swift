@@ -63,7 +63,7 @@ extension SharingController {
     guard after == nil || before == nil else { throw BridgeFailure.invalid }
     let afterKey: PageEntry? = try openCursor(after, client: id, list: list)
     let beforeKey: PageEntry? = try openCursor(before, client: id, list: list)
-    guard activeReads.count < maxReadsPerClient, !activeReads.contains(id) else {
+    guard activeReads.count < maxConcurrentReads, !activeReads.contains(id) else {
       throw BridgeFailure.rateLimited
     }
     activeReads.insert(id)

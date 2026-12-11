@@ -20,7 +20,7 @@ private let sessionTokenBytes: Int = 32
 private let sessionAge: TimeInterval = 86_400  // One day.
 private let sessionIdle: TimeInterval = 1_800  // 30 minutes.
 internal let maxCursorBytes: Int = 8_192
-internal let maxReadsPerClient: Int = 4
+internal let maxConcurrentReads: Int = 4
 internal let maxRecordedOps: Int = 500
 
 #if canImport(CryptoKit)
