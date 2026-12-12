@@ -138,7 +138,7 @@ internal struct ContentView: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(model.pairingSecret, forType: .string)
           }
-          Button("Hide secret") { model.pairingSecret = "" }
+          Button("Hide secret") { model.hidePairingSecret() }
         }
       }.padding(groupBoxPadding)
     }
@@ -147,7 +147,7 @@ internal struct ContentView: View {
   private var clientsSection: some View {
     GroupBox("Clients") {
       VStack(alignment: .leading, spacing: clientListSpacing) {
-        Button("Refresh client status") { model.clients = model.sharing.clientInfo }
+        Button("Refresh client status") { model.refreshClientStatus() }
         if model.clients.isEmpty { Text("No client has access.").foregroundStyle(.secondary) }
         ForEach(model.clients) { client in
           HStack {

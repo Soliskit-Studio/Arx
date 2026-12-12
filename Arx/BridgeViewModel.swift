@@ -26,6 +26,7 @@ internal final class BridgeViewModel {
   internal var origin: String = ""
   internal var port: String = "8765"
   internal var pairingSecret: String = ""
+  private var displayedPairingClientID: UUID?
   internal var message: String = BridgeViewModel.connectMessage
   internal var connected: Bool = false
   internal var running: Bool = false
@@ -41,11 +42,15 @@ internal final class BridgeViewModel {
     self.init(fixture: ProcessInfo.processInfo.arguments.contains("--bridge-fixtures"))
   }
 
-  internal init(fixture: Bool) {
+  internal convenience init(fixture: Bool) {
+    self.init(fixture: fixture) { Date() }
+  }
+
+  internal init(fixture: Bool, clock: @escaping @Sendable () -> Date) {
     self.fixture = fixture
     let reminderStore: any ReminderStore = fixture ? FixtureStore() : EventKitStore()
     self.store = reminderStore
-    self.sharing = SharingController(store: reminderStore)
+    self.sharing = SharingController(store: reminderStore, clock: clock)
     if fixture {
       connected = true
       refresh()
@@ -73,7 +78,7 @@ internal final class BridgeViewModel {
     do {
       lists = try sharing.inventory()
       rights.lists.formIntersection(Set(lists.map(\.id)))
-      clients = sharing.clientInfo
+      refreshClientStatus()
       // Only a neutral message is replaced; a failure report stays until it is resolved.
       if connected, message == Self.connectMessage || message == Self.chooseMessage {
         message = Self.chooseMessage
@@ -133,7 +138,7 @@ internal final class BridgeViewModel {
       stopping = false
       if wasStopping { message = "Sharing stopped. Start the bridge to pair new clients." }
       clients = []
-      pairingSecret = ""
+      hidePairingSecret()
     }
   }
   private func startConfiguration() -> BridgeConfiguration? {
@@ -164,7 +169,7 @@ internal final class BridgeViewModel {
         guard !Task.isCancelled else {
           return
         }
-        clients = sharing.clientInfo
+        refreshClientStatus()
       }
     }
   }
@@ -183,7 +188,7 @@ internal final class BridgeViewModel {
       : "Sharing stopped. Start the bridge to pair new clients."
     serverTask?.cancel()
     clients = []
-    pairingSecret = ""
+    hidePairingSecret()
   }
   internal func pair() {
     guard !label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -203,9 +208,10 @@ internal final class BridgeViewModel {
       return
     }
     do {
-      let (_, secret): (UUID, String) = try sharing.pairClient(label: label, rights: rights)
+      let (id, secret): (UUID, String) = try sharing.pairClient(label: label, rights: rights)
+      displayedPairingClientID = id
       pairingSecret = secret
-      clients = sharing.clientInfo
+      refreshClientStatus()
       // Each new pairing starts with nothing selected.
       rights = ClientRights()
       message =
@@ -213,10 +219,23 @@ internal final class BridgeViewModel {
         + " browser page. Never put it in chat."
     } catch { message = "Could not prepare pairing. Start the service and check selected lists." }
   }
+  internal func refreshClientStatus() {
+    clients = sharing.clientInfo
+    guard let id = displayedPairingClientID else {
+      return
+    }
+    if !clients.contains(where: { $0.id == id && !$0.paired }) {
+      hidePairingSecret()
+    }
+  }
+  internal func hidePairingSecret() {
+    displayedPairingClientID = nil
+    pairingSecret = ""
+  }
   internal func revoke(_ client: ClientInfo) {
     sharing.revoke(client.id)
-    pairingSecret = ""
-    clients = sharing.clientInfo
+    hidePairingSecret()
+    refreshClientStatus()
   }
 
   deinit {
