@@ -57,7 +57,8 @@ internal struct BridgeRestartTests {
     _ = try model.sharing.exchange(latest)
     model.refreshClientStatus()
     #expect(model.pairingSecret.isEmpty)
-    #expect(model.clients.allSatisfy { $0.paired })
+    let allPaired: Bool = model.clients.allSatisfy(\.paired)
+    #expect(allPaired)
   }
   @Test
   internal func pairingDisplayClearsOnExpiry() throws {
