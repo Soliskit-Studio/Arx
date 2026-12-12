@@ -2,27 +2,11 @@
 
 A Mac app that shares selected Apple Reminders lists and actions with a paired browser. The bridge runs on your Mac and serves the browser page itself: the HTML, CSS and JavaScript are bundled with the app, and there is no separate hosted frontend.
 
-## What Arx does
+See [Requirements](REQUIREMENTS.md) for the behavior and safeguards Arx must preserve.
 
-- Lists your Reminders lists in the native app, with source labels and writability, so you can choose deliberately.
-- Gives each paired client only the lists and actions you grant: read; create, edit, move, complete and reopen; delete with exact-title confirmation. Each client starts with no grants; revoke and pair again to change a client's access.
-- Serves the browser interface from a listener bound to `127.0.0.1`. Pairing uses a single-use secret that expires after two minutes. Clients can be revoked at any time.
-
-## Status and boundaries
+## Status
 
 Automated qualification and acceptance on the owner's Mac and remote connection are still pending. Install by building in Xcode; no signed installer or App Store release is provided.
-
-Apple grants full Reminders access. Arx's server enforces the selected-list and action grants. Each client starts with no grants; revoke and pair again to change an existing client's access. Moves need both lists granted and writable. Deletion needs its own grant and exact-title confirmation. For an untitled reminder, type `DELETE` instead.
-
-Reads show up to 100 reminders per page, with Previous/Next controls and no total list-size cap. EventKit fetches the selected list natively because it has no paged API; Arx retains identifiers and converts only one page to response snapshots. At most four reads run concurrently, one per client. Every page rechecks the session, grant and current list membership. External changes can shift pages; Refresh restarts from the beginning.
-
-Section names are read only. Each reminder in a page read carries its Reminders section name, or Unknown when Arx cannot confirm the section. Every paired client that already has read access to a list receives that list's section names. Arx never writes sections and never reports a section it could not verify as an absent one. The browser shows the section beside each reminder and can group or filter the page by section. Each reply must answer its own request. Lists with more than about 200 incomplete reminders read Unknown (Arx skips above 200 by its own count of incomplete reminders, and the helper enforces the same count, so the two cannot diverge; completed reminders are still listed and can be reopened, but their sections read Unknown). Names are read fresh for each page, one helper run at a time, and nothing is cached, so moves made in Reminders show on the next read. A read that cannot start within 10 seconds is dropped and its page shows Unknown, so the section part of a page takes at most about 45 seconds (10 seconds for its turn plus one helper run of up to 35 seconds), typically a few seconds; the reminder fetch before it is extra. A client that disconnects while waiting keeps its place until that 10 second limit. Arx sets no request timeout of its own, and limits of any HTTPS proxy in front of it are not checked here.
-
-The listener binds to `127.0.0.1`. The HTTPS connector makes it remotely reachable; pairing authenticates clients. Cloudflare can process the proxied reminder traffic. An optional Cloudflare Access login is not configured by Arx. Verify the connector and authentication before enabling remote access.
-
-Pairing secrets are single-use and expire after two minutes. Enter them privately in the browser, never a URL, chat, log or screenshot. Cookies are Secure, HttpOnly and SameSite=Strict. Sessions expire after 24 hours or 30 idle minutes; status checks do not extend the idle limit. Stop or restart clears all grants and sessions. Revocation blocks new requests, not copies already seen or changes already saved.
-
-The app requests Reminders only. It does not manage lists, install a service or prevent sleep. Tags, subtasks, attachments, assignments and Smart Lists are outside the supported interface. Email and file/URL-opening alarm actions are excluded.
 
 ## Prerequisites
 
@@ -55,7 +39,7 @@ To try the app without real Reminders, run the explicit fixture mode; it never c
 
 ## Set up remote access with Cloudflare Tunnel
 
-The bridge listens on `127.0.0.1` only, on port 8765 by default. To reach it from other devices, publish it through a Cloudflare Tunnel connector (`cloudflared`) that you control.
+To reach the bridge from other devices, publish it through a Cloudflare Tunnel connector (`cloudflared`) that you control. The default local port is 8765. Cloudflare can process the proxied reminder traffic. Arx does not configure a Cloudflare Access login. Verify the connector and authentication before enabling remote access.
 
 1. Install the connector with Homebrew:
 
@@ -83,8 +67,8 @@ The Mac must stay awake and online with Arx and the foreground connector running
 ## Pair a client
 
 1. In Arx, choose the client's lists and actions, then create a pairing secret.
-2. On the client, open the HTTPS page and enter the secret privately. Secrets are single-use and expire after two minutes; never publish one in evidence.
-3. Read-only provider lists remain read-only even with a change grant. Revoke and pair again to change a client's access.
+2. On the client, open the HTTPS page and enter the secret privately. Never put it in a URL, chat, log, screenshot or other evidence.
+3. To change a client's access, use **Revoke**, then pair again with the new grants.
 
 ## Development checks
 
@@ -111,16 +95,11 @@ The shell installer verifies pinned release hashes and keeps ShellCheck/actionli
 
 ## Conflicts and uncertain results
 
-Before saving, Arx compares the client's displayed original values with a fresh store snapshot. A detected mismatch requires refresh and review. EventKit has no atomic compare-and-swap for these saves: iCloud or another app can still change an item after comparison. Review changes in Reminders when a concurrent edit is possible.
-
-Missing/stale identifiers fail closed. The app never reconnects an old grant or pending edit by a matching name. Unchanged unsupported recurrence/alarm state is preserved rather than silently simplified. Unsupported edits fail with an error.
-
-Mutation operation IDs limit duplicate application within a session. A session can retain up to 500 recorded or uncertain operation IDs. The bridge refuses new operations once that limit is reached; pair again to start a new session. Do not blindly repeat an uncertain create/delete with a new ID. Refresh and inspect the actual result in Reminders first.
+See [Writes and conflicts](REQUIREMENTS.md#writes-and-conflicts) for what Arx checks before saving. Review changes in Reminders when a concurrent edit is possible. Do not blindly repeat an uncertain create/delete with a new ID. Refresh and inspect the actual result in Reminders first.
 
 ## Stop and revoke
 
-- **Revoke** removes one client's grant/session.
-- **Stop all sharing** immediately clears all grants/sessions and begins listener shutdown. Start stays disabled as **Stopping listener** until teardown finishes. The next start uses the same loopback port without restoring old clients. A second active listener must still be refused.
+- Use **Revoke** to end one client's access or **Stop all sharing** before shutting down the bridge. Wait for **Stopping listener** to finish before starting again.
 - Control-C stops the foreground connector. That does not revoke the app's macOS permission.
 - Remove a route separately if you no longer want that hostname mapped. Stopping the connector does not delete DNS.
 - Revoke Reminders access separately in macOS privacy settings if desired.
