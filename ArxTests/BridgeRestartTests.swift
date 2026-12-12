@@ -1,11 +1,26 @@
 import BridgeCore
 import Foundation
+import Synchronization
 import Testing
 
 @testable import Arx
 
 @MainActor
 internal struct BridgeRestartTests {
+  nonisolated private final class PairingClock: Sendable {
+    private let value: Mutex<Date> = Mutex(Date(timeIntervalSince1970: 0))
+
+    func now() -> Date { value.withLock { $0 } }
+
+    func expireInvitation() {
+      value.withLock { $0 += 121 }
+    }
+
+    deinit {
+      // The fixture clock has no resources to tear down.
+    }
+  }
+
   private func waitUntil(_ condition: () -> Bool) async throws {
     for _ in 0..<100 {
       if condition() {
@@ -14,6 +29,48 @@ internal struct BridgeRestartTests {
       try await Task.sleep(for: .milliseconds(50))
     }
     try #require(condition(), "Fixture listener did not settle")
+  }
+  @Test
+  internal func pairingDisplayFollowsTheLatestClient() throws {
+    let model: BridgeViewModel = BridgeViewModel(fixture: true)
+    try model.sharing.start()
+    defer { model.stop() }
+    model.label = "Older fixture"
+    model.rights.read = true
+    model.rights.lists = ["inbox"]
+    model.pair()
+    let older: String = model.pairingSecret
+    model.label = "Latest fixture"
+    model.rights.read = true
+    model.rights.lists = ["weekend"]
+    model.pair()
+    let latest: String = model.pairingSecret
+    try #require(!older.isEmpty && !latest.isEmpty && older != latest)
+    #expect(model.clients.count == 2)
+    #expect(model.clients.map(\.rights.lists) == [["weekend"], ["inbox"]])
+    #expect(model.clients.allSatisfy { $0.rights.read && !$0.paired })
+    model.refreshClientStatus()
+    #expect(model.pairingSecret == latest)
+    _ = try model.sharing.exchange(older)
+    model.refreshClientStatus()
+    #expect(model.pairingSecret == latest)
+    _ = try model.sharing.exchange(latest)
+    model.refreshClientStatus()
+    #expect(model.pairingSecret.isEmpty)
+    #expect(model.clients.allSatisfy(\.paired))
+  }
+  @Test
+  internal func pairingDisplayClearsOnExpiry() throws {
+    let clock: PairingClock = PairingClock()
+    let model: BridgeViewModel = BridgeViewModel(fixture: true, clock: clock.now)
+    try model.sharing.start()
+    defer { model.stop() }
+    model.pair()
+    try #require(!model.pairingSecret.isEmpty)
+    clock.expireInvitation()
+    model.refreshClientStatus()
+    #expect(model.pairingSecret.isEmpty)
+    #expect(model.clients.isEmpty)
   }
   @Test
   internal func startSeparatesBadConfigurationFromDeniedReminders() throws {
