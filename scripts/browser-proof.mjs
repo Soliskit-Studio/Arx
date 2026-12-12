@@ -749,9 +749,41 @@ try {
   );
   assert.equal(await evaluate("lists.length"), 0);
   await screenshot("07-paired-no-access");
-  await sendCommand("Network.clearBrowserCookies");
-  await evaluate('api("/api/session").catch(()=>{})');
-  await until('el("pairing").hidden===false');
+  // A dropped end request must not report success or expose workspace data.
+  await evaluate(`window.fixtureFetch = window.fetch;
+    window.fetch = (...args) => args[0] === "/api/session/end"
+      ? Promise.reject(new TypeError("Fixture offline")) : window.fixtureFetch(...args);
+    el("forget").click()`);
+  await until('!busy && !el("pairing").hidden');
+  assert.match(
+    await evaluateText(evaluate, 'el("status").textContent'),
+    /could not confirm/,
+  );
+  await evaluate(
+    "window.fetch = window.fixtureFetch; delete window.fixtureFetch",
+  );
+  await sendCommand("Page.reload");
+  await until('!busy && !el("workspace").hidden');
+  await evaluate('el("forget").click()');
+  await until('!busy && !el("pairing").hidden');
+  assert.match(
+    await evaluateText(evaluate, 'el("status").textContent'),
+    /This session has ended/,
+  );
+  const remainingCookies = read(
+    await sendCommand("Network.getCookies", {
+      urls: ["https://bridge.example.test:19443/"],
+    }),
+    "cookies",
+  );
+  assert.ok(Array.isArray(remainingCookies));
+  assert.ok(
+    remainingCookies.every(
+      (/** @type {Record<string, unknown>} */ c) => c.name !== "__Host-arx",
+    ),
+  );
+  await sendCommand("Page.reload");
+  await until('!busy && !el("pairing").hidden');
   writeFileSync(
     join(evidence, "results.json"),
     JSON.stringify(

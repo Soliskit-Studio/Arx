@@ -49,6 +49,7 @@ import {
 } from "./app-editor.js";
 import { renderRows } from "./app-sections.js";
 const BAD_RESPONSE = "Unexpected server response. Check the connector.";
+const SESSION_END_TIMEOUT_MS = 10_000;
 /** @type {Record<string, unknown>} */
 let currentPage = {};
 /**
@@ -187,11 +188,29 @@ el("group-sections").addEventListener("change", () => {
   renderRows(reloadPage);
 });
 el("forget").addEventListener("click", () => {
-  if (rights) {
-    api("/api/session/end", {}).catch(() => {});
-  }
-  clear();
-  setStatus("Page cleared. This session has ended; pair again to reconnect.");
+  void run(async () => {
+    const disconnected =
+      "Page cleared, but Arx could not confirm the session ended. Revoke this client in the Mac app to end access.";
+    const ending = rights
+      ? api("/api/session/end", {}, AbortSignal.timeout(SESSION_END_TIMEOUT_MS))
+      : null;
+    clear();
+    if (ending === null) {
+      setStatus(disconnected);
+      return;
+    }
+    setStatus("Page cleared. Waiting for Arx to confirm the session ended.");
+    try {
+      const reply = await ending;
+      setStatus(
+        isRecord(reply) && reply.ended === true
+          ? "Page cleared. This session has ended; pair again to reconnect."
+          : disconnected,
+      );
+    } catch {
+      setStatus(disconnected);
+    }
+  });
 });
 el("new").addEventListener("click", () => {
   setLastInvoker(el("new"));

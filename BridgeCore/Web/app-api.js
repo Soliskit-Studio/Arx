@@ -58,12 +58,16 @@ export function clear() {
   el("lists").replaceChildren();
   el("reminders").replaceChildren();
 }
-/** @returns {Promise<"active" | "denied" | "unknown">} */
-async function sessionAlive() {
+/**
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<"active" | "denied" | "unknown">}
+ */
+async function sessionAlive(signal) {
   try {
     const probe = await fetch("/api/session", {
       credentials: "same-origin",
       cache: "no-store",
+      ...(signal ? { signal } : {}),
     });
     if (probe.ok) {
       /** @type {unknown} */
@@ -78,14 +82,16 @@ async function sessionAlive() {
 /**
  * @param {string} path
  * @param {unknown} [body]
+ * @param {AbortSignal} [signal]
  * @returns {Promise<unknown>}
  */
-export async function api(path, body) {
+export async function api(path, body, signal) {
   /** @type {RequestInit} */
   const options = {
     credentials: "same-origin",
     cache: "no-store",
     headers: {},
+    ...(signal ? { signal } : {}),
   };
   if (body !== undefined) {
     const encoded = JSON.stringify(body);
@@ -129,7 +135,8 @@ export async function api(path, body) {
         ? reported.error
         : "Request failed.";
     if (response.status === 403) {
-      const session = path === "/api/session" ? "denied" : await sessionAlive();
+      const session =
+        path === "/api/session" ? "denied" : await sessionAlive(signal);
       if (session !== "active") {
         clear();
         if (session === "unknown") {

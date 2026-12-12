@@ -149,9 +149,29 @@ private func exerciseAuthedRoutes(
     #expect(page.items.map(\.id) == ["book"])
     #expect(page.next == nil)
   }
+  try await exerciseSessionEnd(client: client, pairHeaders: pairHeaders, endHeaders: readHeaders)
   try await client.execute(
     uri: "/", method: .get, headers: headers, duplicateHost: "attacker.example"
   ) { response in
     #expect(response.status == .forbidden || response.status == .badRequest)
+  }
+}
+
+private func exerciseSessionEnd(
+  client: WireFixture, pairHeaders: HTTPFields, endHeaders: HTTPFields
+) async throws {
+  try await client.execute(
+    uri: "/api/session/end", method: .post, headers: pairHeaders, body: "{}"
+  ) { response in #expect(response.status == .forbidden) }
+  try await client.execute(
+    uri: "/api/session/end", method: .post, headers: endHeaders, body: "{}"
+  ) { response in
+    #expect(response.status == .ok)
+    #expect(String(buffer: response.body ?? .init()) == #"{"ended":true}"#)
+    let expired: String? = response.headers[.setCookie]
+    #expect(expired == "__Host-arx=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0")
+  }
+  try await client.execute(uri: "/api/session", method: .get, headers: pairHeaders) { response in
+    #expect(response.status == .forbidden)
   }
 }

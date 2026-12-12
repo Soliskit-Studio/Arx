@@ -242,7 +242,10 @@ public struct BridgeServer: Sendable {
         throw BridgeFailure.denied
       }
       await sharing.endSession(token)
-      return try json(EndSessionResponse(ended: true))
+      var result: Response = try json(EndSessionResponse(ended: true))
+      result.headers[.setCookie] =
+        "__Host-arx=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0"
+      return result
     }
     // Read is POST so list identifiers don't enter access-log URLs/history.
     if path == "/api/read" {
