@@ -24,6 +24,7 @@ internal enum FixtureServer {
     let directory: URL = URL(fileURLWithPath: path, isDirectory: true)
     let port: Int = Int(CommandLine.arguments[portArgumentIndex]) ?? 0
     let store: FixtureStore = FixtureStore()
+    store.rows["untitled"] = SharedReminder(id: "untitled", listID: "weekend", fields: .init())
     // A separate selected fixture list exercises browser pagination without
     // changing the small CRUD examples or touching real EventKit data.
     store.collections.append(.init(id: "pages", title: "Paged fixture"))

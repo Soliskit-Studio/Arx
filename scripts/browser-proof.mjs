@@ -695,6 +695,30 @@ try {
   );
   assert.equal(await evaluate("document.activeElement?.id"), "new");
   assert.deepEqual(dialogs, []);
+  await evaluate(
+    `el("reminders").querySelector('[data-item-id="untitled"][data-action="delete"]').click()`,
+  );
+  await until('document.querySelector(".dialog-backdrop")');
+  assert.match(
+    await evaluateText(
+      evaluate,
+      `document.querySelector('label[for="delete-confirmation"]').textContent`,
+    ),
+    /Type DELETE/,
+  );
+  const confirmUntitled = `Array.from(document.querySelectorAll(".dialog-backdrop button")).find(button=>button.textContent==="Delete reminder").click()`;
+  await evaluate(confirmUntitled);
+  assert.match(
+    await evaluateText(
+      evaluate,
+      'document.querySelector(".dialog-backdrop .error").textContent',
+    ),
+    /Nothing was deleted/,
+  );
+  await evaluate(`el("delete-confirmation").value="DELETE";${confirmUntitled}`);
+  await until(
+    `!busy && !document.querySelector('#reminders [data-item-id="untitled"]')`,
+  );
   await checkBrowserInput({ evaluate, until, send: sendCommand, screenshot });
   await checkBrowserEdits({ evaluate, until, screenshot });
   await checkBrowserOutcomes({ evaluate, until, screenshot });

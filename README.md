@@ -12,7 +12,7 @@ A Mac app that shares selected Apple Reminders lists and actions with a paired b
 
 Automated qualification and acceptance on the owner's Mac and remote connection are still pending. Install by building in Xcode; no signed installer or App Store release is provided.
 
-Apple grants full Reminders access. Arx's server enforces the selected-list and action grants. Each client starts with no grants; revoke and pair again to change an existing client's access. Moves need both lists granted and writable. Deletion needs its own grant and exact-title confirmation.
+Apple grants full Reminders access. Arx's server enforces the selected-list and action grants. Each client starts with no grants; revoke and pair again to change an existing client's access. Moves need both lists granted and writable. Deletion needs its own grant and exact-title confirmation. For an untitled reminder, type `DELETE` instead.
 
 Reads show up to 100 reminders per page, with Previous/Next controls and no total list-size cap. EventKit fetches the selected list natively because it has no paged API; Arx retains identifiers and converts only one page to response snapshots. At most four reads run concurrently, one per client. Every page rechecks the session, grant and current list membership. External changes can shift pages; Refresh restarts from the beginning.
 

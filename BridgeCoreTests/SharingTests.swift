@@ -477,6 +477,32 @@ internal struct SharingTests {
     #expect(store.rows.count == 2)
   }
   @Test
+  internal func untitledDeleteNeedsFixedConfirmation() throws {
+    let fixture: SharingFixture = try setupDefault()
+    let item: SharedReminder = SharedReminder(id: "untitled", listID: "inbox", fields: .init())
+    fixture.store.rows[item.id] = item
+    for value: String? in [nil, "", "delete"] {
+      #expect(throws: WriteFailure(.invalid, outcome: .refused)) {
+        try fixture.controller.mutate(
+          fixture.token,
+          csrf: fixture.csrf,
+          command: .init(
+            action: .delete, listID: item.listID, itemID: item.id, base: item, confirmation: value
+          )
+        )
+      }
+      #expect(fixture.store.rows[item.id] == item)
+    }
+    _ = try fixture.controller.mutate(
+      fixture.token,
+      csrf: fixture.csrf,
+      command: .init(
+        action: .delete, listID: item.listID, itemID: item.id, base: item, confirmation: "DELETE"
+      )
+    )
+    #expect(fixture.store.rows[item.id] == nil)
+  }
+  @Test
   internal func writableBothEndsAndNoManage() throws {
     let fixture: SharingFixture = try setup(
       read: true,

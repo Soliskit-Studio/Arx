@@ -155,7 +155,9 @@ extension SharingController {
       return try store.save(current, replacing: base)
 
     case .delete:
-      guard command.confirmation == current.fields.title else { throw BridgeFailure.invalid }
+      let title: String = current.fields.title
+      let expected: String = title.isEmpty ? "DELETE" : title
+      guard command.confirmation == expected else { throw BridgeFailure.invalid }
       outcome = .unknown
       clients[id]?.uncertain.insert(command.operationID)
       try store.remove(current)

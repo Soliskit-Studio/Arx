@@ -68,6 +68,7 @@ function invokerFocus() {
 export function confirmDelete(item) {
   return new Promise((resolve) => {
     const title = item.fields.title;
+    const expected = title === "" ? "DELETE" : title;
     editorReturnFocus = invokerFocus();
     const overlay = document.createElement("div");
     overlay.className = "dialog-backdrop";
@@ -80,7 +81,7 @@ export function confirmDelete(item) {
     dialog.append(heading);
     const context = document.createElement("div");
     context.className = "delete-context";
-    context.append(text("h3", title));
+    context.append(text("h3", title || "Untitled reminder"));
     if (item.fields.due) {
       context.append(text("p", dueLine(item.fields.due)));
     }
@@ -98,7 +99,9 @@ export function confirmDelete(item) {
     }
     const label = text(
       "label",
-      "Type the reminder title exactly to confirm deletion.",
+      title === ""
+        ? "Type DELETE to confirm deletion of this untitled reminder."
+        : "Type the reminder title exactly to confirm deletion.",
     );
     label.setAttribute("for", "delete-confirmation");
     dialog.append(label);
@@ -165,10 +168,13 @@ export function confirmDelete(item) {
       }
     });
     confirm.addEventListener("click", () => {
-      if (input.value === title) {
+      if (input.value === expected) {
         close(input.value);
       } else {
-        error.textContent = "The title does not match. Nothing was deleted.";
+        error.textContent =
+          title === ""
+            ? "Type DELETE exactly. Nothing was deleted."
+            : "The title does not match. Nothing was deleted.";
         error.hidden = false;
         input.focus();
       }
