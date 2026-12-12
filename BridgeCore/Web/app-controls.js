@@ -72,7 +72,10 @@ export function dateValue(name, original) {
     if (time) {
       const [ownHour = NaN, ownMinute = NaN] = time.split(":").map(Number);
       Object.assign(kept, { hour: ownHour, minute: ownMinute });
-      if (original.timeZone) {
+      if (!formatTime(original)) {
+        // An all-day date gains its first time in the zone shown in the form.
+        kept.timeZone = inputEl("timezone").value;
+      } else if (original.timeZone) {
         kept.timeZone = original.timeZone;
       }
     }

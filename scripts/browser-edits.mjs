@@ -181,6 +181,38 @@ export async function checkBrowserEdits({ evaluate, until, screenshot }) {
     const retouchedStart = retouched.start;
     assert.ok(isRecord(retouchedStart));
     assert.equal(retouchedStart.timeZone, "Europe/London");
+    // An all-day date gains its first time in the displayed zone, while an
+    // already timed floating date stays floating if its time is edited.
+    await evaluate(`(async () => {
+      const created = await api("/api/mutate", { operationID: crypto.randomUUID(), action: "create", listID: "inbox",
+        fields: { title: "All-day fixture", priority: 0, completed: false, alarms: [], repeats: [],
+          start: { year: 2027, month: 1, day: 15, hour: 9, minute: 0 },
+          due: { year: 2027, month: 1, day: 16 } } });
+      await load({}, "inbox");
+      openEditor(created.reminder);
+    })()`);
+    const displayedZone = await evaluateText(evaluate, 'el("timezone").value');
+    assert.notEqual(displayedZone, "");
+    await submit('el("start-time").value="11:30";el("due-time").value="12:45"');
+    const firstTime = await evaluateRecord(
+      evaluate,
+      "window.editFixture.commands.at(-1).fields",
+    );
+    assert.deepEqual(firstTime.due, {
+      year: 2027,
+      month: 1,
+      day: 16,
+      hour: 12,
+      minute: 45,
+      timeZone: displayedZone,
+    });
+    assert.deepEqual(firstTime.start, {
+      year: 2027,
+      month: 1,
+      day: 15,
+      hour: 11,
+      minute: 30,
+    });
     // Remove the final five rows between loading page one and following Next.
     await evaluate(`(async () => {
       await load({}, "pages");
