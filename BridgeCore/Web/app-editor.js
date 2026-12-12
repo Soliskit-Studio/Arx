@@ -11,6 +11,7 @@ import {
   inputEl,
   isRecord,
   listID,
+  lists,
   rows,
   selectEl,
   setEditing,
@@ -24,6 +25,7 @@ import {
 import { api, setStatus } from "./app-api.js";
 /** @type {ReturnFocus} */
 let editorReturnFocus = {};
+let editorListID = "";
 /** @type {HTMLElement | null} */
 export let lastInvoker = null;
 export let focusAfterRerender = false;
@@ -183,6 +185,7 @@ export function confirmDelete(item) {
 /** @param {Item | null} item */
 export function openEditor(item) {
   editorReturnFocus = invokerFocus();
+  editorListID = listID;
   setEditing(item);
   setEditorDirty(false);
   setTimezoneTouched(false);
@@ -226,7 +229,11 @@ export function openEditor(item) {
   el("advanced-warning").textContent = item?.unsupportedAlarms
     ? "This reminder has unsupported alarm actions. Leave alarms unchanged."
     : "";
-  el("edit-heading").textContent = item ? "Edit reminder" : "New reminder";
+  const listTitle = lists.find((list) => list.id === editorListID)?.title;
+  const heading = item ? "Edit reminder" : "New reminder";
+  el("edit-heading").textContent = listTitle
+    ? `${heading} in ${listTitle}`
+    : heading;
   el("save").textContent = item ? "Save changes" : "Create reminder";
   el("editor").hidden = false;
   el("title").focus();
@@ -236,12 +243,19 @@ export function openEditor(item) {
  * @param {Item | null} item
  * @param {Record<string, unknown>} extra
  * @param {() => Promise<void>} reload
+ * @param {string} [sourceListID]
  */
-export async function mutate(action, item, extra, reload) {
+export async function mutate(
+  action,
+  item,
+  extra,
+  reload,
+  sourceListID = listID,
+) {
   const command = {
     operationID: crypto.randomUUID(),
     action,
-    listID,
+    listID: sourceListID,
     itemID: item?.id,
     base: item,
     ...extra,
@@ -295,6 +309,15 @@ export async function mutate(action, item, extra, reload) {
   }
   /** @type {unknown} */
   const saved = isRecord(result) ? result.reminder : undefined;
+  if ((action === "edit" || action === "create") && sourceListID !== listID) {
+    const title = lists.find((list) => list.id === sourceListID)?.title;
+    setStatus(
+      title
+        ? `Change saved in ${title}.`
+        : "Change saved in the original list.",
+    );
+    return;
+  }
   setStatus(
     isRecord(saved) &&
       saved.listID === listID &&
@@ -302,6 +325,18 @@ export async function mutate(action, item, extra, reload) {
       ? "Change saved. The reminder is in this list but not on the page shown."
       : "Change saved. Review the refreshed result.",
   );
+}
+
+/**
+ * @param {Item | null} item
+ * @param {Record<string, unknown>} extra
+ * @param {() => Promise<void>} reload
+ */
+export async function saveEditor(item, extra, reload) {
+  if (el("editor").hidden || !editorListID) {
+    return;
+  }
+  await mutate(item ? "edit" : "create", item, extra, reload, editorListID);
 }
 
 export const setLastInvoker = (/** @type {HTMLElement | null} */ value) => {

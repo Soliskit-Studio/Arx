@@ -107,6 +107,50 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
     assert.match(await status(), /not on the page shown/);
     await screenshot("06a-failed-switch-safe-target");
 
+    // A successful switch must not retarget an open editor or its save.
+    await mode("normal");
+    await evaluate('load({}, "inbox")');
+    const switchList = async () => {
+      await evaluate(
+        `el("lists").querySelector('[data-list-id="weekend"]').click()`,
+      );
+      await until('!busy && listID === "weekend"');
+    };
+    await evaluate(
+      'openEditor(rows.find(row=>row.id==="book"));el("notes").value="Saved in Inbox";el("notes").dispatchEvent(new Event("input",{bubbles:true}))',
+    );
+    await switchList();
+    assert.match(
+      await evaluateText(evaluate, 'el("edit-heading").textContent'),
+      /Edit reminder in Inbox/,
+    );
+    await evaluate('el("edit-form").requestSubmit()');
+    await until("!busy");
+    assert.equal(
+      await evaluate("window.outcomeFixture.commands.at(-1).listID"),
+      "inbox",
+    );
+    assert.match(await status(), /Change saved in Inbox/);
+    assert.equal(await evaluate("listID"), "weekend");
+    await evaluate('load({}, "inbox")');
+    await evaluate(
+      'el("new").click();el("title").value="Inbox draft fixture";el("title").dispatchEvent(new Event("input",{bubbles:true}))',
+    );
+    await switchList();
+    assert.match(
+      await evaluateText(evaluate, 'el("edit-heading").textContent'),
+      /New reminder in Inbox/,
+    );
+    await evaluate('el("edit-form").requestSubmit()');
+    await until("!busy");
+    assert.equal(
+      await evaluate("window.outcomeFixture.commands.at(-1).listID"),
+      "inbox",
+    );
+    assert.match(await status(), /Change saved in Inbox/);
+    assert.equal(await evaluate("listID"), "weekend");
+    await evaluate('load({}, "inbox")');
+
     await mode("lists-unavailable");
     await evaluate("run(start)");
     await until("!busy");

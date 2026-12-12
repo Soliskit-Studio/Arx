@@ -42,8 +42,8 @@ import {
 import { api, clear, setStatus } from "./app-api.js";
 import { dateValue, pageControls, run } from "./app-controls.js";
 import {
-  mutate,
   openEditor,
+  saveEditor,
   restoreEditorFocus,
   setLastInvoker,
 } from "./app-editor.js";
@@ -255,8 +255,7 @@ el("edit-form").addEventListener("submit", (event) => {
     /** @type {unknown} */
     const repeats = JSON.parse(areaEl("repeats").value);
     validateAdvancedJSON(alarms, repeats);
-    await mutate(
-      editing ? "edit" : "create",
+    await saveEditor(
       editing,
       { fields: { ...f, alarms, repeats } },
       reloadPage,
