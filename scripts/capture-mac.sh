@@ -144,6 +144,38 @@ on run argv
 end run
 APPLESCRIPT
 }
+drive_error() {
+  osascript <<'APPLESCRIPT'
+tell application "System Events" to tell process "Arx"
+  set frontmost to true
+  set nodes to entire contents of window 1
+  set startButton to missing value
+  repeat with nodeRef in nodes
+    set node to contents of nodeRef
+    try
+      if value of attribute "AXIdentifier" of node is "bridge-start" then set startButton to node
+    end try
+  end repeat
+  if startButton is missing value then error "No start button"
+  perform action "AXPress" of startButton
+end tell
+set statusText to missing value
+repeat 20 times
+  delay 0.2
+  tell application "System Events" to tell process "Arx"
+    set statusNodes to entire contents of window 1
+    repeat with nodeRef in statusNodes
+      set node to contents of nodeRef
+      try
+        if value of attribute "AXIdentifier" of node is "bridge-status" then set statusText to value of attribute "AXValue" of node
+      end try
+    end repeat
+  end tell
+  if statusText is not missing value and statusText starts with "Enter an exact HTTPS origin" then return
+end repeat
+error "Status did not report the invalid configuration"
+APPLESCRIPT
+}
 INBOX=0
 WEEKEND=0
 LATER=0
@@ -221,35 +253,3 @@ done
 osascript -e 'tell application "System Events" to tell process "Arx" to set size of window 1 to {1200, 650}'
 sleep 1
 capture stopping
-drive_error() {
-  osascript <<'APPLESCRIPT'
-tell application "System Events" to tell process "Arx"
-  set frontmost to true
-  set nodes to entire contents of window 1
-  set startButton to missing value
-  repeat with nodeRef in nodes
-    set node to contents of nodeRef
-    try
-      if value of attribute "AXIdentifier" of node is "bridge-start" then set startButton to node
-    end try
-  end repeat
-  if startButton is missing value then error "No start button"
-  perform action "AXPress" of startButton
-end tell
-set statusText to missing value
-repeat 20 times
-  delay 0.2
-  tell application "System Events" to tell process "Arx"
-    set statusNodes to entire contents of window 1
-    repeat with nodeRef in statusNodes
-      set node to contents of nodeRef
-      try
-        if value of attribute "AXIdentifier" of node is "bridge-status" then set statusText to value of attribute "AXValue" of node
-      end try
-    end repeat
-  end tell
-  if statusText is not missing value and statusText starts with "Enter an exact HTTPS origin" then return
-end repeat
-error "Status did not report the invalid configuration"
-APPLESCRIPT
-}
