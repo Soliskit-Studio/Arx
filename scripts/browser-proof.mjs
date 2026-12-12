@@ -763,7 +763,9 @@ try {
     "window.fetch = window.fixtureFetch; delete window.fixtureFetch",
   );
   await sendCommand("Page.reload");
-  await until('!busy && !el("workspace").hidden');
+  await until(
+    'window.busy === false && document.getElementById("workspace")?.hidden === false',
+  );
   await evaluate('el("forget").click()');
   await until('!busy && !el("pairing").hidden');
   assert.match(
@@ -783,7 +785,10 @@ try {
     ),
   );
   await sendCommand("Page.reload");
-  await until('!busy && !el("pairing").hidden');
+  await until(
+    'window.busy === false && document.getElementById("status")?.textContent.includes("Pair this browser from the Mac app to begin.")',
+  );
+  assert.equal(await evaluate('el("pairing").hidden'), false);
   writeFileSync(
     join(evidence, "results.json"),
     JSON.stringify(
