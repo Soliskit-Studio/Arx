@@ -22,12 +22,13 @@ internal final class FixtureUITests: XCTestCase {
   }
 
   @MainActor
-  internal func testSectionsStatusIsReadOnly() {
+  internal func testSectionsStatusIsReadOnly() throws {
     let status: XCUIElement = app.staticTexts["sections-status"]
     XCTAssertTrue(status.waitForExistence(timeout: 10))
-    // Fixture mode serves fixture labels, so the read-only wording applies.
-    XCTAssertTrue(status.label.contains("read-only"))
-    XCTAssertTrue(status.label.contains("Unknown"))
+    // macOS exposes the static text through its value rather than its label.
+    let text: String = try XCTUnwrap(status.value as? String)
+    XCTAssertTrue(text.contains("read-only"), "Sections status: \(text)")
+    XCTAssertTrue(text.contains("Unknown"), "Sections status: \(text)")
   }
 
   @MainActor
