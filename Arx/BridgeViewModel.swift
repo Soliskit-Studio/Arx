@@ -90,48 +90,62 @@ internal final class BridgeViewModel {
     guard !running, !starting, !stopping, serverTask == nil else {
       return
     }
+    guard let config = startConfiguration() else {
+      return
+    }
     do {
-      let config: BridgeConfiguration = try BridgeConfiguration(
-        origin: origin,
-        port: Int(port) ?? 0
-      )
       try sharing.start()
-      starting = true
-      let server: BridgeServer = BridgeServer(sharing: sharing, configuration: config)
-      let identity: UUID = UUID()
-      generation = identity
-      serverTask = Task { [self] in
-        do {
-          try await server.run { [weak self] in
-            await self?.listenerStarted(port: config.port, identity: identity)
-          }
-        } catch is CancellationError {
-          // A stop cancels the server task; there is nothing to report.
-        } catch {
-          if generation == identity, !Task.isCancelled {
-            message =
-              "The local listener stopped or could not bind. Check the port and refresh."
-              + " No wider network bind was attempted."
-          }
+    } catch {
+      message =
+        store.authorized
+        ? "Could not start sharing. Stop the bridge and try again."
+        : "Reminders access is unavailable. Connect again after checking System Settings."
+      return
+    }
+    starting = true
+    let server: BridgeServer = BridgeServer(sharing: sharing, configuration: config)
+    let identity: UUID = UUID()
+    generation = identity
+    serverTask = Task { [self] in
+      do {
+        try await server.run { [weak self] in
+          await self?.listenerStarted(port: config.port, identity: identity)
         }
-        guard generation == identity else {
-          return
+      } catch is CancellationError {
+        // A stop cancels the server task; there is nothing to report.
+      } catch {
+        if generation == identity, !Task.isCancelled {
+          message =
+            "The local listener stopped or could not bind. Check the port and refresh."
+            + " No wider network bind was attempted."
         }
-        let wasStopping: Bool = stopping
-        sharing.stop()
-        clientPollTask?.cancel()
-        clientPollTask = nil
-        serverTask = nil
-        running = false
-        starting = false
-        stopping = false
-        if wasStopping { message = "Sharing stopped. Start the bridge to pair new clients." }
-        clients = []
-        pairingSecret = ""
       }
+      guard generation == identity else {
+        return
+      }
+      let wasStopping: Bool = stopping
+      sharing.stop()
+      clientPollTask?.cancel()
+      clientPollTask = nil
+      serverTask = nil
+      running = false
+      starting = false
+      stopping = false
+      if wasStopping { message = "Sharing stopped. Start the bridge to pair new clients." }
+      clients = []
+      pairingSecret = ""
+    }
+  }
+  private func startConfiguration() -> BridgeConfiguration? {
+    do {
+      return try BridgeConfiguration(
+        origin: origin,
+        port: Int(port.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+      )
     } catch {
       message =
         "Enter an exact HTTPS origin without a path, and a local port from 1024 to 65535."
+      return nil
     }
   }
   private func listenerStarted(port: Int, identity: UUID) {

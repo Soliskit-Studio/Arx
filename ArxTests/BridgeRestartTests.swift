@@ -16,6 +16,20 @@ internal struct BridgeRestartTests {
     try #require(condition(), "Fixture listener did not settle")
   }
   @Test
+  internal func startSeparatesBadConfigurationFromDeniedReminders() throws {
+    let model: BridgeViewModel = BridgeViewModel(fixture: true)
+    let store: FixtureStore = try #require(model.store as? FixtureStore)
+    store.authorized = false
+    model.origin = "https://bridge.example.com"
+    model.port = "invalid"
+    model.start()
+    #expect(model.message.contains("Enter an exact HTTPS origin"))
+    model.port = " 8765 "
+    model.start()
+    #expect(model.message.contains("Reminders access is unavailable"))
+    #expect(!model.running && !model.starting && !model.sharing.running)
+  }
+  @Test
   internal func stopWhileStartingBlocksReplacementUntilTaskFinishes() async throws {
     let model: BridgeViewModel = BridgeViewModel(fixture: true)
     model.origin = "https://bridge.example.com"
