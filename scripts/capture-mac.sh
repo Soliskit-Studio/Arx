@@ -256,6 +256,5 @@ end repeat
 error "Status did not report the invalid port"
 APPLESCRIPT
 }
-resize 1200 650
 drive_error
 capture error-status
