@@ -244,7 +244,8 @@ set statusText to missing value
 repeat 20 times
   delay 0.2
   tell application "System Events" to tell process "Arx"
-    repeat with nodeRef in (entire contents of window 1)
+    set statusNodes to entire contents of window 1
+    repeat with nodeRef in statusNodes
       set node to contents of nodeRef
       try
         if value of attribute "AXIdentifier" of node is "bridge-status" then set statusText to value of attribute "AXValue" of node
