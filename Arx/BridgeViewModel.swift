@@ -16,6 +16,13 @@ internal final class BridgeViewModel {
   private static let connectMessage: String = "Connect Reminders to choose what you share."
   private static let chooseMessage: String =
     "Choose lists and actions for a new client. Highlighting a list does not share it."
+  private static let deniedMessage: String =
+    "Reminders access was denied or could not be granted. Check System Settings."
+  private static let unavailableMessage: String =
+    "Reminders access is unavailable. Connect again after checking System Settings."
+  private static let pairingHintMessage: String =
+    "Single-use pairing secret expires in two minutes. Enter it privately on the HTTPS"
+    + " browser page. Never put it in chat."
   private static let clientPollNanoseconds: UInt64 = 30_000_000_000
   internal let store: any ReminderStore
   internal let sharing: SharingController
@@ -27,6 +34,7 @@ internal final class BridgeViewModel {
   internal var port: String = "8765"
   internal var pairingSecret: String = ""
   private var displayedPairingClientID: UUID?
+  private var listeningReport: String = ""
   internal var message: String = BridgeViewModel.connectMessage
   internal var messageIsFailure: Bool = false
   internal var connected: Bool = false
@@ -72,7 +80,7 @@ internal final class BridgeViewModel {
       connected = true
       refresh()
     } catch {
-      reportFailure("Reminders access was denied or could not be granted. Check System Settings.")
+      reportFailure(Self.deniedMessage)
     }
   }
   internal func refresh() {
@@ -83,15 +91,16 @@ internal final class BridgeViewModel {
       // Only a neutral message is replaced; a failure report stays until it is resolved.
       if connected, message == Self.connectMessage || message == Self.chooseMessage {
         report(Self.chooseMessage)
+      } else if connected, message == Self.deniedMessage || message == Self.unavailableMessage {
+        // A successful read also proves Reminders access works; that failure is resolved.
+        report(Self.chooseMessage)
       }
     } catch {
       connected = false
       lists = []
       rights = ClientRights()
       stop()
-      let unavailable: String =
-        "Reminders access is unavailable. Connect again after checking System Settings."
-      reportFailure(unavailable)
+      reportFailure(Self.unavailableMessage)
     }
   }
   internal func start() {
@@ -106,8 +115,7 @@ internal final class BridgeViewModel {
     } catch {
       reportFailure(
         store.authorized
-          ? "Could not start sharing. Stop the bridge and try again."
-          : "Reminders access is unavailable. Connect again after checking System Settings."
+          ? "Could not start sharing. Stop the bridge and try again." : Self.unavailableMessage
       )
       return
     }
@@ -173,7 +181,9 @@ internal final class BridgeViewModel {
     }
     running = true
     starting = false
-    report("Listening on 127.0.0.1:\(port). Remote HTTPS connectivity is not yet verified.")
+    listeningReport =
+      "Listening on 127.0.0.1:\(port). Remote HTTPS connectivity is not yet verified."
+    report(listeningReport)
     // Client rows refresh on their own while the listener runs, so a pairing
     // secret that expires or a browser that pairs shows up without a click.
     clientPollTask?.cancel()
@@ -231,10 +241,7 @@ internal final class BridgeViewModel {
       refreshClientStatus()
       // Each new pairing starts with nothing selected.
       rights = ClientRights()
-      report(
-        "Single-use pairing secret expires in two minutes. Enter it privately on the HTTPS"
-          + " browser page. Never put it in chat."
-      )
+      report(Self.pairingHintMessage)
     } catch {
       reportFailure("Could not prepare pairing. Start the service and check selected lists.")
     }
@@ -251,6 +258,9 @@ internal final class BridgeViewModel {
   internal func hidePairingSecret() {
     displayedPairingClientID = nil
     pairingSecret = ""
+    if message == Self.pairingHintMessage {
+      report(running ? listeningReport : Self.chooseMessage)
+    }
   }
   internal func revoke(_ client: ClientInfo) {
     sharing.revoke(client.id)

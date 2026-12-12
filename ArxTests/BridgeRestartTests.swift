@@ -61,6 +61,64 @@ internal struct BridgeRestartTests {
     #expect(allPaired)
   }
   @Test
+  internal func failuresClearOnlyWhenResolved() async throws {
+    let model: BridgeViewModel = BridgeViewModel(fixture: true)
+    let store: FixtureStore = try #require(model.store as? FixtureStore)
+    store.authorized = false
+    model.origin = "https://bridge.example.com"
+    model.port = " 8765 "
+    model.refresh()
+    #expect(model.messageIsFailure)
+    #expect(model.message.contains("Reminders access is unavailable"))
+    #expect(!model.connected)
+    store.authorized = true
+    model.refresh()
+    // Manual Refresh cannot clear it while disconnected; the message directs to Connect.
+    #expect(model.message.contains("Reminders access is unavailable"))
+    await model.connect()
+    #expect(!model.messageIsFailure)
+    #expect(model.message.contains("Choose lists"))
+    model.port = "invalid"
+    model.start()
+    #expect(model.messageIsFailure)
+    #expect(model.message.contains("Enter an exact HTTPS origin"))
+    model.refresh()
+    #expect(model.message.contains("Enter an exact HTTPS origin"))
+  }
+  @Test
+  internal func pairingHintClearsWhenTheSecretLeaves() async throws {
+    let model: BridgeViewModel = BridgeViewModel(fixture: true)
+    let port: String = String(Int.random(in: 20_000...60_000))
+    model.origin = "https://bridge.example.com"
+    model.port = port
+    model.start()
+    try await waitUntil { model.running }
+    // pair() resets the selected rights, so each pairing reselects them.
+    model.label = "First fixture"
+    model.rights.read = true
+    model.rights.lists = ["inbox"]
+    model.pair()
+    #expect(model.message.contains("Single-use pairing secret"))
+    #expect(!model.messageIsFailure)
+    model.hidePairingSecret()
+    #expect(model.message.contains("Listening on 127.0.0.1:\(port)"))
+    #expect(model.pairingSecret.isEmpty)
+    model.label = "Second fixture"
+    model.rights.read = true
+    model.rights.lists = ["inbox"]
+    model.pair()
+    #expect(model.message.contains("Single-use pairing secret"))
+    model.revoke(try #require(model.clients.first))
+    #expect(model.message.contains("Listening on 127.0.0.1:\(port)"))
+    model.label = "Third fixture"
+    model.rights.read = true
+    model.rights.lists = ["inbox"]
+    model.pair()
+    model.stop()
+    #expect(model.message.contains("Access revoked"))
+    try await waitUntil { !model.stopping }
+  }
+  @Test
   internal func failureReportsAreMarked() async throws {
     let model: BridgeViewModel = BridgeViewModel(fixture: true)
     let store: FixtureStore = try #require(model.store as? FixtureStore)
@@ -98,6 +156,7 @@ internal struct BridgeRestartTests {
     clock.expireInvitation()
     model.refreshClientStatus()
     #expect(model.pairingSecret.isEmpty)
+    #expect(model.message.contains("Choose lists"))
     #expect(model.clients.isEmpty)
   }
   @Test
