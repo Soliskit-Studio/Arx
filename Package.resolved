@@ -1,5 +1,5 @@
 {
-  "originHash" : "3db8478b792628a8c0a5bc20906f3b1ce8fbeb0723c4d4d651057fe6edfdf019",
+  "originHash" : "5785e74cbc9cdc77e5900f53c672f83560c7adaa2bc075a2491f037a4d7e6c78",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/csjones/lefthook-plugin.git",
       "state" : {
-        "revision" : "c60665b7e78ba5e1788c3ad047c327c7dee19c2a",
-        "version" : "2.2.2"
+        "revision" : "eb20c2d9f922932ebc1ba4f128a39fcbee30277d",
+        "version" : "2.3.2"
       }
     },
     {
