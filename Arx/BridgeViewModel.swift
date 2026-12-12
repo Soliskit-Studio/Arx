@@ -28,6 +28,7 @@ internal final class BridgeViewModel {
   internal var pairingSecret: String = ""
   private var displayedPairingClientID: UUID?
   internal var message: String = BridgeViewModel.connectMessage
+  internal var messageIsFailure: Bool = false
   internal var connected: Bool = false
   internal var running: Bool = false
   internal var starting: Bool = false
@@ -56,7 +57,7 @@ internal final class BridgeViewModel {
       refresh()
       if ProcessInfo.processInfo.arguments.contains("--fixture-stopping") {
         stopping = true
-        message = "Access revoked. Waiting for the local listener to stop."
+        report("Access revoked. Waiting for the local listener to stop.")
       }
     }
     observer = NotificationCenter.default.addObserver(
@@ -71,7 +72,7 @@ internal final class BridgeViewModel {
       connected = true
       refresh()
     } catch {
-      message = "Reminders access was denied or could not be granted. Check System Settings."
+      reportFailure("Reminders access was denied or could not be granted. Check System Settings.")
     }
   }
   internal func refresh() {
@@ -81,14 +82,16 @@ internal final class BridgeViewModel {
       refreshClientStatus()
       // Only a neutral message is replaced; a failure report stays until it is resolved.
       if connected, message == Self.connectMessage || message == Self.chooseMessage {
-        message = Self.chooseMessage
+        report(Self.chooseMessage)
       }
     } catch {
       connected = false
       lists = []
       rights = ClientRights()
       stop()
-      message = "Reminders access is unavailable. Connect again after checking System Settings."
+      let unavailable: String =
+        "Reminders access is unavailable. Connect again after checking System Settings."
+      reportFailure(unavailable)
     }
   }
   internal func start() {
@@ -101,10 +104,11 @@ internal final class BridgeViewModel {
     do {
       try sharing.start()
     } catch {
-      message =
+      reportFailure(
         store.authorized
-        ? "Could not start sharing. Stop the bridge and try again."
-        : "Reminders access is unavailable. Connect again after checking System Settings."
+          ? "Could not start sharing. Stop the bridge and try again."
+          : "Reminders access is unavailable. Connect again after checking System Settings."
+      )
       return
     }
     starting = true
@@ -120,9 +124,10 @@ internal final class BridgeViewModel {
         // A stop cancels the server task; there is nothing to report.
       } catch {
         if generation == identity, !Task.isCancelled {
-          message =
+          reportFailure(
             "The local listener stopped or could not bind. Check the port and refresh."
-            + " No wider network bind was attempted."
+              + " No wider network bind was attempted."
+          )
         }
       }
       guard generation == identity else {
@@ -136,10 +141,17 @@ internal final class BridgeViewModel {
       running = false
       starting = false
       stopping = false
-      if wasStopping { message = "Sharing stopped. Start the bridge to pair new clients." }
+      if wasStopping { report("Sharing stopped. Start the bridge to pair new clients.") }
       clients = []
       hidePairingSecret()
     }
+  }
+  private func report(_ text: String, failure: Bool = false) {
+    message = text
+    messageIsFailure = failure
+  }
+  private func reportFailure(_ text: String) {
+    report(text, failure: true)
   }
   private func startConfiguration() -> BridgeConfiguration? {
     do {
@@ -148,8 +160,10 @@ internal final class BridgeViewModel {
         port: Int(port.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
       )
     } catch {
-      message =
-        "Enter an exact HTTPS origin without a path, and a local port from 1024 to 65535."
+      report(
+        "Enter an exact HTTPS origin without a path, and a local port from 1024 to 65535.",
+        failure: true
+      )
       return nil
     }
   }
@@ -159,7 +173,7 @@ internal final class BridgeViewModel {
     }
     running = true
     starting = false
-    message = "Listening on 127.0.0.1:\(port). Remote HTTPS connectivity is not yet verified."
+    report("Listening on 127.0.0.1:\(port). Remote HTTPS connectivity is not yet verified.")
     // Client rows refresh on their own while the listener runs, so a pairing
     // secret that expires or a browser that pairs shows up without a click.
     clientPollTask?.cancel()
@@ -182,29 +196,32 @@ internal final class BridgeViewModel {
     // Cancellation begins teardown; only the listener task can finish it.
     // Keeping the task blocks a replacement from racing its still-bound socket.
     stopping = serverTask != nil
-    message =
+    report(
       stopping
-      ? "Access revoked. Waiting for the local listener to stop."
-      : "Sharing stopped. Start the bridge to pair new clients."
+        ? "Access revoked. Waiting for the local listener to stop."
+        : "Sharing stopped. Start the bridge to pair new clients."
+    )
     serverTask?.cancel()
     clients = []
     hidePairingSecret()
   }
   internal func pair() {
     guard !label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-      message = "Enter a label for the new client."
+      reportFailure("Enter a label for the new client.")
       return
     }
     guard label.count <= maxLabelLength else {
-      message = "Shorten the label to \(maxLabelLength) characters or fewer."
+      reportFailure("Shorten the label to \(maxLabelLength) characters or fewer.")
       return
     }
     guard clients.count < maxClients else {
-      message = "Revoke a client before pairing another. At most \(maxClients) clients can pair."
+      let full: String =
+        "Revoke a client before pairing another. At most \(maxClients) clients can pair."
+      reportFailure(full)
       return
     }
     guard rights.read || (!rights.manage && !rights.delete) else {
-      message = "Read access is required before manage or delete can be shared."
+      reportFailure("Read access is required before manage or delete can be shared.")
       return
     }
     do {
@@ -214,10 +231,13 @@ internal final class BridgeViewModel {
       refreshClientStatus()
       // Each new pairing starts with nothing selected.
       rights = ClientRights()
-      message =
+      report(
         "Single-use pairing secret expires in two minutes. Enter it privately on the HTTPS"
-        + " browser page. Never put it in chat."
-    } catch { message = "Could not prepare pairing. Start the service and check selected lists." }
+          + " browser page. Never put it in chat."
+      )
+    } catch {
+      reportFailure("Could not prepare pairing. Start the service and check selected lists.")
+    }
   }
   internal func refreshClientStatus() {
     clients = sharing.clientInfo

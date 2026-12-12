@@ -71,7 +71,8 @@ internal struct ContentView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: detailSpacing) {
         Text("Arx bridge").font(.largeTitle)
-        Text(model.message).accessibilityIdentifier("bridge-status")
+        Text(model.message).foregroundStyle(model.messageIsFailure ? Color.red : Color.primary)
+          .accessibilityIdentifier("bridge-status")
         Text(SectionsReader.status)
           .font(.caption)
           .foregroundStyle(.secondary)

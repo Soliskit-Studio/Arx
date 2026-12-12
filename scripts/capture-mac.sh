@@ -219,3 +219,43 @@ done
 osascript -e 'tell application "System Events" to tell process "Arx" to set size of window 1 to {1200, 650}'
 sleep 1
 capture stopping
+drive_error() {
+  osascript <<'APPLESCRIPT'
+tell application "System Events" to tell process "Arx"
+  set frontmost to true
+  set nodes to entire contents of window 1
+  set textFields to {}
+  set startButton to missing value
+  repeat with nodeRef in nodes
+    set node to contents of nodeRef
+    try
+      if value of attribute "AXRole" of node is "AXTextField" then set end of textFields to node
+    end try
+    try
+      if value of attribute "AXIdentifier" of node is "bridge-start" then set startButton to node
+    end try
+  end repeat
+  if (count of textFields) < 2 then error "Port field not found"
+  if startButton is missing value then error "No start button"
+  set value of attribute "AXValue" of item 2 of textFields to "invalid"
+  perform action "AXPress" of startButton
+end tell
+set statusText to missing value
+repeat 20 times
+  delay 0.2
+  tell application "System Events" to tell process "Arx"
+    repeat with nodeRef in (entire contents of window 1)
+      set node to contents of nodeRef
+      try
+        if value of attribute "AXIdentifier" of node is "bridge-status" then set statusText to value of attribute "AXValue" of node
+      end try
+    end repeat
+  end tell
+  if statusText is not missing value and statusText starts with "Enter an exact HTTPS origin" then return
+end repeat
+error "Status did not report the invalid port"
+APPLESCRIPT
+}
+resize 1200 650
+drive_error
+capture error-status

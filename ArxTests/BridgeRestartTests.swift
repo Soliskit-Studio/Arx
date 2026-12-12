@@ -61,6 +61,33 @@ internal struct BridgeRestartTests {
     #expect(allPaired)
   }
   @Test
+  internal func failureReportsAreMarked() async throws {
+    let model: BridgeViewModel = BridgeViewModel(fixture: true)
+    let store: FixtureStore = try #require(model.store as? FixtureStore)
+    model.origin = "https://bridge.example.com"
+    model.port = "invalid"
+    model.start()
+    #expect(model.messageIsFailure)
+    #expect(model.message.contains("Enter an exact HTTPS origin"))
+    model.port = " 8765 "
+    store.authorized = false
+    model.start()
+    #expect(model.messageIsFailure)
+    #expect(model.message.contains("Reminders access is unavailable"))
+    store.authorized = true
+    model.start()
+    try await waitUntil { model.running }
+    #expect(!model.messageIsFailure)
+    #expect(model.message.contains("Listening on 127.0.0.1"))
+    model.label = "   "
+    model.pair()
+    #expect(model.messageIsFailure)
+    model.stop()
+    #expect(!model.messageIsFailure)
+    try await waitUntil { !model.stopping }
+    #expect(!model.messageIsFailure)
+  }
+  @Test
   internal func pairingDisplayClearsOnExpiry() throws {
     let clock: PairingClock = PairingClock()
     let model: BridgeViewModel = BridgeViewModel(fixture: true, clock: clock.now)
