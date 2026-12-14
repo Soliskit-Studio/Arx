@@ -15,7 +15,7 @@ internal let package: Package = Package(
   dependencies: [
     .package(url: "https://github.com/csjones/lefthook-plugin.git", exact: "2.2.2"),
     .package(url: "https://github.com/hummingbird-project/hummingbird.git", exact: "2.28.1"),
-    .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.1.1"),
+    .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.2.0"),
     .package(url: "https://github.com/apple/swift-http-types.git", exact: "1.8.0"),
   ],
   targets: [
