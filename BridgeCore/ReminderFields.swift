@@ -23,22 +23,47 @@ public struct ReminderFields: Codable, Equatable, Sendable {
 
   public init(title: String = "") { self.title = title }
   public func validate() throws {
-    guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-      title.count <= Self.maxTitleLength,
-      (notes?.count ?? 0) <= Self.maxNotesLength, (location?.count ?? 0) <= Self.maxLocationLength,
-      (url?.count ?? 0) <= Self.maxURLLength, (0...Self.maxPriority).contains(priority),
-      alarms.count <= Self.maxAlarmsPerReminder,
+    try validateBasicChanges(from: nil)
+    guard alarms.count <= Self.maxAlarmsPerReminder,
       repeats.count <= Self.maxRepeatRulesPerReminder
     else { throw BridgeFailure.invalid }
-    if let url {
-      guard let urlValue = URL(string: url),
-        ["http", "https"].contains(urlValue.scheme?.lowercased() ?? ""),
-        urlValue.host != nil, urlValue.user == nil, urlValue.password == nil
-      else { throw BridgeFailure.invalid }
-    }
-    try start?.validate()
-    try due?.validate()
     for alarm in alarms { try alarm.validate() }
     for rule in repeats { try rule.validate() }
+  }
+
+  /// A nil base means a new reminder. For changes, the caller must verify the
+  /// base against the current reminder before writing.
+  public func validateBasicChanges(from base: Self?) throws {
+    guard invalidBasicField(from: base) == nil else { throw BridgeFailure.invalid }
+  }
+
+  internal func invalidBasicField(from base: Self?) -> String? {
+    if title != base?.title {
+      guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+        title.count <= Self.maxTitleLength
+      else { return "title" }
+    }
+    if notes != base?.notes, (notes?.count ?? 0) > Self.maxNotesLength {
+      return "notes"
+    }
+    if location != base?.location, (location?.count ?? 0) > Self.maxLocationLength {
+      return "location"
+    }
+    if priority != base?.priority, !(0...Self.maxPriority).contains(priority) {
+      return "priority"
+    }
+    if url != base?.url, let url {
+      guard url.count <= Self.maxURLLength, let urlValue = URL(string: url),
+        ["http", "https"].contains(urlValue.scheme?.lowercased() ?? ""),
+        urlValue.host != nil, urlValue.user == nil, urlValue.password == nil
+      else { return "link" }
+    }
+    if let start, start != base?.start, (try? start.validate()) == nil {
+      return "start date"
+    }
+    if let due, due != base?.due, (try? due.validate()) == nil {
+      return "due date"
+    }
+    return nil
   }
 }

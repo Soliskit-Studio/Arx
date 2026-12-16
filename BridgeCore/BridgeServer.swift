@@ -182,7 +182,7 @@ public struct BridgeServer: Sendable {
 
     case BridgeFailure.invalid:
       status = .badRequest
-      message = "Check the fields and confirmation."
+      message = invalidReminderMessage(writeFailure?.invalidField)
 
     case BridgeFailure.ambiguous:
       status = .conflict
@@ -297,6 +297,10 @@ public struct BridgeServer: Sendable {
     }
     throw BridgeFailure.denied
   }
+}
+
+private func invalidReminderMessage(_ field: String?) -> String {
+  field.map { "Check the reminder's \($0)." } ?? "Check the fields and confirmation."
 }
 
 private func decode<T: Decodable>(_ request: Request, limit: Int = 65_536) async throws -> T {

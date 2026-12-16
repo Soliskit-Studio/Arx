@@ -10,14 +10,9 @@ import Foundation
 extension SharingController {
   private func validateCommandFields(_ command: Mutation) throws {
     if let fields = command.fields {
-      var basic: ReminderFields = fields
-      basic.alarms = []
-      basic.repeats = []
-      if fields.url == command.base?.fields.url {
-        // An unchanged link was accepted by Reminders already; skip rechecking it.
-        basic.url = nil
+      if let field = fields.invalidBasicField(from: command.base?.fields) {
+        throw WriteFailure(.invalid, outcome: .refused, invalidField: field)
       }
-      try basic.validate()
       if fields.alarms != command.base?.fields.alarms {
         guard fields.alarms.count <= ReminderFields.maxAlarmsPerReminder else {
           throw BridgeFailure.invalid

@@ -162,14 +162,7 @@ internal final class EventKitStore: ReminderStore {
     _ fields: ReminderFields, to reminder: EKReminder, preserving base: SharedReminder?
   ) throws {
     // Unchanged advanced fields are not reconstructed, preserving unsupported patterns.
-    var basic: ReminderFields = fields
-    basic.repeats = []
-    basic.alarms = []
-    if fields.url == base?.fields.url {
-      // An unchanged link was accepted by Reminders already; skip rechecking it.
-      basic.url = nil
-    }
-    try basic.validate()
+    try fields.validateBasicChanges(from: base?.fields)
     // Validate every changed advanced field before touching the EventKit object.
     try validateAdvanced(fields, base: base)
     try applyAdvanced(fields, to: reminder, base: base)

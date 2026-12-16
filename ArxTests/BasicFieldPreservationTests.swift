@@ -34,6 +34,28 @@ internal struct BasicFieldPreservationTests {
     #expect(reminder.isCompleted)
   }
   @Test
+  internal func legacyNotesDoNotBlockAnUnrelatedNativeEdit() throws {
+    let adapter: EventKitStore = EventKitStore()
+    let reminder: EKReminder = EKReminder(eventStore: EKEventStore())
+    let longNotesCount: Int = 40_000
+    let nativeNotes: String = String(repeating: "a", count: longNotesCount)
+    reminder.title = "Original title"
+    reminder.notes = nativeNotes
+    var fields: ReminderFields = ReminderFields(title: "Original title")
+    fields.notes = nativeNotes
+    let base: SharedReminder = SharedReminder(id: "fixture", listID: "fixture", fields: fields)
+    fields.title = "New title"
+    try adapter.apply(fields, to: reminder, preserving: base)
+    #expect(reminder.title == "New title")
+    #expect(reminder.notes == nativeNotes)
+    fields.notes = String(repeating: "b", count: longNotesCount)
+    #expect(throws: BridgeFailure.invalid) {
+      try adapter.apply(fields, to: reminder, preserving: base)
+    }
+    #expect(reminder.notes == nativeNotes)
+  }
+
+  @Test
   internal func creationAndDeliberateBasicEditsStillAssignAndClear() throws {
     let adapter: EventKitStore = EventKitStore()
     let reminder: EKReminder = EKReminder(eventStore: EKEventStore())
