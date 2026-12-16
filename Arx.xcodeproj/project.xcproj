@@ -55,7 +55,6 @@
         "INFOPLIST_KEY_NSRemindersFullAccessUsageDescription": "Arx needs access to Reminders so paired clients can use only the lists and actions you select. Apple grants full Reminders access. You control each client's access in Arx.",
         "ENABLE_HARDENED_RUNTIME": "YES",
         "ENABLE_PREVIEWS": "YES",
-        "ENABLE_USER_SELECTED_FILES": "readonly",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.productivity",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "",
