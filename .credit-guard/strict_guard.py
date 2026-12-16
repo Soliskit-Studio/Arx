@@ -3,6 +3,8 @@
 All reachable commits are inspected. No historical baseline, date cut-off,
 third-party/bot exception, signature exemption or automatic correction exists.
 The caller must select exact trusted refs. A PASS is metadata evidence only.
+The required author and committer identity comes from the CREDIT_IDENTITY
+environment variable, as "Name <email>". Without it the audit fails closed.
 """
 
 import argparse
@@ -16,7 +18,7 @@ from pathlib import Path
 
 import publication_gate as proven
 
-IDENTITY = b"David Solis <doze.inept.0n@icloud.com>"
+IDENTITY_VARIABLE = "CREDIT_IDENTITY"
 MAX_COMMIT_BYTES = 1024 * 1024
 
 
@@ -29,7 +31,18 @@ def require(condition, reason):
         raise Failed(reason)
 
 
-def parse_commit(raw):
+def required_identity(value=None):
+    if value is None:
+        value = os.environ.get(IDENTITY_VARIABLE, "")
+    require(
+        type(value) is str
+        and re.fullmatch(r"[^<>\n]*[^<>\s] <[^<>\s@]+@[^<>\s@]+>", value),
+        IDENTITY_VARIABLE + " must be set to the required Name <email>",
+    )
+    return value.encode("utf-8")
+
+
+def parse_commit(raw, identity):
     require(type(raw) is bytes and len(raw) <= MAX_COMMIT_BYTES, "commit size bound")
     require(b"\0" not in raw and b"\r" not in raw, "ambiguous commit bytes")
     require(b"\n\n" in raw, "missing message boundary")
@@ -73,11 +86,11 @@ def parse_commit(raw):
             parents.append(parts[0].decode("ascii"))
         elif key == b"author":
             require(phase == 1, "author header order")
-            check_identity(parts[0], "author")
+            check_identity(parts[0], "author", identity)
             phase = 2
         elif key == b"committer":
             require(phase == 2, "committer header order")
-            check_identity(parts[0], "committer")
+            check_identity(parts[0], "committer", identity)
             phase = 3
         elif key == b"gpgsig":
             require(phase == 3 and len(parts) >= 3, "signature structure/order")
@@ -101,11 +114,12 @@ def parse_commit(raw):
     return tuple(parents)
 
 
-def check_identity(raw, label):
+def check_identity(raw, label, identity):
     match = re.fullmatch(rb"(.+>) ([0-9]{1,12}) ([+-][0-9]{4})", raw)
     require(match is not None, label + " identity/timestamp format")
     require(
-        match[1] == IDENTITY, label + " must be David Solis <doze.inept.0n@icloud.com>"
+        match[1] == identity,
+        label + " must be " + identity.decode("utf-8", "replace"),
     )
     require(
         int(match[3][1:3]) <= 23 and int(match[3][3:]) <= 59, label + " timestamp zone"
@@ -171,7 +185,8 @@ def git(repo, *args, limit=16 * 1024 * 1024):
     )
 
 
-def audit(repo, tips):
+def audit(repo, tips, identity=None):
+    identity = required_identity(identity)
     require(
         git(repo, "rev-parse", "--is-shallow-repository").strip() == b"false",
         "shallow history is not complete coverage",
@@ -215,7 +230,7 @@ def audit(repo, tips):
         except Failed as error:
             raise Failed(f"commit {oid}: inspection incomplete: {error}") from None
         try:
-            actual_parents = parse_commit(raw)
+            actual_parents = parse_commit(raw, identity)
             require(actual_parents == announced_parents, "raw parent graph differs")
         except Failed as error:
             failures.append((oid, str(error)))
