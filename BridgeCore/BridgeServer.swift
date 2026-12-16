@@ -84,6 +84,12 @@ public struct BridgeServer: Sendable {
       // No startup action by default.
     }
   ) -> some ApplicationProtocol {
+    makeApplication(port: configuration.port) { _ in await onRunning() }
+  }
+  @preconcurrency
+  private func makeApplication(
+    port: Int, onRunning: @escaping @Sendable (Int) async -> Void
+  ) -> some ApplicationProtocol {
     let router: Router<BasicRequestContext> = Router()
     router.add(middleware: EnvelopeMiddleware(server: self))
     for path in webContentTypes.keys.sorted() + ["/api/session", "/api/lists"] {
@@ -97,11 +103,16 @@ public struct BridgeServer: Sendable {
     return Application(
       router: router,
       configuration: .init(
-        address: .hostname("127.0.0.1", port: configuration.port),
+        address: .hostname("127.0.0.1", port: port),
         backlog: listenBacklog,
         reuseAddress: true
       ),
-      onServerRunning: { _ in await onRunning() },
+      onServerRunning: { channel in
+        guard let boundPort = channel.localAddress?.port else {
+          return
+        }
+        await onRunning(boundPort)
+      },
       logger: logger
     )
   }
@@ -112,6 +123,12 @@ public struct BridgeServer: Sendable {
     }
   ) async throws {
     try await application(onRunning: onRunning).runService()
+  }
+
+  /// Test fixtures can let the OS assign the port on the actual listener.
+  @preconcurrency
+  public func runFixtureListener(onRunning: @escaping @Sendable (Int) async -> Void) async throws {
+    try await makeApplication(port: 0, onRunning: onRunning).runService()
   }
 
   private func header(_ name: String, _ request: Request) -> String? {
