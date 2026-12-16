@@ -451,8 +451,15 @@ jobs:
           restore-keys: v1-safari-proof-macos-
       - name: Select Xcode 27.2
         run: |
-          if [ -d /Applications/Xcode_27.2.app ]; then
-            sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
+          if [ ! -d /Applications/Xcode_27.2.app ]; then
+            echo 'Xcode 27.2 is required but not present on this runner'
+            exit 1
+          fi
+          sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
+          xcodebuild -version
+          if ! xcodebuild -version | grep -qFx 'Xcode 27.2'; then
+            echo 'the effective Xcode version is not 27.2'
+            exit 1
           fi
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -495,6 +502,10 @@ jobs:
           fi
           sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
           xcodebuild -version
+          if ! xcodebuild -version | grep -qFx 'Xcode 27.2'; then
+            echo 'the effective Xcode version is not 27.2'
+            exit 1
+          fi
       - name: Run the three fixture UI tests
         run: xcodebuild test -project Arx.xcodeproj -scheme Arx -destination 'platform=macOS' -only-testing:ArxUITests/FixtureUITests/testFixtureBannerAndGrantControls -only-testing:ArxUITests/FixtureUITests/testGrantCheckboxToggles -only-testing:ArxUITests/FixtureUITests/testSectionsStatusIsReadOnly CODE_SIGNING_ALLOWED=NO MACOSX_DEPLOYMENT_TARGET=27.0 -derivedDataPath .build-ui-tests
 

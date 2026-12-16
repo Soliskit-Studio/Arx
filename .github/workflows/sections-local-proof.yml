@@ -13,6 +13,18 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Select Xcode 27.2 for app and helper compilation
+        run: |
+          if [ ! -d /Applications/Xcode_27.2.app ]; then
+            echo 'Xcode 27.2 is required but not present on this runner'
+            exit 1
+          fi
+          sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
+          xcodebuild -version
+          if ! xcodebuild -version | grep -qFx 'Xcode 27.2'; then
+            echo 'the effective Xcode version is not 27.2'
+            exit 1
+          fi
       - name: Run synthetic exact-object checks without EventKit or native provider
         run: |
           set -euo pipefail
@@ -46,12 +58,6 @@ jobs:
           ROOT=SectionsWorker
           xcrun clang -ferror-limit=0 -Wno-poison-system-directories -fobjc-arc -Weverything -Werror -DARX_SECTION_READER_FIXTURES=1 -I "$ROOT" -framework Foundation "$ROOT/Worker.m" experiments/sections-local/WorkerFixtureMain.m -o "$RUNNER_TEMP/local-worker-fixture"
           python3 experiments/sections-local/transport-fixtures.py "$RUNNER_TEMP/local-worker-fixture"
-      - name: Select Xcode 27.2 for app and helper compilation
-        run: |
-          if [ -d /Applications/Xcode_27.2.app ]; then
-            sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
-          fi
-          xcodebuild -version
       - name: Compile the app and helper without launching either
         run: |
           set -euo pipefail
