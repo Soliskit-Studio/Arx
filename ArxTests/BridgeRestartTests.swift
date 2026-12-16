@@ -88,11 +88,12 @@ internal struct BridgeRestartTests {
   @Test
   internal func pairingHintClearsWhenTheSecretLeaves() async throws {
     let model: BridgeViewModel = BridgeViewModel(fixture: true)
-    let port: String = String(Int.random(in: 20_000...60_000))
     model.origin = "https://bridge.example.com"
-    model.port = port
-    model.start()
+    model.startFixtureListener()
     try await waitUntil { model.running }
+    let listeningMessage: String = model.message
+    #expect(listeningMessage.hasPrefix("Listening on 127.0.0.1:"))
+    #expect(!listeningMessage.hasPrefix("Listening on 127.0.0.1:0."))
     // pair() resets the selected rights, so each pairing reselects them.
     model.label = "First fixture"
     model.rights.read = true
@@ -101,7 +102,7 @@ internal struct BridgeRestartTests {
     #expect(model.message.contains("Single-use pairing secret"))
     #expect(!model.messageIsFailure)
     model.hidePairingSecret()
-    #expect(model.message.contains("Listening on 127.0.0.1:\(port)"))
+    #expect(model.message == listeningMessage)
     #expect(model.pairingSecret.isEmpty)
     model.label = "Second fixture"
     model.rights.read = true
@@ -109,7 +110,7 @@ internal struct BridgeRestartTests {
     model.pair()
     #expect(model.message.contains("Single-use pairing secret"))
     model.revoke(try #require(model.clients.first))
-    #expect(model.message.contains("Listening on 127.0.0.1:\(port)"))
+    #expect(model.message == listeningMessage)
     model.label = "Third fixture"
     model.rights.read = true
     model.rights.lists = ["inbox"]
@@ -177,18 +178,17 @@ internal struct BridgeRestartTests {
   internal func stopWhileStartingBlocksReplacementUntilTaskFinishes() async throws {
     let model: BridgeViewModel = BridgeViewModel(fixture: true)
     model.origin = "https://bridge.example.com"
-    model.port = String(Int.random(in: 20_000...60_000))
-    model.start()
+    model.startFixtureListener()
     #expect(model.starting)
     model.stop()
     #expect(model.stopping)
     #expect(!model.running && !model.starting && !model.sharing.running)
-    model.start()
+    model.startFixtureListener()
     #expect(model.stopping && !model.starting && !model.sharing.running)
     // No actor suspension happened between Start/Stop/Start above.
     try await waitUntil { !model.stopping }
     #expect(!model.running && !model.starting)
-    model.start()
+    model.startFixtureListener()
     do {
       try await waitUntil { model.running || !model.starting }
       try #require(model.running)
@@ -204,9 +204,8 @@ internal struct BridgeRestartTests {
   internal func repeatedRestartRevokesOldCredentialsAndClearsStopping() async throws {
     let model: BridgeViewModel = BridgeViewModel(fixture: true)
     model.origin = "https://bridge.example.com"
-    model.port = String(Int.random(in: 20_000...60_000))
     for _ in 0..<2 {
-      model.start()
+      model.startFixtureListener()
       do {
         try await waitUntil { model.running || !model.starting }
         try #require(model.running)
@@ -225,10 +224,10 @@ internal struct BridgeRestartTests {
         #expect(!model.sharing.running)
         #expect(model.clients.isEmpty && model.pairingSecret.isEmpty)
         #expect(throws: BridgeFailure.denied) { try model.sharing.sessionState(session.token) }
-        model.start()
+        model.startFixtureListener()
         #expect(!model.starting && !model.running && model.stopping)
         try await waitUntil { !model.stopping }
-        model.start()
+        model.startFixtureListener()
         try await waitUntil { model.running || !model.starting }
         try #require(model.running)
         #expect(throws: BridgeFailure.denied) { try model.sharing.sessionState(session.token) }

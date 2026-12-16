@@ -103,7 +103,13 @@ internal final class BridgeViewModel {
       reportFailure(Self.unavailableMessage)
     }
   }
-  internal func start() {
+  internal func start() { start(ephemeral: false) }
+
+  internal func startFixtureListener() {
+    if fixture { start(ephemeral: true) }
+  }
+
+  private func start(ephemeral: Bool) {
     guard !running, !starting, !stopping, serverTask == nil else {
       return
     }
@@ -125,8 +131,8 @@ internal final class BridgeViewModel {
     generation = identity
     serverTask = Task { [self] in
       do {
-        try await server.run { [weak self] in
-          await self?.listenerStarted(port: config.port, identity: identity)
+        try await runBridgeListener(server, ephemeral: ephemeral) { [weak self] port in
+          await self?.listenerStarted(port: port, identity: identity)
         }
       } catch is CancellationError {
         // A stop cancels the server task; there is nothing to report.
@@ -270,5 +276,15 @@ internal final class BridgeViewModel {
 
   deinit {
     // Observation ends with the view model; no teardown is required.
+  }
+}
+
+private func runBridgeListener(
+  _ server: BridgeServer, ephemeral: Bool, onRunning: @escaping @Sendable (Int) async -> Void
+) async throws {
+  if ephemeral {
+    try await server.runFixtureListener(onRunning: onRunning)
+  } else {
+    try await server.run { await onRunning(server.configuration.port) }
   }
 }
