@@ -71,7 +71,7 @@ jobs:
           git config user.name "David Solis"
           git config user.email "doze.inept.0n@icloud.com"
           cp package-lock.json /tmp/lock-after.json   # placeholder; replaced if update changes anything
-          BRANCH="maintenance/deps-$(date +%Y%m%d)-tree"
+          BRANCH="maintenance/deps-$(date +%Y%m%d)-r${GITHUB_RUN_ID}-a${GITHUB_RUN_ATTEMPT}-tree"
           git checkout -b "$BRANCH"
           npm update --save=false --no-audit --no-fund --ignore-scripts
           if git diff --quiet package.json package-lock.json; then
@@ -145,7 +145,7 @@ jobs:
           [ -s direct-same-major.txt ] || exit 0
           git config user.name "David Solis"
           git config user.email "doze.inept.0n@icloud.com"
-          BRANCH="maintenance/deps-$(date +%Y%m%d)-direct"
+          BRANCH="maintenance/deps-$(date +%Y%m%d)-r${GITHUB_RUN_ID}-a${GITHUB_RUN_ATTEMPT}-direct"
           git checkout -b "$BRANCH" origin/main
           # Each package's existing declaration style is preserved: a bare
           # `npm install pkg@x.y.z` rewrites exact pins and tilde ranges as
@@ -215,7 +215,7 @@ jobs:
           while read -r spec || [ -n "$spec" ]; do
             [ -n "$spec" ] || continue
             pkg="${spec%@*}"; want="${spec##*@}"
-            BRANCH="maintenance/deps-$(date +%Y%m%d)-major-${pkg//[@\/]/-}"
+            BRANCH="maintenance/deps-$(date +%Y%m%d)-r${GITHUB_RUN_ID}-a${GITHUB_RUN_ATTEMPT}-major-${pkg//[@\/]/-}"
             git checkout -b "$BRANCH" origin/main
             # Declaration style preserved exactly as in track B.
             old=$(node -p "const p=require('./package.json'); (p.dependencies||{})['$pkg'] || (p.devDependencies||{})['$pkg'] || ''")
