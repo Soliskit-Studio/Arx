@@ -6,7 +6,6 @@
     "BridgeCoreTests/"
   ],
   "test_files": [
-    ".github/scripts/test_commit_message_hook.py",
     ".github/scripts/test_gates.py"
   ]
 }

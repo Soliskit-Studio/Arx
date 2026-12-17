@@ -12,7 +12,6 @@ Automated qualification and acceptance on the owner's Mac and remote connection 
 
 - To run Arx: macOS 27.0 or later.
 - To build Arx: macOS 27.2 or later and Xcode 27.2 with Swift 6.2 or later (CI selects Xcode 27.2).
-- Python 3, which the commit-msg hook in `lefthook.yml` runs (`python3 .byline/git_hooks.py commit-msg`), for development checks only.
 - Node 26.13.0 for development checks and browser tests. The Mac app does not need Node to run.
 - Homebrew (installation instructions at https://brew.sh), to install the `cloudflared` connector (remote access only).
 - A Cloudflare account and a domain on Cloudflare (remote access only).
@@ -76,20 +75,17 @@ Use Xcode 27.2, the version CI selects, with Swift 6.2 or later. The app's deplo
 
 Hummingbird is pinned to 2.28.1 in `Package.swift`; commit the resolved graph. macOS uses system CryptoKit. Linux fixture qualification references the same resolved swift-crypto 5.1.1 package.
 
-Make `python3` available on your PATH for the commit-message hook. Install
-the pinned checks and hooks in each checkout:
+Install and run the pinned development checks:
 
 ```sh
 npm ci --ignore-scripts
 bash scripts/install-linters.sh
-swift package --disable-sandbox lefthook install
-swift package --disable-sandbox lefthook validate
 npm run lint
 swift format lint --strict --recursive BridgeCore BridgeCoreTests BridgeFixtureServer Arx ArxTests ArxUITests Package.swift scripts/fixture-display.swift
 swift test
 ```
 
-The shell installer verifies pinned release hashes and keeps ShellCheck/actionlint in the ignored `.tools/bin` directory. No system install is needed. Hooks and the existing CI build job check authored browser files, scripts and workflow with the same rules. Dependencies, generated proof output and Xcode-managed files are excluded.
+The shell installer verifies pinned release hashes and keeps ShellCheck/actionlint in the ignored `.tools/bin` directory. No system install is needed. The CI build job uses the same checks for authored browser files, scripts and workflow. Dependencies, generated proof output and Xcode-managed files are excluded.
 
 `BridgeFixtureServer` and `scripts/browser-proof.mjs` exercise a loopback fixture through a temporary self-signed HTTPS proxy and a disposable browser profile. The certificate exceptions are confined to that proof process, not deployment instructions. No real Reminders or tunnel account is used. Native fixture screenshots cover wide, narrow, minimum-window and sidebar states. Inspect the actual images as well as check results.
 

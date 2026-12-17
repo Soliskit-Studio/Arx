@@ -94,7 +94,6 @@ jobs:
           python3 - <<'PYCAPTURE'
           import hashlib, json, os
           from pathlib import Path
-          TOOL = 'lefthook-plugin'
           cap = Path(os.environ['RUNNER_TEMP']) / 'capture'
           root = json.loads(Path('Package.resolved').read_text())
           gen_bytes = (cap / 'generated-workspace.resolved').read_bytes()
@@ -102,20 +101,18 @@ jobs:
           def pins(doc):
               return {p['identity']: p for p in doc['pins']}
           root_pins, gen_pins = pins(root), pins(gen)
-          assert TOOL in root_pins, 'tool pin missing from root'
-          assert set(gen_pins) == set(root_pins) - {TOOL}, (
-              f'generated pins differ: missing {sorted(set(root_pins) - {TOOL} - set(gen_pins))}, '
+          assert set(gen_pins) == set(root_pins), (
+              f'generated pins differ: missing {sorted(set(root_pins) - set(gen_pins))}, '
               f'unexpected {sorted(set(gen_pins) - set(root_pins))}')
           altered = sorted(n for n in gen_pins if gen_pins[n] != root_pins[n])
           assert not altered, f'pin records altered: {altered}'
           assert 'originHash' in gen, 'generated file lost originHash'
           assert gen.get('version') == root.get('version'), 'format version differs'
           lines = [
-              f"generated pins: {len(gen_pins)} (root {len(root_pins)} minus tool pin {TOOL})",
+              f"generated pins: {len(gen_pins)} (same pins as root)",
               f"generated originHash: {gen['originHash']}",
               f"generated file sha256: {hashlib.sha256(gen_bytes).hexdigest()}",
               f"generated file bytes: {len(gen_bytes)}",
-              f"tool pin in root: {root_pins[TOOL]['state']}",
           ]
           with open(cap / 'facts.txt', 'a') as f:
               f.write('\n== generated workspace lockfile ==\n' + '\n'.join(lines) + '\n')
@@ -188,14 +185,12 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild -resolvePackageDependencies -project Arx.xcodeproj -scheme Arx -onlyUsePackageVersionsFromResolvedFile
-          # Let Xcode maintain the workspace lockfile into the workspace graph's own
-          # form (this prunes the developer-tool pin, which the pinned resolve keeps).
+          # Let Xcode maintain the workspace lockfile in the workspace graph's own form.
           xcodebuild -resolvePackageDependencies -project Arx.xcodeproj -scheme Arx
           python3 - <<'PYTHON'
           import json
           import subprocess
           from pathlib import Path
-          TOOL_PIN = 'lefthook-plugin'
           WORKSPACE = 'Arx.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved'
           committed_root = json.loads(subprocess.run(
               ['git', 'show', 'HEAD:Package.resolved'],
@@ -210,12 +205,9 @@ jobs:
           assert root == committed_root, 'root lockfile changed during the pinned resolution'
           root_pins = pins(root)
           app_pins = pins(app)
-          # The Xcode workspace graph covers the app and its runtime packages only,
-          # so its lockfile is exactly the approved root pin set minus the one named
-          # developer-tool pin (clean-Mac probe evidence: run 44246476672). No other
-          # pin may be missing, added or altered.
-          assert TOOL_PIN in root_pins, f'expected tool pin {TOOL_PIN} missing from the root lockfile'
-          expected = set(root_pins) - {TOOL_PIN}
+          # Both graphs use the same complete pin records. No pin may be
+          # missing, added or altered in the workspace lockfile.
+          expected = set(root_pins)
           assert set(app_pins) == expected, (
               f'workspace pins differ: missing {sorted(expected - set(app_pins))}, '
               f'unexpected {sorted(set(app_pins) - expected)}')
@@ -227,7 +219,7 @@ jobs:
           # still required.
           assert 'originHash' in app, 'workspace lockfile lost its originHash'
           assert app.get('version') == root.get('version'), 'workspace lockfile format version differs'
-          print(f'root lockfile exact; workspace pins match the approved root set minus tool pin {TOOL_PIN}')
+          print('root lockfile exact; workspace pins match the approved root pins')
           PYTHON
           # The tracked lockfiles must already be what resolution produces: after the
           # pinned and plain resolves, neither file may show any change.
