@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-HOOK = ROOT / ".credit-guard" / "hook_entry.py"
+HOOK = ROOT / ".byline" / "git_hooks.py"
 MESSAGE = b"Clarify the request\n\nWhy: Explain the change.\nHow: Add a test.\nTags: None\n"
 
 
@@ -29,7 +29,7 @@ class CommitMessageHook(unittest.TestCase):
     def test_normal_template_passes(self):
         result = run_hook(MESSAGE)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("CREDIT MESSAGE PASS", result.stdout)
+        self.assertIn("Byline: the message passed", result.stdout)
 
     def test_attribution_marker_fails(self):
         result = run_hook(MESSAGE + b"\nCo-authored-by: Example <person@example.invalid>\n")

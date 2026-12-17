@@ -19,4 +19,4 @@ pre-commit:
 commit-msg:
   commands:
     credit-message:
-      run: python3 .credit-guard/hook_entry.py commit-msg {1}
+      run: python3 .byline/git_hooks.py commit-msg {1}
