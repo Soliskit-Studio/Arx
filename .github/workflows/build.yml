@@ -257,7 +257,7 @@ jobs:
                   assert settings.get('MACOSX_DEPLOYMENT_TARGET') == '27.0', f'{target}/{config}: project minimum changed'
                   print(target, config, 'SUPPORTED_PLATFORMS=' + settings['SUPPORTED_PLATFORMS'], 'SDKROOT=' + settings.get('SDKROOT', ''))
           PYTHON
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
       - name: Check all authored non-Swift files
@@ -413,7 +413,7 @@ jobs:
           echo "e9ec2ff05ac0fc89bf2e7cecdee5da4d398898a768d7ee2b86a59d2a7f01c44b  .tooling/swift.tar.gz" | sha256sum --check
           tar -xzf .tooling/swift.tar.gz -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/swift-6.4.1-RELEASE-ubuntu22.04/usr/bin" >> "$GITHUB_PATH"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
       - name: Build fixture server and run Linux package tests
@@ -461,7 +461,7 @@ jobs:
             echo 'the effective Xcode version is not 27.2'
             exit 1
           fi
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
       - name: Enable Safari WebDriver and map the fixture host
