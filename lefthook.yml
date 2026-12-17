@@ -18,5 +18,5 @@ pre-commit:
 # Exact commit metadata checks, alongside existing checks.
 commit-msg:
   commands:
-    credit-message:
+    byline-message:
       run: python3 .byline/git_hooks.py commit-msg {1}

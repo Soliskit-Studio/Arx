@@ -102,7 +102,7 @@ jobs:
               sys.exit(f"latest {sys.argv[2]} is not newer than the pinned {sys.argv[1]}; refusing to move the pin backward")
           PY
             echo "${IDENT}: $OLD -> $LATEST"
-            BRANCH="maintenance/deps-$(date +%Y%m%d)-swift-${IDENT}-${LATEST}"
+            BRANCH="maintenance/deps-$(date +%Y%m%d)-r${GITHUB_RUN_ID}-a${GITHUB_RUN_ATTEMPT}-swift-${IDENT}-${LATEST}"
             if ! (
               set -euo pipefail
               git checkout -b "$BRANCH" origin/main
@@ -165,7 +165,15 @@ jobs:
               regenerated through the resolution path the build verifies,
               with no other pin changed
               Tags: None"
-              git push -f origin "$BRANCH"
+              TARGET="refs/heads/${BRANCH}"
+              EXISTING=$(git ls-remote --heads origin "$TARGET") || exit 1
+              if [ -n "$EXISTING" ]; then
+                echo "ref already exists: $TARGET" >&2
+                exit 1
+              fi
+              git push origin "HEAD:$TARGET" || exit 1
+              PUBLISHED=$(git rev-parse HEAD) || exit 1
+              printf 'DEPENDENCY_CANDIDATE %s %s\n' "$TARGET" "$PUBLISHED"
             ); then
               echo "skip: ${IDENT} ${OLD} -> ${LATEST} failed this run; retried on the next run"
               git checkout -- Package.swift Package.resolved "$WS" 2>/dev/null || true
