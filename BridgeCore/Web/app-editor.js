@@ -1,4 +1,4 @@
-"use strict";
+'use strict'
 import {
   TEXT_FIELDS,
   areaEl,
@@ -20,46 +20,46 @@ import {
   text,
   textControl,
   typedEl,
-  uncertainWrites,
-} from "./app-state.js";
-import { api, setStatus } from "./app-api.js";
+  uncertainWrites
+} from './app-state.js'
+import { api, setStatus } from './app-api.js'
 /** @type {ReturnFocus} */
-let editorReturnFocus = {};
-let editorListID = "";
+let editorReturnFocus = {}
+let editorListID = ''
 /** @type {HTMLElement | null} */
-export let lastInvoker = null;
-export let focusAfterRerender = false;
+export let lastInvoker = null
+export let focusAfterRerender = false
 /** @param {string} message */
 function editorError(message) {
-  let line = document.getElementById("editor-error");
+  let line = document.getElementById('editor-error')
   if (!line) {
-    line = document.createElement("p");
-    line.id = "editor-error";
-    line.className = "error";
-    line.setAttribute("role", "alert");
-    el("save").insertAdjacentElement("beforebegin", line);
+    line = document.createElement('p')
+    line.id = 'editor-error'
+    line.className = 'error'
+    line.setAttribute('role', 'alert')
+    el('save').insertAdjacentElement('beforebegin', line)
   }
-  line.textContent = message;
-  line.hidden = !message;
+  line.textContent = message
+  line.hidden = !message
 }
 export function restoreEditorFocus() {
   const target = editorReturnFocus.itemId
     ? document.querySelector(
-        `button[data-item-id="${CSS.escape(editorReturnFocus.itemId)}"][data-action="${editorReturnFocus.action ?? ""}"]`,
+        `button[data-item-id="${CSS.escape(editorReturnFocus.itemId)}"][data-action="${editorReturnFocus.action ?? ''}"]`
       )
-    : null;
+    : null
   const button =
     target instanceof HTMLButtonElement
       ? target
-      : typedEl("new", HTMLButtonElement);
+      : typedEl('new', HTMLButtonElement)
   // The click's busy pass disabled every button; this one is moments from re-enabling.
-  button.disabled = false;
-  button.focus();
+  button.disabled = false
+  button.focus()
 }
 /** @returns {ReturnFocus} */
 function invokerFocus() {
-  const itemId = lastInvoker?.dataset.itemId;
-  return itemId ? { itemId, action: lastInvoker?.dataset.action } : {};
+  const itemId = lastInvoker?.dataset.itemId
+  return itemId ? { itemId, action: lastInvoker?.dataset.action } : {}
 }
 /**
  * @param {Item} item
@@ -67,182 +67,182 @@ function invokerFocus() {
  */
 export function confirmDelete(item) {
   return new Promise((resolve) => {
-    const title = item.fields.title;
-    const expected = title === "" ? "DELETE" : title;
-    editorReturnFocus = invokerFocus();
-    const overlay = document.createElement("div");
-    overlay.className = "dialog-backdrop";
-    const dialog = document.createElement("div");
-    dialog.setAttribute("role", "dialog");
-    dialog.setAttribute("aria-modal", "true");
-    dialog.setAttribute("aria-labelledby", "delete-heading");
-    const heading = text("h2", "Delete this reminder?");
-    heading.id = "delete-heading";
-    dialog.append(heading);
-    const context = document.createElement("div");
-    context.className = "delete-context";
-    context.append(text("h3", title || "Untitled reminder"));
+    const title = item.fields.title
+    const expected = title === '' ? 'DELETE' : title
+    editorReturnFocus = invokerFocus()
+    const overlay = document.createElement('div')
+    overlay.className = 'dialog-backdrop'
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('aria-modal', 'true')
+    dialog.setAttribute('aria-labelledby', 'delete-heading')
+    const heading = text('h2', 'Delete this reminder?')
+    heading.id = 'delete-heading'
+    dialog.append(heading)
+    const context = document.createElement('div')
+    context.className = 'delete-context'
+    context.append(text('h3', title || 'Untitled reminder'))
     if (item.fields.due) {
-      context.append(text("p", dueLine(item.fields.due)));
+      context.append(text('p', dueLine(item.fields.due)))
     }
     if (item.fields.notes) {
-      context.append(text("p", item.fields.notes));
+      context.append(text('p', item.fields.notes))
     }
-    dialog.append(context);
+    dialog.append(context)
     if (item.fields.repeats.length) {
       const note = text(
-        "p",
-        "This reminder repeats. EventKit controls the resulting recurrence behavior; review Reminders afterward.",
-      );
-      note.className = "hint";
-      dialog.append(note);
+        'p',
+        'This reminder repeats. EventKit controls the resulting recurrence behavior; review Reminders afterward.'
+      )
+      note.className = 'hint'
+      dialog.append(note)
     }
     const label = text(
-      "label",
-      title === ""
-        ? "Type DELETE to confirm deletion of this untitled reminder."
-        : "Type the reminder title exactly to confirm deletion.",
-    );
-    label.setAttribute("for", "delete-confirmation");
-    dialog.append(label);
-    const input = document.createElement("textarea");
-    input.id = "delete-confirmation";
-    input.rows = 2;
-    input.autocomplete = "off";
-    dialog.append(input);
-    const error = text("p", "");
-    error.className = "error";
-    error.setAttribute("role", "alert");
-    error.hidden = true;
-    dialog.append(error);
-    const buttons = document.createElement("div");
-    buttons.className = "actions";
-    const cancel = text("button", "Cancel");
-    cancel.type = "button";
-    const confirm = text("button", "Delete reminder");
-    confirm.type = "button";
-    confirm.className = "danger";
-    buttons.append(cancel, confirm);
-    dialog.append(buttons);
-    overlay.append(dialog);
+      'label',
+      title === ''
+        ? 'Type DELETE to confirm deletion of this untitled reminder.'
+        : 'Type the reminder title exactly to confirm deletion.'
+    )
+    label.setAttribute('for', 'delete-confirmation')
+    dialog.append(label)
+    const input = document.createElement('textarea')
+    input.id = 'delete-confirmation'
+    input.rows = 2
+    input.autocomplete = 'off'
+    dialog.append(input)
+    const error = text('p', '')
+    error.className = 'error'
+    error.setAttribute('role', 'alert')
+    error.hidden = true
+    dialog.append(error)
+    const buttons = document.createElement('div')
+    buttons.className = 'actions'
+    const cancel = text('button', 'Cancel')
+    cancel.type = 'button'
+    const confirm = text('button', 'Delete reminder')
+    confirm.type = 'button'
+    confirm.className = 'danger'
+    buttons.append(cancel, confirm)
+    dialog.append(buttons)
+    overlay.append(dialog)
     /** @param {string | null} value */
     const close = (value) => {
       for (const sibling of document.body.children) {
         if (sibling instanceof HTMLElement) {
-          sibling.inert = false;
+          sibling.inert = false
         }
       }
-      overlay.remove();
-      restoreEditorFocus();
+      overlay.remove()
+      restoreEditorFocus()
       // A confirmed delete rerenders the list; restore again once it lands.
-      focusAfterRerender = value !== null;
-      resolve(value);
-    };
-    cancel.addEventListener("click", () => {
-      close(null);
-    });
-    overlay.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        close(null);
-        return;
+      focusAfterRerender = value !== null
+      resolve(value)
+    }
+    cancel.addEventListener('click', () => {
+      close(null)
+    })
+    overlay.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        close(null)
+        return
       }
-      if (event.key === "Tab") {
-        const focusable = [...dialog.querySelectorAll("textarea, button")];
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
+      if (event.key === 'Tab') {
+        const focusable = [...dialog.querySelectorAll('textarea, button')]
+        const first = focusable[0]
+        const last = focusable[focusable.length - 1]
         if (
           event.shiftKey &&
           document.activeElement === first &&
           last instanceof HTMLElement
         ) {
-          event.preventDefault();
-          last.focus();
+          event.preventDefault()
+          last.focus()
         } else if (
           !event.shiftKey &&
           document.activeElement === last &&
           first instanceof HTMLElement
         ) {
-          event.preventDefault();
-          first.focus();
+          event.preventDefault()
+          first.focus()
         }
       }
-    });
-    confirm.addEventListener("click", () => {
+    })
+    confirm.addEventListener('click', () => {
       if (input.value === expected) {
-        close(input.value);
+        close(input.value)
       } else {
         error.textContent =
-          title === ""
-            ? "Type DELETE exactly. Nothing was deleted."
-            : "The title does not match. Nothing was deleted.";
-        error.hidden = false;
-        input.focus();
+          title === ''
+            ? 'Type DELETE exactly. Nothing was deleted.'
+            : 'The title does not match. Nothing was deleted.'
+        error.hidden = false
+        input.focus()
       }
-    });
+    })
     for (const sibling of document.body.children) {
       if (sibling instanceof HTMLElement) {
-        sibling.inert = true;
+        sibling.inert = true
       }
     }
-    document.body.append(overlay);
-    input.focus();
-  });
+    document.body.append(overlay)
+    input.focus()
+  })
 }
 /** @param {Item | null} item */
 export function openEditor(item) {
-  editorReturnFocus = invokerFocus();
-  editorListID = listID;
-  setEditing(item);
-  setEditorDirty(false);
-  setTimezoneTouched(false);
-  editorError("");
+  editorReturnFocus = invokerFocus()
+  editorListID = listID
+  setEditing(item)
+  setEditorDirty(false)
+  setTimezoneTouched(false)
+  editorError('')
   /** @type {Fields} */
   const f = item?.fields ?? {
-    title: "",
+    title: '',
     priority: 0,
     completed: false,
     alarms: [],
-    repeats: [],
-  };
-  for (const name of TEXT_FIELDS) {
-    const field = textControl(name);
-    field.value = f[name] ?? "";
-    editorText[name] = field.value;
+    repeats: []
   }
-  selectEl("priority").value = String(f.priority);
-  inputEl("timezone").value =
+  for (const name of TEXT_FIELDS) {
+    const field = textControl(name)
+    field.value = f[name] ?? ''
+    editorText[name] = field.value
+  }
+  selectEl('priority').value = String(f.priority)
+  inputEl('timezone').value =
     f.due?.timeZone ||
     f.start?.timeZone ||
-    Intl.DateTimeFormat().resolvedOptions().timeZone;
-  for (const name of /** @type {const} */ (["start", "due"])) {
-    const value = f[name];
-    const date = value ? formatDate(value) : "";
-    const time = value ? formatTime(value) : "";
-    inputEl(`${name}-date`).value = date;
-    inputEl(`${name}-time`).value = time;
+    Intl.DateTimeFormat().resolvedOptions().timeZone
+  for (const name of /** @type {const} */ (['start', 'due'])) {
+    const value = f[name]
+    const date = value ? formatDate(value) : ''
+    const time = value ? formatTime(value) : ''
+    inputEl(`${name}-date`).value = date
+    inputEl(`${name}-time`).value = time
     // Observed in WebKit: after one programmatic clear of a real date/time
     // value the form's validity stays stale and blocks the submit event;
     // clearing again makes validity consistent and lets the submit dispatch.
     if (!date) {
-      inputEl(`${name}-date`).value = "";
+      inputEl(`${name}-date`).value = ''
     }
     if (!time) {
-      inputEl(`${name}-time`).value = "";
+      inputEl(`${name}-time`).value = ''
     }
   }
-  areaEl("alarms").value = JSON.stringify(f.alarms, null, 2);
-  areaEl("repeats").value = JSON.stringify(f.repeats, null, 2);
-  el("advanced-warning").textContent = item?.unsupportedAlarms
-    ? "This reminder has unsupported alarm actions. Leave alarms unchanged."
-    : "";
-  const listTitle = lists.find((list) => list.id === editorListID)?.title;
-  const heading = item ? "Edit reminder" : "New reminder";
-  el("edit-heading").textContent = listTitle
+  areaEl('alarms').value = JSON.stringify(f.alarms, null, 2)
+  areaEl('repeats').value = JSON.stringify(f.repeats, null, 2)
+  el('advanced-warning').textContent = item?.unsupportedAlarms
+    ? 'This reminder has unsupported alarm actions. Leave alarms unchanged.'
+    : ''
+  const listTitle = lists.find((list) => list.id === editorListID)?.title
+  const heading = item ? 'Edit reminder' : 'New reminder'
+  el('edit-heading').textContent = listTitle
     ? `${heading} in ${listTitle}`
-    : heading;
-  el("save").textContent = item ? "Save changes" : "Create reminder";
-  el("editor").hidden = false;
-  el("title").focus();
+    : heading
+  el('save').textContent = item ? 'Save changes' : 'Create reminder'
+  el('editor').hidden = false
+  el('title').focus()
 }
 /**
  * @param {string} action
@@ -256,7 +256,7 @@ export async function mutate(
   item,
   extra,
   reload,
-  sourceListID = listID,
+  sourceListID = listID
 ) {
   const command = {
     operationID: crypto.randomUUID(),
@@ -264,73 +264,71 @@ export async function mutate(
     listID: sourceListID,
     itemID: item?.id,
     base: item,
-    ...extra,
-  };
+    ...extra
+  }
   /** @type {unknown} */
-  let result;
+  let result
   try {
-    result = await api("/api/mutate", command);
+    result = await api('/api/mutate', command)
   } catch (caught) {
-    const error = asFailure(caught);
-    const refused = error.writeOutcome === "refused";
-    const committed = error.writeOutcome === "committed";
+    const error = asFailure(caught)
+    const refused = error.writeOutcome === 'refused'
+    const committed = error.writeOutcome === 'committed'
     if (!refused) {
-      el("editor").hidden = true;
-      restoreEditorFocus();
+      el('editor').hidden = true
+      restoreEditorFocus()
     }
     if (!refused && !committed) {
       uncertainWrites.push({
         at: new Date().toLocaleTimeString(),
         action,
-        message: error.message,
-      });
+        message: error.message
+      })
     }
-    let message = `${error.message} This ${action} may or may not have been saved. Check Reminders before repeating it.`;
+    let message = `${error.message} This ${action} may or may not have been saved. Check Reminders before repeating it.`
     if (refused) {
-      message = `${error.message} Nothing was changed.`;
+      message = `${error.message} Nothing was changed.`
     }
     if (committed) {
-      message = `Change saved, but the result could not be reloaded: ${error.message}`;
+      message = `Change saved, but the result could not be reloaded: ${error.message}`
     }
     if (refused) {
-      editorError(message);
-      if (error.code === "sessionFull") {
-        el("pairing").hidden = false;
+      editorError(message)
+      if (error.code === 'sessionFull') {
+        el('pairing').hidden = false
       }
     }
-    setStatus(message);
-    error.reported = true;
-    throw error;
+    setStatus(message)
+    error.reported = true
+    throw error
   }
-  setEditorDirty(false);
+  setEditorDirty(false)
   try {
-    await reload();
+    await reload()
   } catch (caught) {
-    const error = asFailure(caught);
+    const error = asFailure(caught)
     setStatus(
-      `Change saved, but the list could not be reloaded: ${error.message}`,
-    );
-    error.reported = true;
-    throw error;
+      `Change saved, but the list could not be reloaded: ${error.message}`
+    )
+    error.reported = true
+    throw error
   }
   /** @type {unknown} */
-  const saved = isRecord(result) ? result.reminder : undefined;
-  if ((action === "edit" || action === "create") && sourceListID !== listID) {
-    const title = lists.find((list) => list.id === sourceListID)?.title;
+  const saved = isRecord(result) ? result.reminder : undefined
+  if ((action === 'edit' || action === 'create') && sourceListID !== listID) {
+    const title = lists.find((list) => list.id === sourceListID)?.title
     setStatus(
-      title
-        ? `Change saved in ${title}.`
-        : "Change saved in the original list.",
-    );
-    return;
+      title ? `Change saved in ${title}.` : 'Change saved in the original list.'
+    )
+    return
   }
   setStatus(
     isRecord(saved) &&
       saved.listID === listID &&
       !rows.some((row) => row.id === saved.id)
-      ? "Change saved. The reminder is in this list but not on the page shown."
-      : "Change saved. Review the refreshed result.",
-  );
+      ? 'Change saved. The reminder is in this list but not on the page shown.'
+      : 'Change saved. Review the refreshed result.'
+  )
 }
 
 /**
@@ -339,15 +337,15 @@ export async function mutate(
  * @param {() => Promise<void>} reload
  */
 export async function saveEditor(item, extra, reload) {
-  if (el("editor").hidden || !editorListID) {
-    return;
+  if (el('editor').hidden || !editorListID) {
+    return
   }
-  await mutate(item ? "edit" : "create", item, extra, reload, editorListID);
+  await mutate(item ? 'edit' : 'create', item, extra, reload, editorListID)
 }
 
 export const setLastInvoker = (/** @type {HTMLElement | null} */ value) => {
-  lastInvoker = value;
-};
+  lastInvoker = value
+}
 export const setFocusAfterRerender = (/** @type {boolean} */ value) => {
-  focusAfterRerender = value;
-};
+  focusAfterRerender = value
+}

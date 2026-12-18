@@ -21,7 +21,8 @@ name: Swift dependency updates
 # skipped for review instead of published.
 on:
   schedule:
-    - cron: "27 16 * * *"
+    - cron: "32 8 * * *" # 8:32 AM Los Angeles time
+      timezone: "America/Los_Angeles"
   workflow_dispatch:
 
 permissions:
