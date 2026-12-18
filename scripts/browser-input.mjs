@@ -1,6 +1,6 @@
 // Real browser input during a held fixture heartbeat, with the real fixture server.
-import assert from "node:assert/strict";
-import { evaluateRecord } from "./browser-evaluate.mjs";
+import assert from 'node:assert/strict'
+import { evaluateRecord } from './browser-evaluate.mjs'
 
 /**
  * @param {{
@@ -19,76 +19,76 @@ export async function checkBrowserInput({ evaluate, until, send, screenshot }) {
       }
       if (path === "/api/mutate") fixture.commands.push(JSON.parse(options.body));
       return fixture.originalFetch(path, options);
-    };`);
+    };`)
   try {
     /** @param {string} method */
     const submitDuringHeartbeat = async (method) => {
-      const title = `Heartbeat ${method} fixture`;
+      const title = `Heartbeat ${method} fixture`
       await evaluate(
-        `openEditor(null);el("title").value=${JSON.stringify(title)};window.inputFixture.hold=true;window.fixtureHeartbeat();`,
-      );
-      await until("typeof window.inputFixture.release==='function'");
-      assert.equal(await evaluate('el("save").disabled'), false);
-      if (method === "enter") {
-        await send("Input.dispatchKeyEvent", {
-          type: "keyDown",
-          text: "\r",
-          unmodifiedText: "\r",
-          key: "Enter",
-          code: "Enter",
-          windowsVirtualKeyCode: 13,
-        });
-        await send("Input.dispatchKeyEvent", {
-          type: "keyUp",
-          key: "Enter",
-          code: "Enter",
-          windowsVirtualKeyCode: 13,
-        });
+        `openEditor(null);el("title").value=${JSON.stringify(title)};window.inputFixture.hold=true;window.fixtureHeartbeat();`
+      )
+      await until("typeof window.inputFixture.release==='function'")
+      assert.equal(await evaluate('el("save").disabled'), false)
+      if (method === 'enter') {
+        await send('Input.dispatchKeyEvent', {
+          type: 'keyDown',
+          text: '\r',
+          unmodifiedText: '\r',
+          key: 'Enter',
+          code: 'Enter',
+          windowsVirtualKeyCode: 13
+        })
+        await send('Input.dispatchKeyEvent', {
+          type: 'keyUp',
+          key: 'Enter',
+          code: 'Enter',
+          windowsVirtualKeyCode: 13
+        })
       } else {
-        await evaluate('el("save").scrollIntoView({block:"center"})');
+        await evaluate('el("save").scrollIntoView({block:"center"})')
         const point = await evaluateRecord(
           evaluate,
-          '(()=>{const r=el("save").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()',
-        );
-        await send("Input.dispatchMouseEvent", {
-          type: "mousePressed",
-          button: "left",
+          '(()=>{const r=el("save").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()'
+        )
+        await send('Input.dispatchMouseEvent', {
+          type: 'mousePressed',
+          button: 'left',
           clickCount: 1,
-          ...point,
-        });
-        await send("Input.dispatchMouseEvent", {
-          type: "mouseReleased",
-          button: "left",
+          ...point
+        })
+        await send('Input.dispatchMouseEvent', {
+          type: 'mouseReleased',
+          button: 'left',
           clickCount: 1,
-          ...point,
-        });
+          ...point
+        })
       }
       await until(
-        `!busy && rows.some(row=>row.fields.title===${JSON.stringify(title)})`,
-      );
+        `!busy && rows.some(row=>row.fields.title===${JSON.stringify(title)})`
+      )
       assert.equal(
         await evaluate(
-          `window.inputFixture.commands.filter(command=>command.fields?.title===${JSON.stringify(title)}).length`,
+          `window.inputFixture.commands.filter(command=>command.fields?.title===${JSON.stringify(title)}).length`
         ),
-        1,
-      );
+        1
+      )
       await evaluate(
-        "window.inputFixture.hold=false;window.inputFixture.release();delete window.inputFixture.release;",
-      );
-    };
-    await submitDuringHeartbeat("enter");
-    await submitDuringHeartbeat("pointer");
-    await screenshot("05b-heartbeat-real-input");
+        'window.inputFixture.hold=false;window.inputFixture.release();delete window.inputFixture.release;'
+      )
+    }
+    await submitDuringHeartbeat('enter')
+    await submitDuringHeartbeat('pointer')
+    await screenshot('05b-heartbeat-real-input')
   } catch (error) {
     if (!(error instanceof Error)) {
-      throw error;
+      throw error
     }
-    error.message += ` Input fixture state: ${JSON.stringify(await evaluate('({busy,status:el("status").textContent,active:document.activeElement.id,valid:el("edit-form").checkValidity(),commands:window.inputFixture.commands,rows:rows.map(row=>row.fields.title)})'))}`;
-    await screenshot("05b-input-failure");
-    throw error;
+    error.message += ` Input fixture state: ${JSON.stringify(await evaluate('({busy,status:el("status").textContent,active:document.activeElement.id,valid:el("edit-form").checkValidity(),commands:window.inputFixture.commands,rows:rows.map(row=>row.fields.title)})'))}`
+    await screenshot('05b-input-failure')
+    throw error
   } finally {
     await evaluate(
-      "window.inputFixture.hold=false;window.inputFixture.release?.();window.fetch=window.inputFixture.originalFetch;delete window.inputFixture;",
-    );
+      'window.inputFixture.hold=false;window.inputFixture.release?.();window.fetch=window.inputFixture.originalFetch;delete window.inputFixture;'
+    )
   }
 }
