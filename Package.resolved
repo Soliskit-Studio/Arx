@@ -1,5 +1,5 @@
 {
-  "originHash" : "7197e7154a9600e908a6ac34b48aa1782111c41a5c4888668a36e72614a61626",
+  "originHash" : "eb2251a1075509af2ba5ef2fbc36a3ad159e7c927fd5644cee0073cf9e0e3ef5",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -87,8 +87,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-crypto.git",
       "state" : {
-        "revision" : "b0b1963823fe828065ef49c09c8c9489f43cf7be",
-        "version" : "5.2.0"
+        "revision" : "df01f95c89b1e93435419ed15ffd51c9d98293db",
+        "version" : "5.4.0"
       }
     },
     {
