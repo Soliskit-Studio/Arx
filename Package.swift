@@ -15,7 +15,7 @@ internal let package: Package = Package(
   dependencies: [
     .package(url: "https://github.com/hummingbird-project/hummingbird.git", exact: "2.29.0"),
     .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.4.0"),
-    .package(url: "https://github.com/apple/swift-http-types.git", exact: "1.8.0"),
+    .package(url: "https://github.com/apple/swift-http-types.git", exact: "1.9.0"),
   ],
   targets: [
     .executableTarget(
