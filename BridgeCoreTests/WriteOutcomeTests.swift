@@ -3,6 +3,11 @@ import Testing
 
 @testable import BridgeCore
 
+/// The size of a SHA-256 digest, which is all a recorded write keeps of its request.
+private let digestBytes: Int = 32
+/// A confirmation far longer than any request a client needs to send.
+private let paddedConfirmationLength: Int = 900_000
+
 @MainActor
 internal struct WriteOutcomeTests {
   private func setup() throws -> OutcomeFixture {
@@ -134,5 +139,36 @@ internal struct WriteOutcomeTests {
     }
     #expect(!controller.running)
     #expect(controller.clientInfo.isEmpty)
+  }
+  @Test
+  internal func aRecordedWriteKeepsOnlyADigestOfItsRequest() throws {
+    let fixture: OutcomeFixture = try setup()
+    let controller: SharingController = fixture.controller
+    let token: String = fixture.token
+    let csrf: String = fixture.csrf
+    let item: SharedReminder = try #require(
+      try controller.mutate(
+        token,
+        csrf: csrf,
+        command: .init(action: .create, listID: "inbox", fields: .init(title: "Padded"))
+      ))
+    let complete: Mutation = Mutation(
+      action: .complete,
+      listID: "inbox",
+      itemID: item.id,
+      base: item,
+      confirmation: String(repeating: "x", count: paddedConfirmationLength)
+    )
+    _ = try controller.mutate(token, csrf: csrf, command: complete)
+    let recorded: [UInt8] = Array(
+      try #require(controller.clients.values.first?.operations[complete.operationID]).0
+    )
+    #expect(recorded.count == digestBytes)
+    var changed: Mutation = complete
+    changed.confirmation = "Changed retry"
+    #expect(throws: WriteFailure(.conflict, outcome: .committed)) {
+      try controller.mutate(token, csrf: csrf, command: changed)
+    }
+    #expect(try controller.mutate(token, csrf: csrf, command: complete)?.fields.completed == true)
   }
 }

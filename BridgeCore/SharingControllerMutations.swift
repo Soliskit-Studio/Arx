@@ -7,6 +7,12 @@
 
 import Foundation
 
+#if canImport(CryptoKit)
+  import CryptoKit
+#else
+  import Crypto
+#endif
+
 extension SharingController {
   private func validateCommandFields(_ command: Mutation) throws {
     if let fields = command.fields {
@@ -78,10 +84,12 @@ extension SharingController {
       clients[id]?.lastSeen = clock()
       let encoder: JSONEncoder = JSONEncoder()
       encoder.outputFormatting = .sortedKeys
-      let encoded: Data = try encoder.encode(command)
+      // Keep a digest, not the request: a repeat still matches exactly, and a large
+      // request doesn't stay in memory until the session ends
+      let digest: SHA256.Digest = SHA256.hash(data: try encoder.encode(command))
       if let previous = clients[id]?.operations[command.operationID] {
         outcome = .committed
-        guard previous.0 == encoded else { throw BridgeFailure.conflict }
+        guard previous.0 == digest else { throw BridgeFailure.conflict }
         try require(id, list: command.listID, action: command.action)
         guard let prior = previous.1 else {
           return nil
@@ -104,7 +112,7 @@ extension SharingController {
       }
       try validateCommandFields(command)
       let result: SharedReminder? = try applyMutation(command, id: id, outcome: &outcome)
-      clients[id]?.operations[command.operationID] = (encoded, result)
+      clients[id]?.operations[command.operationID] = (digest, result)
       clients[id]?.uncertain.remove(command.operationID)
       return result
     } catch let failure as WriteFailure {
