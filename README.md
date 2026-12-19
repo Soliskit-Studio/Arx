@@ -12,7 +12,7 @@ Automated qualification and acceptance on the owner's Mac and remote connection 
 
 - To run Arx: macOS 27.0 or later.
 - To build Arx: macOS 27.2 or later and Xcode 27.2 with Swift 6.2 or later (CI selects Xcode 27.2).
-- Node 26.13.0 for development checks and browser tests. The Mac app does not need Node to run.
+- For development checks and browser tests: the Node.js and npm versions pinned in `package.json`. The Mac app does not need Node.js to run.
 - Homebrew (installation instructions at https://brew.sh), to install the `cloudflared` connector (remote access only).
 - A Cloudflare account and a domain on Cloudflare (remote access only).
 
@@ -80,6 +80,7 @@ Hummingbird is pinned to 2.28.1 in `Package.swift`; commit the resolved graph. m
 Install and run the pinned development checks:
 
 ```sh
+npm install --global "npm@$(node -p 'require("./package.json").engines.npm')"
 npm ci --ignore-scripts
 bash scripts/install-linters.sh
 npm run lint
