@@ -8,28 +8,18 @@
 import XCTest
 
 internal final class ArxUITests: XCTestCase {
-  private var app: XCUIApplication?
-
-  override internal func setUp() {
-    // Put setup code here. This method is called before the invocation of each test method in the class.
-
+  @MainActor
+  internal func testExample() {
     // In UI tests it is usually best to stop immediately when a failure occurs.
     continueAfterFailure = false
 
-    // In UI tests it’s important to set the initial state - such as interface
-    // orientation - required for your tests before they run.
-    app = XCUIApplication()
-  }
-
-  override internal func tearDown() {
-    app?.terminate()
-    app = nil
-  }
-
-  @MainActor
-  internal func testExample() {
-    // UI tests must launch the application that they test.
-    app?.launch()
+    // UI tests must launch the application that they test. XCUIApplication belongs to the
+    // main actor under Swift 6, so the test makes it here and ends it in a teardown block.
+    let app: XCUIApplication = XCUIApplication()
+    app.launch()
+    addTeardownBlock { @MainActor in
+      app.terminate()
+    }
 
     // Use XCTAssert and related functions to verify your tests produce the correct results.
     // XCUIAutomation Documentation
