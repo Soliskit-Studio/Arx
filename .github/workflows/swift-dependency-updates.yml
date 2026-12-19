@@ -38,6 +38,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Select Xcode 27.2
         run: |
           if [ ! -d /Applications/Xcode_27.2.app ]; then
@@ -160,22 +162,15 @@ jobs:
                 esac
               done
               git add Package.swift Package.resolved "$WS"
-              git commit -m "Bump ${IDENT} to ${LATEST}
-
-              Why: daily inventory found a newer ${IDENT} release
-              How: exact pin updated in Package.swift; both lockfiles
-              regenerated through the resolution path the build verifies,
-              with no other pin changed
-              Tags: None"
-              TARGET="refs/heads/${BRANCH}"
-              EXISTING=$(git ls-remote --heads origin "$TARGET") || exit 1
-              if [ -n "$EXISTING" ]; then
-                echo "ref already exists: $TARGET" >&2
-                exit 1
-              fi
-              git push origin "HEAD:$TARGET" || exit 1
-              PUBLISHED=$(git rev-parse HEAD) || exit 1
-              printf 'DEPENDENCY_CANDIDATE %s %s\n' "$TARGET" "$PUBLISHED"
+              git commit -m "$(printf '%s\n' \
+                "Update ${IDENT} to ${LATEST}" \
+                "" \
+                "Why: daily inventory found a newer ${IDENT} release" \
+                "How: exact pin updated in Package.swift; both lockfiles" \
+                "regenerated through the resolution path the build verifies," \
+                "with no other pin changed" \
+                "Tags: None")"
+              .github/scripts/push-branch.sh "$BRANCH" || exit 1
             ); then
               echo "skip: ${IDENT} ${OLD} -> ${LATEST} failed this run; retried on the next run"
               git checkout -- Package.swift Package.resolved "$WS" 2>/dev/null || true

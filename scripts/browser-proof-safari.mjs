@@ -111,7 +111,7 @@ const command = async (method, path, body) => {
     {
       method,
       headers: { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body)
+      ...(body === undefined ? {} : { body: JSON.stringify(body) })
     }
   )
   const text = await response.text()

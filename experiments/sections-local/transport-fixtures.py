@@ -1,4 +1,5 @@
 """Transport checks against the Foundation-only worker fixture, never native app."""
+
 from __future__ import annotations
 
 import json
@@ -75,7 +76,11 @@ nonce = "AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE"
 labels = {**scope, "action": "labels", "requestNonce": nonce}
 result = check(json.dumps(labels).encode(), 64)
 assert result.stdout == INPUT_BEFORE, result.stdout
-sections = {"action": "sections", "sourceID": scope["sourceID"], "listID": scope["listID"]}
+sections = {
+    "action": "sections",
+    "sourceID": scope["sourceID"],
+    "listID": scope["listID"],
+}
 for key in ("sourceID", "listID"):
     missing_identity = {k: v for k, v in sections.items() if k != key}
     assert check(json.dumps(missing_identity).encode(), 64).stdout == INPUT_BEFORE
@@ -83,12 +88,15 @@ result = check(json.dumps(sections).encode(), 69)
 assert result.stdout == expected_prefix + fixture_reply, result.stdout
 result = check(json.dumps(scope).encode(), 69)
 assert result.stdout == expected_prefix + fixture_reply, result.stdout
-assert json.loads(result.stdout[len(expected_prefix):]) == {
+assert json.loads(result.stdout[len(expected_prefix) :]) == {
     "state": "unknown",
     "reason": "fixture_no_provider",
 }
-locate = {key: value for key, value in scope.items()
-          if key not in ["reminderID", "expectedSection"]}
+locate = {
+    key: value
+    for key, value in scope.items()
+    if key not in ["reminderID", "expectedSection"]
+}
 locate["action"] = "locate"
 result = check(json.dumps(locate).encode(), 69)
 assert result.stdout.startswith(expected_prefix), result.stdout
@@ -96,7 +104,7 @@ assert result.stdout.startswith(expected_prefix), result.stdout
 for action in ["sections", "locate", "read"]:
     request = {**scope, "action": action, "requestNonce": nonce}
     result = check(json.dumps(request).encode(), 69)
-    reply = json.loads(result.stdout[len(expected_prefix):])
+    reply = json.loads(result.stdout[len(expected_prefix) :])
     assert reply["requestNonce"] == nonce
 for invalid in [42, "", "not-a-uuid", nonce.lower()]:
     result = check(json.dumps({**scope, "requestNonce": invalid}).encode(), 64)

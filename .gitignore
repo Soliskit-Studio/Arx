@@ -1,3 +1,12 @@
+# Shared by every Soliskit Studio repo
+.DS_Store
+__pycache__/
+*.pyc
+.ruff_cache/
+.env
+.env.*
+!.env.example
+
 # Xcode user settings
 xcuserdata/
 
@@ -26,7 +35,6 @@ navigation-elements.txt
 fixture-app.log
 effective-entitlements.plist
 *.xcresult/
-.DS_Store
 .tools/
 
 # Local native-test build products
@@ -40,6 +48,3 @@ effective-entitlements.plist
 /swiftpm/xcode/package.xcworkspace/
 /swiftpm/xcode/xcshareddata/xcschemes/
 .tooling/
-
-# Python bytecode caches
-__pycache__/

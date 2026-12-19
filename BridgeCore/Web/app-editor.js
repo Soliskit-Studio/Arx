@@ -59,7 +59,11 @@ export function restoreEditorFocus() {
 /** @returns {ReturnFocus} */
 function invokerFocus() {
   const itemId = lastInvoker?.dataset.itemId
-  return itemId ? { itemId, action: lastInvoker?.dataset.action } : {}
+  const action = lastInvoker?.dataset.action
+  if (!itemId) {
+    return {}
+  }
+  return action === undefined ? { itemId } : { itemId, action }
 }
 /**
  * @param {Item} item

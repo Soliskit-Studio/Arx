@@ -3,17 +3,18 @@
   "test_prefixes": [
     "ArxTests/",
     "ArxUITests/",
-    "BridgeCoreTests/"
+    "BridgeCoreTests/",
+    "BridgeFixtureServer/",
+    "experiments/",
+    "scripts/"
   ],
   "test_files": [],
   "code_prefixes": [
     "Arx/",
+    "Arx.xcodeproj/",
     "BridgeCore/",
     "SectionsWorker/",
     "SectionsWorkerTool/"
   ],
-  "code_files": [
-    "Arx.xcodeproj/project.xcproj",
-    "Arx.xcodeproj/xcshareddata/xcschemes/Arx.xcscheme"
-  ]
+  "code_files": []
 }

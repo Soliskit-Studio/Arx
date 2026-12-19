@@ -9,9 +9,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "lint:css": "stylelint BridgeCore/Web/style.css",
     "lint:html": "html-validate BridgeCore/Web/index.html",
-    "format:check": "prettier --check BridgeCore/Web scripts/*.mjs eslint.config.mjs tsconfig.json tsconfig.web.json types package.json .github/workflows/build.yml .github/actionlint.yaml .stylelintrc.json .htmlvalidate.json",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "lint": "node -e \"if (process.versions.node !== require('./package.json').engines.node) { throw Error('Use the pinned Node version'); }\" && npm run lint:js && npm run typecheck && npm run lint:css && npm run lint:html && npm run lint:shell && npm run lint:workflow && npm run format:check",
-    "lint:shell": ".tools/bin/shellcheck scripts/*.sh",
+    "lint:shell": ".tools/bin/shellcheck scripts/*.sh .github/scripts/*.sh",
     "lint:workflow": "PATH=\"$PWD/.tools/bin:$PATH\" .tools/bin/actionlint"
   },
   "devDependencies": {

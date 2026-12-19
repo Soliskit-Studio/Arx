@@ -47,6 +47,7 @@ To reach the bridge from other devices, publish it through a Cloudflare Tunnel c
    ```
 
    Cloudflare's download page also offers a standalone macOS binary. No background-service installation is required for a foreground connector.
+
 2. In the Cloudflare dashboard, go to **Networking > Tunnels** and select **Create Tunnel**. Choose **cloudflared**, name the tunnel and create it. Verify the account and domain you intend and a free configuration. Do not overwrite DNS, repoint an existing site or change nameservers as part of this setup. A temporary Quick Tunnel is not the delivery route.
 3. Copy the tunnel token (the `eyJ...` string in the dashboard's install command). Protect it: anyone holding it can run a connector for that tunnel. Keep it out of shell history, command arguments, logs, chat and screenshots.
 4. Start the connector in the foreground. In zsh (the default Mac shell), read the token at a hidden prompt and pass it through the environment, never as a command argument:
@@ -58,6 +59,7 @@ To reach the bridge from other devices, publish it through a Cloudflare Tunnel c
    ```
 
    cloudflared reads the `TUNNEL_TOKEN` environment variable. Control-C stops the connector; run `unset TUNNEL_TOKEN` or close the shell to clear the token afterward. Consult current Cloudflare instructions for token handling.
+
 5. Under the tunnel's **Routes**, add a published application. Choose an unused single-level subdomain on your domain (for example `reminders.example.com`); deeper levels can require paid certificate features. Leave the route path empty. Set the service URL to `http://127.0.0.1:8765`, matching the app's local port. Verify the hostname is unused before creating DNS. Do not create SSH, SMB, RDP, bastion or private-network routes for this app. Consider a separate Cloudflare Access identity gate before publishing, and verify any chosen gate with the intended client rather than assuming compatibility.
 6. In Arx, enter the exact HTTPS origin (for example `https://reminders.example.com`) and the local port (1024 to 65535), then start the bridge. The start button reads **Listener running** and the status line shows `Listening on 127.0.0.1:<port>. Remote HTTPS connectivity is not yet verified.` once the listener is up. That confirms the local listener only, not remote connectivity.
 

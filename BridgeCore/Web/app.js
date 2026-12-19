@@ -237,7 +237,8 @@ el('timezone').addEventListener('change', () => {
 el('edit-form').addEventListener('submit', (event) => {
   event.preventDefault()
   void run(async () => {
-    /** @type {Partial<Fields>} */
+    // An emptied field holds undefined, so the saved JSON leaves it out.
+    /** @type {{ [K in keyof Fields]?: Fields[K] | undefined }} */
     const f = structuredClone(editing?.fields ?? { completed: false })
     for (const name of TEXT_FIELDS) {
       if (!editing || textControl(name).value !== editorText[name]) {
