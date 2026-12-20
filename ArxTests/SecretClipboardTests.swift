@@ -1,4 +1,5 @@
 import AppKit
+import BridgeCore
 import Foundation
 import Testing
 

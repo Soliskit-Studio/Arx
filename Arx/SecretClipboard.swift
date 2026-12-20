@@ -10,8 +10,13 @@ internal final class SecretClipboard {
   private let pasteboard: NSPasteboard
   private var copiedChangeCount: Int?
 
-  internal init(pasteboard: NSPasteboard = .general) {
+  internal init(pasteboard: NSPasteboard) {
     self.pasteboard = pasteboard
+  }
+
+  /// Uses the general clipboard that people copy and paste with.
+  internal convenience init() {
+    self.init(pasteboard: .general)
   }
 
   /// Puts the secret on the clipboard with the concealed marker.
