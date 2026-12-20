@@ -262,6 +262,13 @@ internal final class BridgeViewModel {
       hidePairingSecret()
     }
   }
+  internal func hidePairingSecret() {
+    displayedPairingClientID = nil
+    forgetPairingSecret()
+    if message == Self.pairingHintMessage {
+      report(running ? listeningReport : Self.chooseMessage)
+    }
+  }
   internal func revoke(_ client: ClientInfo) {
     sharing.revoke(client.id)
     hidePairingSecret()
@@ -270,25 +277,6 @@ internal final class BridgeViewModel {
 
   deinit {
     // Observation ends with the view model; no teardown is required.
-  }
-}
-
-// The pairing secret's display and clipboard copy, kept apart from the class
-// body so it stays within the type length limit.
-extension BridgeViewModel {
-  internal func copyPairingSecret() {
-    guard !pairingSecret.isEmpty else {
-      return
-    }
-    clipboard.copy(pairingSecret)
-  }
-  internal func hidePairingSecret() {
-    displayedPairingClientID = nil
-    pairingSecret = ""
-    clipboard.clear()
-    if message == Self.pairingHintMessage {
-      report(running ? listeningReport : Self.chooseMessage)
-    }
   }
 }
 

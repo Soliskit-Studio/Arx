@@ -43,3 +43,19 @@ internal final class SecretClipboard {
     // The clipboard keeps no observers; no teardown is required.
   }
 }
+
+extension BridgeViewModel {
+  /// Copies the displayed pairing secret, if there is one.
+  internal func copyPairingSecret() {
+    guard !pairingSecret.isEmpty else {
+      return
+    }
+    clipboard.copy(pairingSecret)
+  }
+
+  /// Drops the displayed pairing secret and any copy of it on the clipboard.
+  internal func forgetPairingSecret() {
+    pairingSecret = ""
+    clipboard.clear()
+  }
+}
