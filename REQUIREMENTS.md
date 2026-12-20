@@ -16,7 +16,7 @@ Section names are read only. Each reminder in a page read carries its Reminders 
 
 The listener binds to `127.0.0.1`. Pairing authenticates clients.
 
-Pairing secrets are single-use and expire after two minutes. Cookies are Secure, HttpOnly and SameSite=Strict. Sessions expire after 24 hours or 30 idle minutes; status checks do not extend the idle limit.
+Pairing secrets are single-use and expire after two minutes. Copy pairing secret marks the copied secret as concealed so clipboard history apps skip it, and Arx clears it from the clipboard when the secret is hidden, used or expires, unless something else was copied since. Cookies are Secure, HttpOnly and SameSite=Strict. Sessions expire after 24 hours or 30 idle minutes; status checks do not extend the idle limit.
 
 ## Writes and conflicts
 

@@ -26,6 +26,7 @@ internal final class BridgeViewModel {
   private static let clientPollNanoseconds: UInt64 = 30_000_000_000
   internal let store: any ReminderStore
   internal let sharing: SharingController
+  internal var clipboard: SecretClipboard = SecretClipboard()
   internal var lists: [ReminderList] = []
   internal var clients: [ClientInfo] = []
   internal var rights: ClientRights = ClientRights()
@@ -261,9 +262,16 @@ internal final class BridgeViewModel {
       hidePairingSecret()
     }
   }
+  internal func copyPairingSecret() {
+    guard !pairingSecret.isEmpty else {
+      return
+    }
+    clipboard.copy(pairingSecret)
+  }
   internal func hidePairingSecret() {
     displayedPairingClientID = nil
     pairingSecret = ""
+    clipboard.clear()
     if message == Self.pairingHintMessage {
       report(running ? listeningReport : Self.chooseMessage)
     }

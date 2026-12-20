@@ -1,0 +1,88 @@
+import AppKit
+import Foundation
+import Testing
+
+@testable import Arx
+
+@MainActor
+internal struct SecretClipboardTests {
+  @Test
+  internal func copyMarksTheSecretConcealed() {
+    let pasteboard: NSPasteboard = NSPasteboard.withUniqueName()
+    defer { pasteboard.releaseGlobally() }
+    let clipboard: SecretClipboard = SecretClipboard(pasteboard: pasteboard)
+    clipboard.copy("secret-value")
+    #expect(pasteboard.string(forType: .string) == "secret-value")
+    #expect(pasteboard.types?.contains(SecretClipboard.concealedType) == true)
+  }
+  @Test
+  internal func clearEmptiesTheClipboardWhileItHoldsTheSecret() {
+    let pasteboard: NSPasteboard = NSPasteboard.withUniqueName()
+    defer { pasteboard.releaseGlobally() }
+    let clipboard: SecretClipboard = SecretClipboard(pasteboard: pasteboard)
+    clipboard.copy("secret-value")
+    clipboard.clear()
+    #expect(pasteboard.string(forType: .string) == nil)
+    #expect(pasteboard.types?.contains(SecretClipboard.concealedType) != true)
+  }
+  @Test
+  internal func clearKeepsAnythingCopiedAfterTheSecret() {
+    let pasteboard: NSPasteboard = NSPasteboard.withUniqueName()
+    defer { pasteboard.releaseGlobally() }
+    let clipboard: SecretClipboard = SecretClipboard(pasteboard: pasteboard)
+    clipboard.copy("secret-value")
+    pasteboard.clearContents()
+    pasteboard.setString("later text", forType: .string)
+    clipboard.clear()
+    #expect(pasteboard.string(forType: .string) == "later text")
+  }
+  @Test
+  internal func clearWithoutACopyLeavesTheClipboard() {
+    let pasteboard: NSPasteboard = NSPasteboard.withUniqueName()
+    defer { pasteboard.releaseGlobally() }
+    pasteboard.clearContents()
+    pasteboard.setString("other text", forType: .string)
+    let clipboard: SecretClipboard = SecretClipboard(pasteboard: pasteboard)
+    clipboard.clear()
+    #expect(pasteboard.string(forType: .string) == "other text")
+  }
+  @Test
+  internal func hidingTheSecretClearsTheCopiedSecret() throws {
+    let pasteboard: NSPasteboard = NSPasteboard.withUniqueName()
+    defer { pasteboard.releaseGlobally() }
+    let model: BridgeViewModel = BridgeViewModel(fixture: true)
+    model.clipboard = SecretClipboard(pasteboard: pasteboard)
+    try model.sharing.start()
+    defer { model.stop() }
+    model.pair()
+    try #require(!model.pairingSecret.isEmpty)
+    model.copyPairingSecret()
+    #expect(pasteboard.string(forType: .string) == model.pairingSecret)
+    model.hidePairingSecret()
+    #expect(pasteboard.string(forType: .string) == nil)
+  }
+  @Test
+  internal func stoppingClearsTheCopiedSecret() throws {
+    let pasteboard: NSPasteboard = NSPasteboard.withUniqueName()
+    defer { pasteboard.releaseGlobally() }
+    let model: BridgeViewModel = BridgeViewModel(fixture: true)
+    model.clipboard = SecretClipboard(pasteboard: pasteboard)
+    try model.sharing.start()
+    model.pair()
+    try #require(!model.pairingSecret.isEmpty)
+    model.copyPairingSecret()
+    model.stop()
+    #expect(pasteboard.string(forType: .string) == nil)
+  }
+  @Test
+  internal func copyWithNoSecretLeavesTheClipboard() {
+    let pasteboard: NSPasteboard = NSPasteboard.withUniqueName()
+    defer { pasteboard.releaseGlobally() }
+    pasteboard.clearContents()
+    pasteboard.setString("other text", forType: .string)
+    let model: BridgeViewModel = BridgeViewModel(fixture: true)
+    model.clipboard = SecretClipboard(pasteboard: pasteboard)
+    model.copyPairingSecret()
+    #expect(pasteboard.string(forType: .string) == "other text")
+  }
+}

@@ -135,10 +135,7 @@ internal struct ContentView: View {
         )
         if !model.pairingSecret.isEmpty {
           SecureField("Pairing secret", text: $model.pairingSecret).privacySensitive()
-          Button("Copy pairing secret") {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(model.pairingSecret, forType: .string)
-          }
+          Button("Copy pairing secret") { model.copyPairingSecret() }
           Button("Hide secret") { model.hidePairingSecret() }
         }
       }.padding(groupBoxPadding)
