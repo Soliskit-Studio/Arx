@@ -13,7 +13,7 @@ internal let package: Package = Package(
   platforms: [.macOS(.v15)],
   products: [.library(name: "BridgeCore", targets: ["BridgeCore"])],
   dependencies: [
-    .package(url: "https://github.com/hummingbird-project/hummingbird.git", exact: "2.29.0"),
+    .package(url: "https://github.com/hummingbird-project/hummingbird.git", exact: "2.30.0"),
     .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.4.0"),
     .package(url: "https://github.com/apple/swift-http-types.git", exact: "1.9.0"),
   ],
