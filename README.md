@@ -75,7 +75,7 @@ The Mac must stay awake and online with Arx and the foreground connector running
 
 Use Xcode 27.2, the version CI selects, with Swift 6.2 or later. The app's deployment minimum is macOS 27.0, which the CI runners match. The package's lower macOS library floor does not lower the app requirement.
 
-Hummingbird is pinned to 2.28.1 in `Package.swift`; commit the resolved graph. macOS uses system CryptoKit. Linux fixture qualification references the same resolved swift-crypto 5.1.1 package.
+`Package.swift` pins Hummingbird and swift-crypto to exact versions; commit the resolved graph. macOS uses system CryptoKit. Linux fixture qualification uses the swift-crypto version in `Package.resolved`.
 
 Install and run the pinned development checks:
 
