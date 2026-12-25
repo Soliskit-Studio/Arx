@@ -271,7 +271,7 @@ internal final class BridgeViewModel {
   }
   internal func revoke(_ client: ClientInfo) {
     sharing.revoke(client.id)
-    hidePairingSecret()
+    // This hides the displayed secret only if it belongs to the revoked client.
     refreshClientStatus()
   }
 

@@ -76,6 +76,28 @@ internal struct SecretClipboardTests {
     #expect(pasteboard.string(forType: .string) == nil)
   }
   @Test
+  internal func revokingAClientClearsOnlyItsOwnSecret() throws {
+    let pasteboard: NSPasteboard = NSPasteboard.withUniqueName()
+    defer { pasteboard.releaseGlobally() }
+    let model: BridgeViewModel = BridgeViewModel(fixture: true)
+    model.clipboard = SecretClipboard(pasteboard: pasteboard)
+    try model.sharing.start()
+    defer { model.stop() }
+    model.label = "First fixture"
+    model.pair()
+    model.label = "Second fixture"
+    model.pair()
+    let secret: String = model.pairingSecret
+    try #require(!secret.isEmpty)
+    model.copyPairingSecret()
+    model.revoke(try #require(model.clients.first))
+    #expect(model.pairingSecret == secret)
+    #expect(pasteboard.string(forType: .string) == secret)
+    model.revoke(try #require(model.clients.first))
+    #expect(model.pairingSecret.isEmpty)
+    #expect(pasteboard.string(forType: .string) == nil)
+  }
+  @Test
   internal func copyWithNoSecretLeavesTheClipboard() {
     let pasteboard: NSPasteboard = NSPasteboard.withUniqueName()
     defer { pasteboard.releaseGlobally() }
