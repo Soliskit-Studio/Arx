@@ -1,4 +1,5 @@
 import AppKit
+import Foundation
 
 /// Copies the pairing secret so clipboard history apps skip it, and clears it
 /// once the secret is hidden, used or expires.
@@ -8,7 +9,7 @@ internal final class SecretClipboard {
   internal static let concealedType: NSPasteboard.PasteboardType =
     NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
   private let pasteboard: NSPasteboard
-  private var copiedChangeCount: Int?
+  private var copiedItem: (client: UUID, changeCount: Int)?
 
   internal init(pasteboard: NSPasteboard) {
     self.pasteboard = pasteboard
@@ -20,21 +21,29 @@ internal final class SecretClipboard {
   }
 
   /// Puts the secret on the clipboard with the concealed marker.
-  internal func copy(_ secret: String) {
+  internal func copy(_ secret: String, for client: UUID) {
     pasteboard.clearContents()
     pasteboard.setString(secret, forType: .string)
     pasteboard.setString("", forType: Self.concealedType)
-    copiedChangeCount = pasteboard.changeCount
+    copiedItem = (client, pasteboard.changeCount)
+  }
+
+  /// Clears the clipboard copy if it belongs to this client.
+  internal func clear(for client: UUID) {
+    guard copiedItem?.client == client else {
+      return
+    }
+    clear()
   }
 
   /// Empties the clipboard only while it still holds the copied secret, so
   /// anything copied since then stays.
   internal func clear() {
-    guard let count = copiedChangeCount else {
+    guard let item = copiedItem else {
       return
     }
-    copiedChangeCount = nil
-    if pasteboard.changeCount == count {
+    copiedItem = nil
+    if pasteboard.changeCount == item.changeCount {
       pasteboard.clearContents()
     }
   }
@@ -45,14 +54,6 @@ internal final class SecretClipboard {
 }
 
 extension BridgeViewModel {
-  /// Copies the displayed pairing secret, if there is one.
-  internal func copyPairingSecret() {
-    guard !pairingSecret.isEmpty else {
-      return
-    }
-    clipboard.copy(pairingSecret)
-  }
-
   /// Drops the displayed pairing secret and any copy of it on the clipboard.
   internal func forgetPairingSecret() {
     pairingSecret = ""

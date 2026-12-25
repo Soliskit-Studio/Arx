@@ -109,6 +109,9 @@ internal struct BridgeRestartTests {
     model.rights.lists = ["inbox"]
     model.pair()
     #expect(model.message.contains("Single-use pairing secret"))
+    // Revoking another client keeps the new secret's hint.
+    model.revoke(try #require(model.clients.first))
+    #expect(model.message.contains("Single-use pairing secret"))
     model.revoke(try #require(model.clients.first))
     #expect(model.message == listeningMessage)
     model.label = "Third fixture"

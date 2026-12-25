@@ -269,9 +269,16 @@ internal final class BridgeViewModel {
       report(running ? listeningReport : Self.chooseMessage)
     }
   }
+  /// Copies the invitation for the client whose pairing secret is on screen.
+  internal func copyPairingSecret() {
+    guard let id = displayedPairingClientID, !pairingSecret.isEmpty else {
+      return
+    }
+    clipboard.copy(pairingSecret, for: id)
+  }
   internal func revoke(_ client: ClientInfo) {
     sharing.revoke(client.id)
-    hidePairingSecret()
+    clipboard.clear(for: client.id)
     refreshClientStatus()
   }
 
