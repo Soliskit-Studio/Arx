@@ -34,7 +34,7 @@ internal final class BridgeViewModel {
   internal var origin: String = ""
   internal var port: String = "8765"
   internal var pairingSecret: String = ""
-  private var displayedPairingClientID: UUID?
+  internal private(set) var displayedPairingClientID: UUID?
   private var listeningReport: String = ""
   internal var message: String = BridgeViewModel.connectMessage
   internal var messageIsFailure: Bool = false
@@ -269,24 +269,14 @@ internal final class BridgeViewModel {
       report(running ? listeningReport : Self.chooseMessage)
     }
   }
-
-  deinit {
-    // Observation ends with the view model; no teardown is required.
-  }
-}
-
-extension BridgeViewModel {
-  /// Copies the invitation for the client whose pairing secret is on screen.
-  internal func copyPairingSecret() {
-    guard let id = displayedPairingClientID, !pairingSecret.isEmpty else {
-      return
-    }
-    clipboard.copy(pairingSecret, for: id)
-  }
   internal func revoke(_ client: ClientInfo) {
     sharing.revoke(client.id)
     clipboard.clear(for: client.id)
     refreshClientStatus()
+  }
+
+  deinit {
+    // Observation ends with the view model; no teardown is required.
   }
 }
 

@@ -54,6 +54,14 @@ internal final class SecretClipboard {
 }
 
 extension BridgeViewModel {
+  /// Copies the invitation for the client whose pairing secret is on screen.
+  internal func copyPairingSecret() {
+    guard let id = displayedPairingClientID, !pairingSecret.isEmpty else {
+      return
+    }
+    clipboard.copy(pairingSecret, for: id)
+  }
+
   /// Drops the displayed pairing secret and any copy of it on the clipboard.
   internal func forgetPairingSecret() {
     pairingSecret = ""
