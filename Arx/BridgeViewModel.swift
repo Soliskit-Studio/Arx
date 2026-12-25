@@ -269,6 +269,13 @@ internal final class BridgeViewModel {
       report(running ? listeningReport : Self.chooseMessage)
     }
   }
+
+  deinit {
+    // Observation ends with the view model; no teardown is required.
+  }
+}
+
+extension BridgeViewModel {
   /// Copies the invitation for the client whose pairing secret is on screen.
   internal func copyPairingSecret() {
     guard let id = displayedPairingClientID, !pairingSecret.isEmpty else {
@@ -280,10 +287,6 @@ internal final class BridgeViewModel {
     sharing.revoke(client.id)
     clipboard.clear(for: client.id)
     refreshClientStatus()
-  }
-
-  deinit {
-    // Observation ends with the view model; no teardown is required.
   }
 }
 
