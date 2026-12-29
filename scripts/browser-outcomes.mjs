@@ -131,6 +131,7 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
       'inbox'
     )
     assert.match(await status(), /Change saved in Inbox/)
+    assert.equal(await evaluate('el("editor").hidden'), true)
     assert.equal(await evaluate('listID'), 'weekend')
     await evaluate('load({}, "inbox")')
     await evaluate(
@@ -148,6 +149,7 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
       'inbox'
     )
     assert.match(await status(), /Change saved in Inbox/)
+    assert.equal(await evaluate('el("editor").hidden'), true)
     assert.equal(await evaluate('listID'), 'weekend')
     await evaluate('load({}, "inbox")')
 
@@ -172,23 +174,71 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
     )
     await screenshot('06j-pair-denied-kept')
 
+    const draftKept = async () => {
+      assert.equal(await evaluate('el("editor").hidden'), false)
+      assert.equal(
+        await evaluateText(evaluate, 'el("notes").value'),
+        'unsaved draft text'
+      )
+    }
+    const typeDraft = () =>
+      evaluate(
+        'el("notes").value="unsaved draft text";el("notes").dispatchEvent(new Event("input",{bubbles:true}))'
+      )
+    /** @param {string} title */
+    const rowID = (title) =>
+      evaluateText(
+        evaluate,
+        `rows.find(row=>row.fields.title===${JSON.stringify(title)}).id`
+      )
+    /**
+     * @param {string} id
+     * @param {string} action
+     */
+    const press = (id, action) =>
+      evaluate(
+        `el("reminders").querySelector('[data-item-id="${id}"][data-action="${action}"]').click()`
+      )
     await evaluate('document.getElementById("new").click()')
     await until('!busy && !document.getElementById("editor").hidden')
-    await evaluate(
-      'el("notes").value="unsaved draft text";el("notes").dispatchEvent(new Event("input",{bubbles:true}))'
-    )
+    await typeDraft()
     await evaluate('document.getElementById("refresh").click()')
     await until('!busy')
-    assert.equal(
-      await evaluate('document.getElementById("editor").hidden'),
-      false
-    )
-    assert.equal(
-      await evaluateText(evaluate, 'el("notes").value'),
-      'unsaved draft text'
-    )
+    await draftKept()
     await screenshot('06i-dirty-editor-kept')
+    // Completing a reminder keeps the text too, even without a confirmation.
+    await press('book', 'complete')
+    await until('!busy')
+    assert.match(await status(), /Change saved/)
+    await draftKept()
+    await mode('lost')
+    await press('book', 'complete')
+    await until('!busy')
+    assert.match(await status(), /This reopen may or may not have been saved/)
+    await draftKept()
+    await mode('normal')
+    await press('book', 'complete')
+    await until('!busy')
+    /** @param {string} title */
+    const deleteReminder = async (title) => {
+      await press(await rowID(title), 'delete')
+      await until('document.querySelector(".dialog-backdrop")')
+      await evaluate(
+        `el("delete-confirmation").value=${JSON.stringify(title)};document.querySelector(".dialog-backdrop .danger").click()`
+      )
+      await until('!busy')
+      assert.match(await status(), /Change saved/)
+    }
+    await deleteReminder('Inbox draft fixture')
+    await draftKept()
     await evaluate('document.getElementById("cancel-edit").click()')
+    // Deleting the reminder being edited closes its editor.
+    await submit()
+    await press(await rowID('Outcome fixture'), 'edit')
+    await until('!busy && !document.getElementById("editor").hidden')
+    await typeDraft()
+    await deleteReminder('Outcome fixture')
+    assert.equal(await evaluate('el("editor").hidden'), true)
 
     await evaluate('document.getElementById("new").click()')
     await until('!busy && !document.getElementById("editor").hidden')

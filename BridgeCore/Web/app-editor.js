@@ -4,6 +4,7 @@ import {
   areaEl,
   asFailure,
   dueLine,
+  editing,
   editorText,
   el,
   formatDate,
@@ -270,6 +271,12 @@ export async function mutate(
     base: item,
     ...extra
   }
+  // Only a save, or deleting the reminder being edited, is done with the
+  // editor. Any other write must not drop its unsaved text.
+  const endsEditor =
+    action === 'edit' ||
+    action === 'create' ||
+    (action === 'delete' && item?.id === editing?.id)
   /** @type {unknown} */
   let result
   try {
@@ -278,7 +285,7 @@ export async function mutate(
     const error = asFailure(caught)
     const refused = error.writeOutcome === 'refused'
     const committed = error.writeOutcome === 'committed'
-    if (!refused) {
+    if (!refused && endsEditor) {
       el('editor').hidden = true
       restoreEditorFocus()
     }
@@ -306,7 +313,9 @@ export async function mutate(
     error.reported = true
     throw error
   }
-  setEditorDirty(false)
+  if (endsEditor) {
+    setEditorDirty(false)
+  }
   try {
     await reload()
   } catch (caught) {
