@@ -234,6 +234,14 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
     await evaluate('document.getElementById("cancel-edit").click()')
     // Deleting the reminder being edited closes its editor.
     await submit()
+    // An existing reminder's editor keeps its text when another is deleted.
+    await press('book', 'edit')
+    await until('!busy && !document.getElementById("editor").hidden')
+    await typeDraft()
+    await deleteReminder('Outcome fixture')
+    await draftKept()
+    await evaluate('document.getElementById("cancel-edit").click()')
+    await submit()
     await press(await rowID('Outcome fixture'), 'edit')
     await until('!busy && !document.getElementById("editor").hidden')
     await typeDraft()
