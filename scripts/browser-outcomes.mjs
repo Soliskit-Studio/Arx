@@ -260,11 +260,34 @@ export async function checkBrowserOutcomes({ evaluate, until, screenshot }) {
     await mode('lost')
     await submit()
     assert.match(await status(), /may or may not have been saved/)
+    // An unconfirmed save keeps the typed text, and Save cannot send it again.
+    const sentCount = () =>
+      evaluateNumber(evaluate, 'window.outcomeFixture.commands.length')
+    const sent = await sentCount()
+    const textKept = async () => {
+      assert.equal(await evaluate('el("editor").hidden'), false)
+      assert.equal(
+        await evaluateText(evaluate, 'el("title").value'),
+        'Outcome fixture'
+      )
+      assert.equal(await evaluate('el("save").disabled'), true)
+      assert.match(await editorError(), /text is still here and Save is off/)
+    }
+    await textKept()
+    await evaluate('el("edit-form").requestSubmit()')
+    await until('!busy')
+    assert.equal(await sentCount(), sent)
     await screenshot('06b-lost-write-warning')
     await mode('normal')
     await evaluate('document.getElementById("refresh").click()')
     await until('!busy')
     assert.match(await status(), /did not confirm.*Check Reminders/)
+    await textKept()
+    // A new editor can save again.
+    await evaluate('document.getElementById("new").click()')
+    await until('!busy && !document.getElementById("editor").hidden')
+    assert.equal(await evaluate('el("save").disabled'), false)
+    assert.equal(await editorError(), '')
     const unresolved = await evaluate('JSON.stringify(uncertainWrites)')
     await mode('conflict-refused')
     await submit()

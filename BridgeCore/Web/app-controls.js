@@ -7,6 +7,7 @@ import {
   inputEl,
   nextPage,
   previousPage,
+  saveLocked,
   setBusy,
   timezoneTouched,
   typedEl
@@ -22,6 +23,7 @@ function controlsBusy(value) {
     button.disabled = value
   }
   pageControls()
+  typedEl('save', HTMLButtonElement).disabled = value || saveLocked
 }
 /** @param {() => unknown} action */
 export async function run(action) {

@@ -26,6 +26,8 @@ Missing/stale identifiers fail closed. The app never reconnects an old grant or 
 
 Mutation operation IDs limit duplicate application within a session. A session can retain up to 500 recorded or uncertain operation IDs. The bridge refuses new operations once that limit is reached; pair again to start a new session.
 
+When the browser cannot confirm whether a new or edited reminder was saved, the editor stays open with the typed text and Save turned off. Check Reminders, then open a new editor to save again. Cancelling the editor or losing access still discards the text.
+
 ## Stop and revoke
 
 - **Revoke** removes one client's grant/session. Revocation blocks new requests, not copies already seen or changes already saved.

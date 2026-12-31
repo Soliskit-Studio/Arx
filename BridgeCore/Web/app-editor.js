@@ -3,6 +3,7 @@ import {
   TEXT_FIELDS,
   areaEl,
   asFailure,
+  busy,
   dueLine,
   editing,
   editorText,
@@ -14,9 +15,11 @@ import {
   listID,
   lists,
   rows,
+  saveLocked,
   selectEl,
   setEditing,
   setEditorDirty,
+  setSaveLocked,
   setTimezoneTouched,
   text,
   textControl,
@@ -201,6 +204,8 @@ export function openEditor(item) {
   setEditorDirty(false)
   setTimezoneTouched(false)
   editorError('')
+  setSaveLocked(false)
+  typedEl('save', HTMLButtonElement).disabled = busy
   /** @type {Fields} */
   const f = item?.fields ?? {
     title: '',
@@ -273,10 +278,8 @@ export async function mutate(
   }
   // Only a save, or deleting the reminder being edited, is done with the
   // editor. Any other write must not drop its unsaved text.
-  const endsEditor =
-    action === 'edit' ||
-    action === 'create' ||
-    (action === 'delete' && item?.id === editing?.id)
+  const isSave = action === 'edit' || action === 'create'
+  const endsEditor = isSave || (action === 'delete' && item?.id === editing?.id)
   /** @type {unknown} */
   let result
   try {
@@ -285,7 +288,10 @@ export async function mutate(
     const error = asFailure(caught)
     const refused = error.writeOutcome === 'refused'
     const committed = error.writeOutcome === 'committed'
-    if (!refused && endsEditor) {
+    // An unconfirmed save keeps the typed text on screen, with Save off so it
+    // cannot be sent twice. An editor already cleared for lost access stays so.
+    const keepText = isSave && !refused && !committed && !el('editor').hidden
+    if (!refused && !keepText && endsEditor) {
       el('editor').hidden = true
       restoreEditorFocus()
     }
@@ -308,6 +314,14 @@ export async function mutate(
       if (error.code === 'sessionFull') {
         el('pairing').hidden = false
       }
+    }
+    if (keepText) {
+      setSaveLocked(true)
+      // Paging and Refresh keep only an editor that holds unsaved text.
+      setEditorDirty(true)
+      editorError(
+        `${message} Your text is still here and Save is off. Copy what you need, then open a new editor to save again.`
+      )
     }
     setStatus(message)
     error.reported = true
@@ -350,7 +364,7 @@ export async function mutate(
  * @param {() => Promise<void>} reload
  */
 export async function saveEditor(item, extra, reload) {
-  if (el('editor').hidden || !editorListID) {
+  if (el('editor').hidden || saveLocked || !editorListID) {
     return
   }
   await mutate(item ? 'edit' : 'create', item, extra, reload, editorListID)
