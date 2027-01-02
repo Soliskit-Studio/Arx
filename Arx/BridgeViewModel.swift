@@ -148,7 +148,8 @@ internal final class BridgeViewModel {
       guard generation == identity else {
         return
       }
-      let wasStopping: Bool = stopping
+      // A failure that stopped sharing, such as lost Reminders access, stays on screen.
+      let reportsStop: Bool = stopping && !messageIsFailure
       sharing.stop()
       clientPollTask?.cancel()
       clientPollTask = nil
@@ -156,7 +157,7 @@ internal final class BridgeViewModel {
       running = false
       starting = false
       stopping = false
-      if wasStopping { report("Sharing stopped. Start the bridge to pair new clients.") }
+      if reportsStop { report("Sharing stopped. Start the bridge to pair new clients.") }
       clients = []
       hidePairingSecret()
     }
