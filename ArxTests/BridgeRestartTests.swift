@@ -148,6 +148,21 @@ internal struct BridgeRestartTests {
     #expect(!model.messageIsFailure)
     try await waitUntil { !model.stopping }
     #expect(!model.messageIsFailure)
+    #expect(model.message.contains("Sharing stopped"))
+  }
+  @Test
+  internal func lostAccessStaysReportedAfterTheListenerStops() async throws {
+    let model: BridgeViewModel = BridgeViewModel(fixture: true)
+    let store: FixtureStore = try #require(model.store as? FixtureStore)
+    model.origin = "https://bridge.example.com"
+    model.startFixtureListener()
+    try await waitUntil { model.running }
+    store.authorized = false
+    model.refresh()
+    #expect(model.stopping)
+    try await waitUntil { !model.stopping }
+    #expect(model.messageIsFailure)
+    #expect(model.message.contains("Reminders access is unavailable"))
   }
   @Test
   internal func pairingDisplayClearsOnExpiry() throws {
